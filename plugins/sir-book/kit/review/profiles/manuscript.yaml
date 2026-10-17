@@ -1,0 +1,26 @@
+# Manuscript review: the whole book against the spec. Reviewers read summaries, the bible and targeted passages.
+id: manuscript
+title: Manuscript review
+documents: true
+block_on: [critical, high]
+max_passes: 1
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+lite: [promises, ending]
+lite_auto_max_files: 0
+specialists:
+  - id: promises
+    title: Spec promises delivered
+    categories: [promise-undelivered, must-missing, never-broken, audience-mismatch, genre-contract-broken]
+    proof: "the spec line quoted with its location, and the chapters where it should be delivered, quoted, showing it is not"
+  - id: arcs
+    title: Arcs complete
+    categories: [arc-incomplete, arc-unearned, character-vanishes, theme-dropped]
+    proof: "the passages (with locations) that open the arc or theme and the place it should resolve, showing it does not"
+  - id: ending
+    title: Ending
+    categories: [ending-unearned, ending-contradicts-spec, loose-end, deus-ex-machina]
+    proof: "the ending passage quoted with its location, and the setup it depends on (or its absence) quoted"
+  - id: shape
+    title: Shape & pacing across the book
+    categories: [middle-sag, rushed-climax, uneven-chapter-weight, repeated-beats]
+    proof: "the chapters involved with word counts or quoted passages, and the outline or spec line they fall short of"

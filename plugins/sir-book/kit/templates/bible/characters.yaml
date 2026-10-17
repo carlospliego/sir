@@ -1,0 +1,4 @@
+# Characters. Facts here are checked against the manuscript; the bible-keeper adds to it after every chapter.
+characters: []
+#  - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green, age: 34 } }
+#  - { id: petra, name: Petra, exit: { chapter: 2, how: dies } }

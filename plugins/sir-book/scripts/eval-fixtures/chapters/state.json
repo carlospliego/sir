@@ -1,0 +1,9 @@
+{
+  "timeline": [
+    { "id": "arrival", "chapter": 1, "at": "1990-10-11", "label": "Mara arrives; finds the letter" },
+    { "id": "petra-dies", "chapter": 2, "at": "1990-10-12", "label": "Petra found dead; buried that afternoon" },
+    { "id": "logbook-found", "chapter": 2, "at": "1990-10-12", "label": "The key opens the tin box: the logbook" },
+    { "id": "relight", "chapter": 3, "at": "1990-10-13", "label": "Mara relights the lantern" }
+  ],
+  "paid": { "t-key": 2, "t-letter": 3, "t-croft": 3 }
+}

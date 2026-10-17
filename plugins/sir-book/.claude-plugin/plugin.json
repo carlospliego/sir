@@ -1,0 +1,25 @@
+{
+  "name": "sir-book",
+  "version": "3.0.0",
+  "description": "Write a fiction book end to end from your spec with sir: story bible, outline, chapter contracts, a gate between every chapter, act and whole-book gates, and a final in-order continuity pass.",
+  "author": {
+    "name": "Carlos Pliego"
+  },
+  "homepage": "https://github.com/carlospliego/sir",
+  "repository": "https://github.com/carlospliego/sir",
+  "license": "MIT",
+  "keywords": [
+    "writing",
+    "fiction",
+    "book",
+    "novel",
+    "continuity",
+    "harness"
+  ],
+  "dependencies": [
+    {
+      "name": "sir",
+      "version": "^3.0.0"
+    }
+  ]
+}

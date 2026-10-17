@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+'use strict';
+// sir-book self-lint: the marketplace's shared plugin rules (core scripts/lint.js --plugin), plus
+// the kit contract: kit.yaml validates against the core's kit schema, every agent the kit names
+// exists in this plugin, every brief/profile/template path resolves, and the kit's tools stay
+// self-contained (they run from .sir/kits/book/ in a book repo, never from this plugin).
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const CORE = path.join(ROOT, '..', 'sir');
+const problems = [];
+const report = (f, m) => problems.push(`${path.relative(ROOT, f)}: ${m}`);
+
+const shared = spawnSync(process.execPath, [path.join(CORE, 'scripts', 'lint.js'), '--plugin', ROOT], { encoding: 'utf8' });
+if (shared.status !== 0) problems.push(...(shared.stderr || shared.stdout).trim().split('\n').filter((l) => l.startsWith('  - ')).map((l) => `shared rules: ${l.slice(4)}`));
+
+const kits = require(path.join(CORE, 'lib', 'kits'));
+const yaml = require(path.join(CORE, 'lib', 'yaml'));
+const KIT = path.join(ROOT, 'kit');
+let kit = null;
+try { kit = kits.readKit(KIT, 'repo'); } catch (e) { report(path.join(KIT, 'kit.yaml'), e.message); }
+
+if (kit) {
+  const agents = new Set(fs.readdirSync(path.join(ROOT, 'agents')).filter((f) => f.endsWith('.md')).map((f) => `sir-book:${f.slice(0, -3)}`));
+  const named = [kit.producer && kit.producer.agent, ...((kit.agents || {}).readonly || []), ...Object.keys((kit.agents || {}).confined || {})];
+  for (const [lvl, g] of Object.entries(kit.gates || {})) for (const s of g.steps || []) named.push(s.agent);
+  const profiles = path.join(KIT, 'review', 'profiles');
+  for (const f of fs.readdirSync(profiles).filter((x) => x.endsWith('.yaml'))) {
+    const p = yaml.parse(fs.readFileSync(path.join(profiles, f), 'utf8'));
+    if (`${p.id}.yaml` !== f) report(path.join(profiles, f), `id "${p.id}" must match the file name`);
+    for (const s of p.specialists) {
+      if (s.agent) named.push(s.agent);
+      if (!fs.existsSync(path.join(KIT, 'review', 'specialists', p.id, `${s.id}.md`))) report(path.join(profiles, f), `specialist ${s.id} has no brief at review/specialists/${p.id}/${s.id}.md`);
+    }
+  }
+  for (const [lvl, g] of Object.entries(kit.gates || {})) {
+    for (const r of [].concat(g.review || [])) if (!fs.existsSync(path.join(profiles, `${r}.yaml`))) report(path.join(KIT, 'kit.yaml'), `gates.${lvl} reviews with "${r}", which has no profile`);
+  }
+  for (const a of named.filter((x) => x && x.startsWith('sir-book:'))) if (!agents.has(a)) report(path.join(KIT, 'kit.yaml'), `names agent ${a}, which is not in agents/`);
+  for (const [dst, src] of Object.entries(kit.scaffold || {})) if (src != null && !fs.existsSync(path.join(KIT, src))) report(path.join(KIT, 'kit.yaml'), `scaffold ${dst}: template ${src} not found`);
+  // Kit tools are vendored into book repos: they may only require files inside kit/.
+  for (const f of ['bin', 'lib'].flatMap((d) => fs.readdirSync(path.join(KIT, d)).map((x) => path.join(KIT, d, x)))) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/require\('(\.[^']+)'\)/g)) {
+      const target = path.resolve(path.dirname(f), m[1]);
+      if (!target.startsWith(KIT + path.sep)) report(f, `requires ${m[1]}, outside kit/ (kit tools must be self-contained)`);
+    }
+  }
+}
+
+if (problems.length) {
+  console.error(`sir-book lint: ${problems.length} problem(s)`);
+  problems.forEach((p) => console.error(`  - ${p}`));
+  process.exit(1);
+}
+console.log('sir-book lint: ok');
