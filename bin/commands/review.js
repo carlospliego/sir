@@ -20,7 +20,7 @@ function parseJsonInput(flags, readInput) {
 }
 
 module.exports = ({ cmd, readInput, out, cwdOf }) => {
-  cmd('review init', 'Start a review run: review init <code|security> [--all | --paths a,b | --task ID | --base SHA] [--lite | --full]', (args, flags) => {
+  cmd('review init', 'Start a review run: review init <code|security|spec|plan> [--all | --paths a,b | --task ID | --spec SLUG | --base SHA] [--lite | --full]', (args, flags) => {
     const cwd = cwdOf(flags);
     const c = ctxOf(cwd);
     let kind = 'diff';
@@ -29,6 +29,13 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     let where = c.root;
     if (flags.all) kind = 'all';
     if (flags.paths) { kind = 'paths'; paths = String(flags.paths).split(',').map((s) => s.trim()).filter(Boolean); }
+    if (flags.spec) {
+      // Document reviews of a /sir:plan feature: spec review = spec.md; plan review = plan.md + tasks.json (+ spec as reference).
+      const d = `${c.work}/specs/${flags.spec}`;
+      kind = 'paths';
+      paths = (args[0] === 'plan' ? ['plan.md', 'tasks.json', 'spec.md'] : ['spec.md']).map((f) => `${d}/${f}`).filter((p) => fs.existsSync(path.join(c.root, p)));
+      if (!paths.length) throw new Error(`no planning docs under ${d}`);
+    }
     if (flags.task) {
       const st = work.getRunState(c.ctx, flags.task) || {};
       if (st.worktree && fs.existsSync(st.worktree)) where = st.worktree;

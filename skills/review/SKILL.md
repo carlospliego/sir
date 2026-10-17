@@ -1,7 +1,7 @@
 ---
 name: review
-description: Multi-agent review of code changes with a validated, severity-ranked report. Profiles - "code" (correctness, design, performance, maintainability, testing, API contract, security basics) and "security" (secrets, dependencies, injection, authn/authz, data exposure, plus CI, IaC, container, frontend, LLM-agent and concurrency specialists chosen by what is in scope). Runs available linters/scanners first, fans out read-only specialists, has independent validators uphold or reject every finding against a proof standard, and remembers known findings across re-reviews. Never edits code. Use when the user asks for a code review, security review, audit, or "review my changes / this PR / this task".
-argument-hint: "[code|security] [--all | --paths a,b | --task ID] [--lite | --full] [--yes]"
+description: Multi-agent review with a validated, severity-ranked report. Profiles - "code" (correctness, design, performance, maintainability, testing, API contract, security basics), "security" (secrets, dependencies, injection, authn/authz, data exposure, plus CI, IaC, container, frontend, LLM-agent and concurrency specialists chosen by what is in scope), "spec" (adversarial review of a requirements doc) and "plan" (a plan and its tasks against their spec and the real repo). Runs available linters/scanners first, fans out read-only specialists, has independent validators uphold or reject every finding against a proof standard, and remembers known findings across re-reviews. Never edits code. Use when the user asks for a code review, security review, audit, or "review my changes / this PR / this task".
+argument-hint: "[code|security|spec|plan] [--all | --paths a,b | --task ID | --spec SLUG] [--lite | --full] [--yes]"
 allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git diff*), Bash(git log*), Bash(git status*), Bash(git show*)
 ---
 
@@ -12,7 +12,7 @@ Specialists report; **validators decide**. Only findings an independent validato
 Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
 
 ## Step 1 — Scope & roster
-Profile = first argument (`code` default; `security` for security). Scope default = changes on this branch vs the default branch, including uncommitted work; `--all` = whole repo; `--paths a,b`; `--task <ID>` = that task's worktree changes.
+Profile = first argument (`code` default; `security`; `spec`/`plan` review documents). Scope default = changes on this branch vs the default branch, including uncommitted work; `--all` = whole repo; `--paths a,b`; `--task <ID>` = that task's worktree changes; `--spec <slug>` = a `/sir:plan` feature (spec profile → spec.md; plan profile → plan.md + tasks.json, with spec.md as the reference).
 Run `sir review init <profile> [flags]`. If `scope.files` is 0, say so and ask whether to review `--all` instead.
 
 ## Step 2 — Confirm (skip with `--yes`)
@@ -27,6 +27,7 @@ Spawn one `sir:review-specialist` agent per roster entry, **all in one message**
 - the working directory (`cwd` from Step 1) and the scope file list;
 - the pre-pass summaries relevant to that lens (from `prepass.json`);
 - `known_root_issues` to skip (already reported in earlier runs);
+- for the `plan` profile: "spec.md is the baseline the plan must satisfy; the repository at `cwd` is ground truth for claims about existing code";
 - "Return only the JSON block your instructions specify. pass = 1."
 
 Record each return: `sir review add <profile> <run_id> --json - <<'JSON'` + the agent output + `JSON`. If it returns `ok: false`, send the errors back to that agent once (SendMessage, or re-spawn with the errors) and record again; a second failure means that specialist's categories stay "not reported" in coverage.
