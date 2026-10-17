@@ -17,6 +17,7 @@ jobs:
         with:
           node-version: '22'
       - name: Plugin eval suite (Linux: git works inside the eval sandbox)
+        working-directory: plugins/sir
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
@@ -24,7 +25,8 @@ jobs:
           node scripts/build-eval-scaffolds.js
           claude plugin eval . --runs "${{ github.event.inputs.runs || '3' }}" --scaffold --allow-tools Bash Write Edit --model sonnet --ablation none --no-publish --trust-plugin --threshold 0 --max-cost-usd 60 --json results.json
       - name: Compare with baseline
+        working-directory: plugins/sir
         run: node scripts/eval-report.js --from-plugin-eval results.json --history none --md report.md
       - name: Report
         if: always()
-        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat plugins/sir/report.md >> "$GITHUB_STEP_SUMMARY"
