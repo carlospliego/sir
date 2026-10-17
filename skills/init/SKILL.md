@@ -38,10 +38,10 @@ Run `sir init verify` and print each result as ✓/✗. If anything is ✗, repo
 1. **Statusline** (gives the context monitor a live reading and shows the active task): propose adding to `.claude/settings.local.json`
    `"statusLine": {"type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/statusline.js\""}`.
    Show the diff; write only on *yes*; merge, never replace other keys.
-2. **Native permission baseline**: run `sir policy suggest-settings` if that command exists (M3+) and offer its diff the same way.
+2. **Native permission baseline** (recommended): run `sir policy suggest-settings` and show the `added` deny/ask rules for `.claude/settings.json` (committed, shared with the team). These keep the hard blocks in place even if the sir hook is disabled. Write with `sir policy suggest-settings --write` only on *yes*.
 
 ## Step 6 — Hand off
-Report: files created / updated / kept (from Step 3), the policy mode (`warn`: destructive and protected actions are blocked, everything else is logged), and next steps:
+Report: files created / updated / kept (from Step 3), the policy mode (`warn`: destructive and protected actions are blocked, everything else is logged; switch to `enforce` in `.sir/policy.yaml` once the decision log looks right — `sir policy log --decision ask`), and next steps:
 `/sir:task add` for a single change, `/sir:plan feature <slug>` for something bigger.
 
 ## Guardrails

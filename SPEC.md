@@ -241,6 +241,13 @@ allow_loosen: false         # true lets this file downgrade a plugin default; on
 
 **Interaction with native permissions & auto mode:** Claude Code's own `deny` rules and auto-mode hard blocks still apply first; `sir` adds classification, reasons, logging and repo-specific protected paths. `init` proposes a matching native baseline (`deny`: force-push, push to the default branch, `rm -rf /`, `Read`/`Edit` of `.env*` and key files; `ask`: `gh pr merge`, `gh release`) so the hard blocks hold even if the hook is disabled. `git push` is deliberately *not* a native `ask` rule, so `ship` can push without a prompt; outside `ship` the `sir` gate asks.
 
+**Implementation notes (M3, as built):**
+- Rules live in `policy/default-policy.yaml`; each names a detector (`lib/policy.js`) and carries `match`/`no_match` examples that run as unit tests. `docs/policy-reference.md` is generated from it and CI fails on drift.
+- Branch-aware: a `git checkout`/`switch` earlier in the same command changes the branch later segments are judged on; an unknowable switch (`checkout -`) is treated as the default branch.
+- Read-only sir agents (`surveyor`, `ac-verifier`, `ac-refuter`, review specialists/validators) are denied any state-changing action in every mode, using the hook's `agent_type`.
+- Outside sir-initialized repos the gate still applies the plugin default (warn: destructive/protected blocked) and writes no state.
+- Human kill switch: start Claude Code with `SIR_POLICY=off`.
+
 ---
 
 ## 8. Data contracts (`schemas/`)
