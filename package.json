@@ -14,6 +14,7 @@
     "check": "npm run lint && npm test",
     "inventory": "claude --plugin-dir . plugin details sir",
     "eval:build": "node scripts/build-eval-scaffolds.js",
-    "eval": "node scripts/build-eval-scaffolds.js && claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit --model sonnet --ablation none --no-publish --trust-plugin --max-cost-usd 10"
+    "eval": "node scripts/build-eval-scaffolds.js && claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit --model sonnet --ablation none --no-publish --trust-plugin --max-cost-usd 10",
+    "e2e": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js"
   }
 }

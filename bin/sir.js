@@ -43,7 +43,7 @@ function today() {
 }
 
 // Modules register their commands lazily so a broken module only breaks its own group.
-const GROUPS = ['init', 'config', 'task', 'spine', 'lessons'];
+const GROUPS = ['init', 'config', 'task', 'spine', 'lessons', 'checks', 'verify', 'receipt', 'git', 'estimate'];
 const EXTRA = path.join(__dirname, 'commands');
 
 function loadGroups() {

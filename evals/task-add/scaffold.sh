@@ -25,6 +25,8 @@ mkdir -p "$(dirname '.gitignore')"
 cat > '.gitignore' <<'SIR_EOF'
 # sir machine state (traces, logs, locks, receipts)
 .sir/runs/
+# task worktrees created by /sir:do
+.claude/worktrees/
 SIR_EOF
 mkdir -p "$(dirname '.sir/config.yaml')"
 cat > '.sir/config.yaml' <<'SIR_EOF'
@@ -32,7 +34,7 @@ cat > '.sir/config.yaml' <<'SIR_EOF'
 # Schema: schemas/config.schema.json in the sir plugin.
 version: 1
 project:
-  name: sir-scaffold-Jsr93D
+  name: sir-scaffold-jpMIfF
   prefix: EVAL
   id_digits: 3
   default_branch: main
@@ -74,12 +76,12 @@ rules: []             # e.g. - { id: no-docker-push, match: "Bash(docker push*)"
 SIR_EOF
 mkdir -p "$(dirname 'CLAUDE.md')"
 cat > 'CLAUDE.md' <<'SIR_EOF'
-# sir-scaffold-Jsr93D
+# sir-scaffold-jpMIfF
 
 <!-- A map, not a manual: keep this file under 100 lines. Put detail in docs/ and link it. -->
 
 ## What this is
-sir-scaffold-Jsr93D — one or two sentences: what it does and who it is for.
+sir-scaffold-jpMIfF — one or two sentences: what it does and who it is for.
 
 ## Map
 - Source: describe the top-level directories and what lives where.

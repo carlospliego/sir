@@ -301,6 +301,8 @@ A `scripts/checklist-audit` eval asserts each row against a fixture repo. **The 
 - **Fixture repos** for `review`: seeded-defect repos with expected findings, matched on file + category + line window (not brittle slugs), scored against the *validated* report.
 - **Hook unit tests** (stdin JSON → expected stdout/exit code).
 - Rule: every bug report or production miss becomes a new eval case before it's fixed.
+- **Two runners for the same cases.** `claude plugin eval` (sandboxed; Linux CI) and `scripts/e2e.js` (real headless session in a throwaway repo). The eval sandbox cannot execute git on macOS (the xcrun shim cannot write its cache), so git-dependent cases are validated locally with `e2e.js` and in CI with `plugin eval` on Linux.
+- **sir state lives in the main checkout.** Code changes happen in task worktrees; contracts, `work/todo.md` and `.sir/` are written by the CLI in the main checkout and committed by `/sir:ship` on a new branch, so nothing is ever committed to the default branch.
 
 ---
 
