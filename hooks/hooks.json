@@ -6,14 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/state-spine.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/sir-hook.js\" session-start",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/trace.js\"",
-            "timeout": 10,
-            "async": true
           }
         ]
       }
@@ -24,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/policy-gate.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/sir-hook.js\" pre-tool",
             "timeout": 10
           }
         ]
@@ -36,14 +30,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/context-monitor.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/sir-hook.js\" post-tool",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/trace.js\"",
-            "timeout": 10,
-            "async": true
           }
         ]
       }
@@ -54,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/trace.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/sir-hook.js\" post-tool-failure",
             "timeout": 10,
             "async": true
           }
@@ -66,14 +54,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/done-gate.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/sir-hook.js\" stop",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/trace.js\"",
-            "timeout": 10,
-            "async": true
           }
         ]
       }
@@ -83,14 +65,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/return-validator.js\"",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/sir-hook.js\" subagent-stop",
             "timeout": 10
-          },
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/trace.js\"",
-            "timeout": 10,
-            "async": true
           }
         ]
       }

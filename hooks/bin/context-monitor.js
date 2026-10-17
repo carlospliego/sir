@@ -6,7 +6,7 @@ const { run } = require('./_io');
 const ctxmod = require('../../lib/context');
 const config = require('../../lib/config');
 
-run((input) => {
+function decide(input) {
   if (!input.session_id) return null;
   let cfg = config.DEFAULTS;
   try { const l = config.load(input.cwd || process.cwd(), { strict: false }); if (l) cfg = l.config; } catch { /* defaults */ }
@@ -21,4 +21,7 @@ run((input) => {
     ? `[sir] CRITICAL: ~${est.remaining_pct}% context remaining. Do not start new work. Checkpoint now: record progress in the task contract and run state (sir task state <ID> --json {"step": ...}), then tell the user to run /compact. The state spine restores task state after compaction.`
     : `[sir] WARNING: ~${est.remaining_pct}% context remaining. Finish the current step, then checkpoint durable state (task contract + sir task state) before starting anything new.`;
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: msg } };
-});
+}
+
+if (require.main === module) run(decide);
+module.exports = { decide };

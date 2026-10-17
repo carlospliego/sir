@@ -152,7 +152,8 @@ test('Q13 fan-out follows an explicit graph with joins and single-writer state',
   assert.match(read('skills/_shared/ac-verification.md'), /all in a single message/i);
   assert.match(read('skills/_shared/conventions.md'), /Only the orchestrating session writes shared files/);
   const hooks = JSON.parse(read('hooks/hooks.json')).hooks;
-  assert.ok(hooks.SubagentStop[0].hooks.some((h) => h.command.includes('return-validator')), 'joins validate structured returns');
+  assert.ok(hooks.SubagentStop[0].hooks.some((h) => h.command.includes('sir-hook.js" subagent-stop')));
+  assert.ok(require('../hooks/bin/sir-hook').HANDLERS['subagent-stop'].includes('./return-validator'), 'joins validate structured returns');
 });
 
 test('Q14 retried side effects are idempotent', () => {
