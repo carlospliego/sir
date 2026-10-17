@@ -154,9 +154,9 @@ Sends data off the machine (HTTP bodies, uploads, remote shells, copies to remot
 
 #### `mcp-write`
 
-MCP tool that is not clearly read-only (send, create, update, delete, post...).
+Unlisted MCP tool that is not clearly read-only (send, create, update, post...). Listed tools are classified by mcp_tools.
 
-- Matches: `mcp:mcp__slack__send_message`, `mcp:mcp__github__create_issue`, `mcp:mcp__claude_ai_Gmail__send_message`
+- Matches: `mcp:mcp__github__create_issue`, `mcp:mcp__acme__publish_post`, `mcp:mcp__jira__transition_issue`
 - Does not match: `mcp:mcp__github__get_issue`, `mcp:mcp__slack__search_messages`, `mcp:mcp__x__list_items`
 
 ### shared-write
@@ -197,6 +197,32 @@ Download-only HTTP (no body, no upload) is treated as a read.
 
 - Matches: `curl -fsSL https://example.com/install.txt`, `wget https://x/y.tgz`
 - Does not match: `curl -X POST https://x`
+
+## MCP tool registry
+
+First matching entry classifies an MCP tool (case-insensitive glob on the full name). Unlisted tools fall back to `mcp-write` (read verbs → read; anything else → outward). Repo entries are checked first and can only tighten.
+
+| Match | Class | Reason |
+|---|---|---|
+| `mcp__*gmail*__send_*` | outward | Sends email as the user |
+| `mcp__*gmail*__forward*` | outward | Forwards email |
+| `mcp__*gmail*__reply*` | outward | Replies to email |
+| `mcp__*gmail*__trash_*` | destructive | Deletes mail |
+| `mcp__*gmail*__delete_*` | destructive | Deletes mail data |
+| `mcp__*gmail*__mark_*spam*` | shared-write | Changes mailbox state |
+| `mcp__*gmail*__*draft*` | shared-write | Writes drafts in the user's mailbox |
+| `mcp__*gmail*__*label*` | shared-write | Changes mailbox labels |
+| `mcp__*calendar*__*event*` | outward | Creates/changes events and sends invites |
+| `mcp__*drive*__share_*` | outward | Shares files with other people |
+| `mcp__*drive*__trash_*` | destructive | Deletes files |
+| `mcp__*drive*__*_file` | shared-write | Writes files in the user's Drive |
+| `mcp__*slack*__*send*` | outward | Posts to Slack |
+| `mcp__*github*__*delete*` | destructive | Deletes GitHub data |
+| `mcp__*github*__*merge*` | outward | Merges on GitHub |
+| `mcp__*chrome*__*` | outward | Acts in the user's signed-in browser |
+| `mcp__*browser*__*` | outward | Acts in a browser session |
+| `mcp__*computer*__*` | outward | Controls the user's desktop |
+| `mcp__*__*delete*` | destructive | Deletes data in an external system |
 
 ## Paths
 

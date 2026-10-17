@@ -57,6 +57,28 @@ secret_path_exceptions:
   - "**/.env.dist"
   - "**/*.pub"
 protected_paths: []
+# Explicit MCP tool registry (first match wins; case-insensitive globs on the full tool name).
+# Unlisted MCP tools fall back to the mcp-write heuristic (read verbs → read, anything else → outward).
+mcp_tools:
+  - { match: "mcp__*gmail*__send_*", class: outward, reason: "Sends email as the user", examples: ["mcp__claude_ai_Gmail__send_message"] }
+  - { match: "mcp__*gmail*__forward*", class: outward, reason: "Forwards email", examples: ["mcp__claude_ai_Gmail__forward"] }
+  - { match: "mcp__*gmail*__reply*", class: outward, reason: "Replies to email", examples: ["mcp__claude_ai_Gmail__reply"] }
+  - { match: "mcp__*gmail*__trash_*", class: destructive, reason: "Deletes mail", examples: ["mcp__claude_ai_Gmail__trash_thread"] }
+  - { match: "mcp__*gmail*__delete_*", class: destructive, reason: "Deletes mail data", examples: ["mcp__claude_ai_Gmail__delete_label"] }
+  - { match: "mcp__*gmail*__mark_*spam*", class: shared-write, reason: "Changes mailbox state", examples: ["mcp__claude_ai_Gmail__mark_thread_spam"] }
+  - { match: "mcp__*gmail*__*draft*", class: shared-write, reason: "Writes drafts in the user's mailbox", examples: ["mcp__claude_ai_Gmail__create_draft"] }
+  - { match: "mcp__*gmail*__*label*", class: shared-write, reason: "Changes mailbox labels", examples: ["mcp__claude_ai_Gmail__label_message"] }
+  - { match: "mcp__*calendar*__*event*", class: outward, reason: "Creates/changes events and sends invites", examples: ["mcp__claude_ai_Google_Calendar__create_event", "mcp__claude_ai_Google_Calendar__respond_to_event"] }
+  - { match: "mcp__*drive*__share_*", class: outward, reason: "Shares files with other people", examples: ["mcp__claude_ai_Google_Drive__share_file"] }
+  - { match: "mcp__*drive*__trash_*", class: destructive, reason: "Deletes files", examples: ["mcp__claude_ai_Google_Drive__trash_file"] }
+  - { match: "mcp__*drive*__*_file", class: shared-write, reason: "Writes files in the user's Drive", examples: ["mcp__claude_ai_Google_Drive__create_file", "mcp__claude_ai_Google_Drive__update_file"] }
+  - { match: "mcp__*slack*__*send*", class: outward, reason: "Posts to Slack", examples: ["mcp__slack__send_message"] }
+  - { match: "mcp__*github*__*delete*", class: destructive, reason: "Deletes GitHub data", examples: ["mcp__github__delete_branch"] }
+  - { match: "mcp__*github*__*merge*", class: outward, reason: "Merges on GitHub", examples: ["mcp__github__merge_pull_request"] }
+  - { match: "mcp__*chrome*__*", class: outward, reason: "Acts in the user's signed-in browser", examples: ["mcp__claude-in-chrome__computer", "mcp__claude-in-chrome__navigate"] }
+  - { match: "mcp__*browser*__*", class: outward, reason: "Acts in a browser session", examples: ["mcp__Claude_Browser__click"] }
+  - { match: "mcp__*computer*__*", class: outward, reason: "Controls the user's desktop", examples: ["mcp__computer-use__click"] }
+  - { match: "mcp__*__*delete*", class: destructive, reason: "Deletes data in an external system", examples: ["mcp__linear__delete_issue", "mcp__claude_ai_Claude_Docs__delete"] }
 rules:
   # ---------------------------------------------------------------- destructive
   - id: git-push-force
@@ -177,9 +199,9 @@ rules:
   - id: mcp-write
     class: outward
     detector: mcp-write
-    reason: MCP tool that is not clearly read-only (send, create, update, delete, post...).
+    reason: Unlisted MCP tool that is not clearly read-only (send, create, update, post...). Listed tools are classified by mcp_tools.
     examples:
-      match: ["mcp:mcp__slack__send_message", "mcp:mcp__github__create_issue", "mcp:mcp__claude_ai_Gmail__send_message"]
+      match: ["mcp:mcp__github__create_issue", "mcp:mcp__acme__publish_post", "mcp:mcp__jira__transition_issue"]
       no_match: ["mcp:mcp__github__get_issue", "mcp:mcp__slack__search_messages", "mcp:mcp__x__list_items"]
   # ---------------------------------------------------------------- shared-write
   - id: write-outside-repo

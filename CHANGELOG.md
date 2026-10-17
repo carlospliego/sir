@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Added
+- V3 stronger safety: `suggest-settings` proposes Claude Code's OS sandbox (network allow list = git host + registries of the detected stacks; keeps an explicit human disable); `sir policy readiness` (warn → enforce once ≥3 sessions, ≥25 calls and only expected asks) surfaced in the state spine; explicit MCP tool registry (`mcp_tools`, case-insensitive, repo entries tighten-only, examples tested) with the verb heuristic as fallback; `sir policy mcp-audit`; the gate now logs every call (rotated at 5 MB).
 - V2 model routing per role: `sir models route|used`; producers (implementer, fix-author, surveyor, review specialists) use `models.implement`, judges (AC verifier/refuter, review validator) use `models.check`; skills pass the Agent `model` parameter; traces record subagent type + model; receipts report configured vs used routes; `/sir:init` proposes a separate checker tier.
 
 ### Fixed

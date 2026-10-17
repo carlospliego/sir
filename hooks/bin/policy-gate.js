@@ -26,7 +26,9 @@ function log(r, input) {
   try {
     const dir = path.join(r.sir_root, '.sir', 'runs');
     fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(path.join(dir, 'policy-decisions.jsonl'), JSON.stringify({
+    const file = path.join(dir, 'policy-decisions.jsonl');
+    try { if (fs.statSync(file).size > 5 * 1024 * 1024) fs.renameSync(file, `${file}.1`); } catch { /* new log */ }
+    fs.appendFileSync(file, JSON.stringify({
       ts: new Date().toISOString(), session: input.session_id || null, agent_type: input.agent_type || null,
       tool: input.tool_name, input: summarize(input.tool_name, input.tool_input || {}),
       class: r.class, rule: r.rule, decision: r.decision, would_decision: r.would_decision, mode: r.mode, policy_version: r.policy_version,
@@ -41,7 +43,7 @@ function decide(input) {
     toolName: input.tool_name, toolInput: input.tool_input || {}, cwd: input.cwd || process.cwd(),
     sessionId: input.session_id, agentType: input.agent_type,
   });
-  if (r.decision !== 'none' || r.would_decision !== 'none' || r.rule) log(r, input);
+  log(r, input);
   if (r.decision === 'none') return null;
   const prefix = r.decision === 'deny' ? 'Blocked by sir policy' : 'sir policy asks for confirmation';
   const tail = r.decision === 'deny' ? ' If this is genuinely needed, explain why and ask the user to run it themselves or adjust .sir/policy.yaml.' : '';

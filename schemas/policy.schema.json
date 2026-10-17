@@ -80,6 +80,36 @@
       "items": {
         "$ref": "#/$defs/rule"
       }
+    },
+    "mcp_tools": {
+      "type": "array",
+      "description": "Explicit MCP tool registry. First matching entry classifies the tool (case-insensitive glob on the full tool name); unmatched tools fall back to the verb heuristic.",
+      "items": {
+        "type": "object",
+        "required": [
+          "match",
+          "class"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "match": {
+            "type": "string",
+            "minLength": 3
+          },
+          "class": {
+            "$ref": "#/$defs/class"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {

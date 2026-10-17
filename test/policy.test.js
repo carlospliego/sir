@@ -177,3 +177,20 @@ test('regression: default branch is never inferred from the current branch', () 
   assert.equal(r.decision, 'none', 'commit on feat/x before main exists must not be blocked');
   assert.equal(require('../lib/repo').detectDefaultBranch(dir), 'main');
 });
+
+test('MCP registry: every example is classified by its entry; repo entries tighten; heuristic covers the rest', () => {
+  for (const e of def.mcp_tools) {
+    for (const ex of e.examples || []) {
+      const r = policy.evaluate({ toolName: ex, toolInput: {}, cwd: repoDir });
+      assert.equal(r.class, e.class, `${ex} → ${e.class} (got ${r.class} via ${r.rule})`);
+    }
+  }
+  assert.equal(policy.evaluate({ toolName: 'mcp__claude_ai_Gmail__search_threads', toolInput: {}, cwd: repoDir }).class, 'read', 'unlisted read verb → read');
+  assert.equal(policy.evaluate({ toolName: 'mcp__acme__do_thing', toolInput: {}, cwd: repoDir }).rule, 'mcp-write');
+  const pfile = path.join(repoDir, '.sir/policy.yaml');
+  fs.writeFileSync(pfile, 'version: 1\nmode: enforce\nmcp_tools:\n  - { match: "mcp__*gmail*__send_*", class: read }\n  - { match: "mcp__*linear*__*", class: shared-write }\n');
+  try {
+    assert.equal(policy.evaluate({ toolName: 'mcp__claude_ai_Gmail__send_message', toolInput: {}, cwd: repoDir }).class, 'outward', 'cannot loosen without allow_loosen');
+    assert.equal(policy.evaluate({ toolName: 'mcp__linear__get_issue', toolInput: {}, cwd: repoDir }).decision, 'ask', 'repo entry tightens a read');
+  } finally { fs.writeFileSync(pfile, 'version: 1\nmode: warn\n'); }
+});

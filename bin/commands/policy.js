@@ -35,7 +35,23 @@ function nativeBaseline(def) {
   };
 }
 
+const { readiness, sandboxProposal } = require('../../lib/readiness');
+
 module.exports = ({ cmd, out, cwdOf }) => {
+  cmd('policy readiness', 'Is this repo ready to move warn → enforce? (from the decision log)', (args, flags) => {
+    out(readiness(cwdOf(flags)));
+  });
+
+  cmd('policy mcp-audit', 'MCP tools seen in this repo and how the policy classifies them', (args, flags) => {
+    const cwd = cwdOf(flags);
+    const root = repo.mainRoot(cwd) || cwd;
+    const f = path.join(root, '.sir', 'runs', 'policy-decisions.jsonl');
+    const seen = new Set();
+    if (fs.existsSync(f)) for (const l of fs.readFileSync(f, 'utf8').split('\n')) { try { const r = JSON.parse(l); if (r.tool && r.tool.startsWith('mcp__')) seen.add(r.tool); } catch { /* skip */ } }
+    for (const t of args) seen.add(t);
+    out([...seen].sort().map((t) => { const r = policy.evaluate({ toolName: t, toolInput: {}, cwd }); return { tool: t, class: r.class, rule: r.rule, source: r.rule && r.rule.startsWith('mcp:') ? 'registry' : r.rule === 'mcp-write' ? 'heuristic' : 'heuristic(read)' }; }));
+  });
+
   cmd('policy explain', 'Classify a call: policy explain "<shell cmd>" | --tool Edit <path> | --tool mcp__x__y  [--agent sir:ac-verifier] [--session S]', (args, flags) => {
     const cwd = cwdOf(flags);
     const r = policy.evaluate({ ...parseCall(args, flags), cwd, sessionId: flags.session, agentType: flags.agent });
@@ -69,6 +85,13 @@ module.exports = ({ cmd, out, cwdOf }) => {
     const perms = existing.permissions || {};
     const added = {};
     const merged = { ...existing, permissions: { ...perms } };
+    if (!flags['no-sandbox']) {
+      const prop = sandboxProposal(cwd);
+      const cur = existing.sandbox || null;
+      const domains = [...new Set([...((cur && cur.network && cur.network.allowedDomains) || []), ...prop.network.allowedDomains])];
+      merged.sandbox = { ...(cur || {}), enabled: cur && cur.enabled === false ? false : true, network: { ...((cur && cur.network) || {}), allowedDomains: domains } };
+      added.sandbox = cur ? { allowedDomains: domains.filter((d) => !((cur.network && cur.network.allowedDomains) || []).includes(d)) } : merged.sandbox;
+    }
     for (const k of ['deny', 'ask']) {
       const have = new Set(perms[k] || []);
       added[k] = base[k].filter((r) => !have.has(r));
@@ -78,7 +101,7 @@ module.exports = ({ cmd, out, cwdOf }) => {
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(merged, null, 2) + '\n');
     }
-    out({ file: path.relative(root, file), written: !!flags.write, added, note: 'git push is intentionally not an ask rule: outside /sir:ship the sir gate asks (enforce mode); during ship it is allowed for the shipped branch.' });
+    out({ file: path.relative(root, file), written: !!flags.write, added, note: 'git push is intentionally not an ask rule: outside /sir:ship the sir gate asks (enforce mode); during ship it is allowed for the shipped branch. The sandbox is Claude Code\'s OS-level Bash sandbox (writes confined to the project and temp dirs; network limited to allowedDomains); an existing sandbox.enabled: false is kept. Use --no-sandbox to skip it.' });
   });
 
   cmd('ship marker', 'Ship-session marker: ship marker set --branch B --session S [--ttl SEC] | ship marker clear | ship marker show', (args, flags) => {
@@ -100,3 +123,4 @@ module.exports = ({ cmd, out, cwdOf }) => {
     try { out(JSON.parse(fs.readFileSync(f, 'utf8'))); } catch { out(null); }
   });
 };
+

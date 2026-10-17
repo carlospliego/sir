@@ -45,6 +45,7 @@ for (const c of [...SEVERITY].reverse()) {
     lines.push(`- Does not match: ${r.examples.no_match.map(code).join(', ')}`, '');
   }
 }
+lines.push('## MCP tool registry', '', 'First matching entry classifies an MCP tool (case-insensitive glob on the full name). Unlisted tools fall back to `mcp-write` (read verbs → read; anything else → outward). Repo entries are checked first and can only tighten.', '', '| Match | Class | Reason |', '|---|---|---|', ...(p.mcp_tools || []).map((e) => `| ${code(e.match)} | ${e.class} | ${e.reason || ''} |`), '');
 lines.push('## Paths', '', '**Secret paths** (read and write denied):', '', p.secret_paths.map(code).join(', '), '', '**Exceptions** (treated as non-secret):', '', p.secret_path_exceptions.map(code).join(', '), '');
 lines.push('**Scratch roots** (writes and recursive deletes here are local): ', '', p.scratch_roots.map(code).join(', '), '. Inside a repo only `.sir/runs/` is scratch.', '');
 lines.push('## Repo overrides (`.sir/policy.yaml`)', '',
