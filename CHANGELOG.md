@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- V2 model routing per role: `sir models route|used`; producers (implementer, fix-author, surveyor, review specialists) use `models.implement`, judges (AC verifier/refuter, review validator) use `models.check`; skills pass the Agent `model` parameter; traces record subagent type + model; receipts report configured vs used routes; `/sir:init` proposes a separate checker tier.
+
+### Fixed
+- Verification: an empty or unknown change set (no recorded base commit) was treated as "trivial" and skipped the refuter; trivial now requires a known base and exactly one small doc edit (found by the V2 live eval).
+
 ### Changed
 - V1 hook performance: single dispatcher (`hooks/bin/sir-hook.js`) runs every handler for an event in one process (processes per tool call 3 → 2); repo discovery, HEAD and default-branch detection read `.git` on disk instead of spawning git (0 git subprocesses on the hot path, previously 8–9). Gate p95 ~170 ms → ~31 ms, post-tool p95 ~26 ms (Node floor ~18 ms). `scripts/bench-hooks.js` with budgets.
 

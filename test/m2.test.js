@@ -206,3 +206,14 @@ test('estimate recommends a split for large tasks', () => {
   const big = cli(dir, ['estimate', 'DEMO-001', '--json', '{"files": 60, "explore": true}']).json;
   assert.equal(big.recommend_split, true);
 });
+
+test('regression (found live in V2): no base commit or an empty change set is never "trivial"', () => {
+  const verify = require('../lib/verify');
+  assert.equal(verify.trivialPredicate({ files: [], added: 0, removed: 0 }), false);
+  assert.equal(verify.trivialPredicate({ files: ['README.md'], added: 2, removed: 0 }, { baseKnown: false }), false);
+  assert.equal(verify.trivialPredicate({ files: ['README.md'], added: 2, removed: 0 }), true);
+  const dir = setup();
+  const p = cli(dir, ['verify', 'plan', 'DEMO-001']).json;
+  assert.equal(p.trivial, false);
+  assert.deepEqual(p.acs.map((a) => a.method), ['verifier+refuter', 'enumerate']);
+});

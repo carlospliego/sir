@@ -10,6 +10,8 @@ The agent that implemented a change never judges its own acceptance criteria (AC
 
 It also returns `cwd` (the task worktree) and `changed.files`.
 
+> Model routing: pass each agent's model from `sir models route` (see [conventions](conventions.md#model-routing)).
+
 ## 2. Verify — one agent per AC, all in ONE message
 Spawn one `sir:ac-verifier` agent per non-enumerate AC, **all in a single message** so they run in parallel and none sees another's result. Each prompt contains only:
 - the single AC text and its index (never the sibling ACs);

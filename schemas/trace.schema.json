@@ -109,6 +109,18 @@
         "string",
         "null"
       ]
+    },
+    "subagent_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
   }
 }

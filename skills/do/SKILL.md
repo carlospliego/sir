@@ -22,6 +22,8 @@ Run `sir task validate <ID>`.
 - **No contract or lint errors → plan mode.** Interview one question at a time exactly as [/sir:task add](../task/SKILL.md) does (Goal → Inputs → Constraints → ACs → Plan), then `sir task write <ID> --json -` (`--replace` only after the user agrees to replace an existing draft). **Stop** after writing: show the contract and say "run `/sir:do <ID>` to execute". Execute in the same turn only if the user explicitly asked to plan *and* do.
 - **Warnings** (possibly unfalsifiable ACs) → show them and ask once whether to tighten the ACs first.
 
+> Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
+
 ## Step 2 — Survey (read-only)
 `sir task active <ID> --session ${CLAUDE_SESSION_ID}` and checkpoint `surveying`. Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
 Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbered list** — checkpoint `awaiting-user` first. Record the answers in the contract (`sir task write <ID> --replace --json -` with the updated Constraints/Plan) so they survive compaction.

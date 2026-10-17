@@ -21,6 +21,8 @@ Show one box: profile, scope (kind, file count, base), specialists (with which l
 ## Step 3 — Deterministic pre-pass
 `sir review prepass <profile> <run_id>`. Tools compute, agents judge: these results are leads for the specialists, never findings by themselves.
 
+> Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
+
 ## Step 4 — Specialists (parallel, read-only)
 Spawn one `sir:review-specialist` agent per roster entry, **all in one message**. Each prompt contains:
 - the full text of its brief (`brief` path from Step 1 — read it and paste it in);

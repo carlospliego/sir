@@ -14,6 +14,8 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 `sir review findings <profile> [run_id] --min high` (default profile `security`, latest run, critical+high). With `--finding ID` take just that one. If none: say so and stop.
 Pre-flight: `sir git preflight --no-fetch` must show no `dirty_outside_sir`; `gh auth status` must succeed (else fixes can be committed but not opened as PRs — ask whether to continue without PRs).
 
+> Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
+
 ## Step 2 — Propose (parallel, confined)
 For each finding: `sir fix prepare <profile> <run_id> <finding_id>` (gives `out_dir`), then spawn one `sir:fix-author` agent per finding **in one message** with: the finding JSON, `out_dir`, the repo's test command hint, and "write only inside out_dir; return only your JSON block". Validate each return: `sir return check fix-author --json '<output>'`.
 
