@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sir/trace",
+  "title": "Trace span (.sir/runs/traces.jsonl)",
+  "type": "object",
+  "required": ["ts", "session", "event"],
+  "additionalProperties": false,
+  "properties": {
+    "ts": { "type": "string" },
+    "session": { "type": "string" },
+    "event": { "enum": ["tool", "tool_failure", "subagent_stop", "stop", "session_start", "policy"] },
+    "tool": { "type": ["string", "null"] },
+    "agent_type": { "type": ["string", "null"] },
+    "task_id": { "type": ["string", "null"] },
+    "stage": { "type": ["string", "null"] },
+    "class": { "type": ["string", "null"] },
+    "decision": { "type": ["string", "null"] },
+    "duration_ms": { "type": ["integer", "null"] },
+    "ok": { "type": ["boolean", "null"] }
+  }
+}

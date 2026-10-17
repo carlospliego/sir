@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sir/coverage",
+  "title": "Review coverage record (one JSONL line): makes 'no findings' checkable",
+  "type": "object",
+  "required": ["specialist", "category", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "specialist": { "type": "string" },
+    "category": { "type": "string" },
+    "status": { "enum": ["checked-clean", "checked-issues-found", "not-checked", "deferred"] },
+    "searches": { "type": "array", "items": { "type": "string" } },
+    "files_examined": { "type": "integer", "minimum": 0 },
+    "limits": { "type": "string" }
+  }
+}

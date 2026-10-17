@@ -1,0 +1,15 @@
+{
+  "name": "sir",
+  "owner": {
+    "name": "Carlos Pliego"
+  },
+  "description": "Self-hosted marketplace for the sir development harness plugin.",
+  "plugins": [
+    {
+      "name": "sir",
+      "source": "./",
+      "description": "Stack-agnostic software-development harness: task contracts, independent verification, policy gate, review engine, and gated shipping.",
+      "version": "0.1.0"
+    }
+  ]
+}

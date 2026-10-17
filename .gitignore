@@ -1,0 +1,5 @@
+node_modules/
+.sir/runs/
+evals/results/
+*.log
+.DS_Store

@@ -1,0 +1,12 @@
+{
+  "name": "sir",
+  "version": "0.1.0",
+  "description": "Stack-agnostic software-development harness: task contracts, independent verification, policy gate, review engine, and gated shipping.",
+  "author": {
+    "name": "Carlos Pliego"
+  },
+  "homepage": "https://github.com/carlospliego/sir",
+  "repository": "https://github.com/carlospliego/sir",
+  "license": "MIT",
+  "keywords": ["harness", "workflow", "verification", "policy", "code-review", "security-review"]
+}

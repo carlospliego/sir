@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sir/receipt",
+  "title": "Change receipt (.sir/runs/receipts/PFX-NNN.json)",
+  "type": "object",
+  "required": ["task_id", "created", "status", "checks", "ac_verdicts", "files_changed", "rollback_point"],
+  "additionalProperties": false,
+  "properties": {
+    "task_id": { "type": "string" },
+    "created": { "type": "string" },
+    "status": { "enum": ["verified", "failed", "blocked", "partial"] },
+    "context_sources": { "type": "array", "items": { "type": "string" } },
+    "policy_version": { "type": "string" },
+    "model_route": { "type": "object" },
+    "tools_used": { "type": "array", "items": { "type": "string" } },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "result"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "command": { "type": "string" },
+          "result": { "enum": ["pass", "fail", "skipped", "error"] },
+          "log": { "type": "string" }
+        }
+      }
+    },
+    "ac_verdicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["index", "verdict"],
+        "additionalProperties": false,
+        "properties": {
+          "index": { "type": "integer" },
+          "verdict": { "enum": ["PASS", "FAIL", "UNCLEAR"] },
+          "method": { "type": "string" }
+        }
+      }
+    },
+    "human_corrections": { "type": "array", "items": { "type": "string" } },
+    "decisions": { "type": "array", "items": { "type": "string" } },
+    "retries": { "type": "integer", "minimum": 0 },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "estimate_tokens": { "type": ["integer", "null"] },
+        "actual_tokens": { "type": ["integer", "null"] },
+        "tool_calls": { "type": ["integer", "null"] }
+      }
+    },
+    "files_changed": { "type": "array", "items": { "type": "string" } },
+    "rollback_point": {
+      "type": "object",
+      "required": ["base_commit"],
+      "additionalProperties": false,
+      "properties": {
+        "base_commit": { "type": "string" },
+        "branch": { "type": ["string", "null"] },
+        "worktree": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

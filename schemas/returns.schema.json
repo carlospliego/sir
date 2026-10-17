@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sir/returns",
+  "title": "Required return shapes for sir subagents (one $def per agent)",
+  "$defs": {
+    "surveyor": {
+      "type": "object",
+      "required": ["files", "conventions", "overlapping_tasks", "questions"],
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "why"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string" },
+              "lines": { "type": "string" },
+              "why": { "type": "string" }
+            }
+          }
+        },
+        "conventions": { "type": "array", "items": { "type": "string" } },
+        "overlapping_tasks": { "type": "array", "items": { "type": "string" } },
+        "questions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "implementer": {
+      "type": "object",
+      "required": ["id", "status", "files_changed", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "enum": ["implemented", "blocked"] },
+        "files_changed": { "type": "array", "items": { "type": "string" } },
+        "summary": { "type": "string" },
+        "blocked_reason": { "type": ["string", "null"] },
+        "decisions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ac-verifier": {
+      "type": "object",
+      "required": ["ac_index", "verdict", "evidence", "confidence"],
+      "additionalProperties": false,
+      "properties": {
+        "ac_index": { "type": "integer", "minimum": 1 },
+        "verdict": { "enum": ["PASS", "FAIL", "UNCLEAR"] },
+        "evidence": { "type": "string", "minLength": 1 },
+        "file": { "type": ["string", "null"] },
+        "line": { "type": ["integer", "null"] },
+        "confidence": { "enum": ["high", "medium", "low"] }
+      }
+    },
+    "ac-refuter": {
+      "type": "object",
+      "required": ["ac_index", "result", "evidence"],
+      "additionalProperties": false,
+      "properties": {
+        "ac_index": { "type": "integer", "minimum": 1 },
+        "result": { "enum": ["CONFIRMED", "REFUTED"] },
+        "evidence": { "type": "string", "minLength": 1 },
+        "file": { "type": ["string", "null"] },
+        "line": { "type": ["integer", "null"] }
+      }
+    },
+    "review-validator": {
+      "type": "object",
+      "required": ["finding_id", "upheld", "proof"],
+      "additionalProperties": false,
+      "properties": {
+        "finding_id": { "type": "string" },
+        "upheld": { "type": "boolean" },
+        "proof": { "type": "string", "minLength": 1 },
+        "severity": { "enum": ["critical", "high", "medium", "low", "info"] }
+      }
+    },
+    "fix-author": {
+      "type": "object",
+      "required": ["finding_id", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "finding_id": { "type": "string" },
+        "status": { "enum": ["ready", "cannot-fix"] },
+        "diff_path": { "type": ["string", "null"] },
+        "test_path": { "type": ["string", "null"] },
+        "test_command": { "type": ["string", "null"] },
+        "commit_message": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

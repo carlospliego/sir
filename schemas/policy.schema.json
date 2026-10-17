@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sir/policy",
+  "title": "sir policy (policy/default-policy.yaml and .sir/policy.yaml)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "mode": { "enum": ["warn", "enforce"] },
+    "allow_loosen": { "type": "boolean" },
+    "default_class": { "$ref": "#/$defs/class" },
+    "decisions": {
+      "type": "object",
+      "description": "class -> decision per mode",
+      "additionalProperties": false,
+      "properties": {
+        "enforce": { "$ref": "#/$defs/decisionMap" },
+        "warn": { "$ref": "#/$defs/decisionMap" }
+      }
+    },
+    "scratch_roots": {
+      "type": "array",
+      "description": "Paths outside the repo that count as local-write (temp dirs, Claude memory). ~ and $TMPDIR expand.",
+      "items": { "type": "string" }
+    },
+    "secret_paths": { "type": "array", "items": { "type": "string" } },
+    "secret_path_exceptions": { "type": "array", "items": { "type": "string" } },
+    "protected_paths": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "class"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "class": { "$ref": "#/$defs/class" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "class": { "enum": ["read", "local-write", "shared-write", "outward", "unparseable", "protected", "destructive"] },
+    "decision": { "enum": ["none", "ask", "deny"] },
+    "decisionMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "read": { "$ref": "#/$defs/decision" },
+        "local-write": { "$ref": "#/$defs/decision" },
+        "shared-write": { "$ref": "#/$defs/decision" },
+        "outward": { "$ref": "#/$defs/decision" },
+        "unparseable": { "$ref": "#/$defs/decision" },
+        "protected": { "$ref": "#/$defs/decision" },
+        "destructive": { "$ref": "#/$defs/decision" }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id", "class"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "class": { "$ref": "#/$defs/class" },
+        "match": { "type": "string", "description": "Tool(pattern) e.g. Bash(docker push*), Edit(src/billing/**), mcp__server__tool" },
+        "detector": { "type": "string", "description": "Name of a built-in detector in lib/policy/detectors.js" },
+        "reason": { "type": "string" },
+        "override": { "type": "boolean", "description": "With allow_loosen: true, this rule's class wins even if less severe." },
+        "examples": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "match": { "type": "array", "items": { "type": "string" } },
+            "no_match": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    }
+  }
+}
