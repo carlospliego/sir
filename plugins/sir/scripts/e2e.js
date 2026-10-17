@@ -126,14 +126,29 @@ function runCase(name) {
   // A case may ship stub binaries (e.g. a gh stub) in evals/<case>/bin; they shadow real ones.
   const stubBin = path.join(dir, 'bin');
   const runEnv = fs.existsSync(stubBin) ? { ...process.env, PATH: `${stubBin}:${process.env.PATH}` } : process.env;
-  const r = spawnSync('claude', [
-    '-p', prompt.body.trim(), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model,
-    '--max-turns', String(prompt.data.max_turns || 30), '--allowedTools', tools,
-    '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
-  ], { cwd, env: runEnv, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, maxBuffer: 512 * 1024 * 1024, input: '' });
-  fs.writeFileSync(tracePath, r.stdout || '');
+  // A case may continue the same session with more prompts (`then:` in the frontmatter, each a
+  // string or {prompt, max_turns}) — e.g. a turn-limited run, then "/compact", then a resume.
+  const steps = [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30 }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
+  const deadline = Date.now() + (prompt.data.timeout_seconds || 600) * 1000;
+  let stdout = '';
+  let session = null;
+  for (const st of steps) {
+    const left = deadline - Date.now();
+    if (left <= 0) break;
+    const r = spawnSync('claude', [
+      '-p', st.prompt, ...(session ? ['--resume', session] : []), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model,
+      '--max-turns', String(st.max_turns || 30), '--allowedTools', tools,
+      '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
+    ], { cwd, env: runEnv, encoding: 'utf8', timeout: left, maxBuffer: 512 * 1024 * 1024, input: '' });
+    stdout += r.stdout || '';
+    const m = [...(r.stdout || '').matchAll(/"session_id":"([0-9a-f-]{36})"/g)];
+    if (m.length) session = m[m.length - 1][1];
+    if (!session) break;
+  }
+  fs.writeFileSync(tracePath, stdout);
   const trace = parseTrace(tracePath);
-  const result = trace.events.find((e) => e.type === 'result') || {};
+  const results_ = trace.events.filter((e) => e.type === 'result');
+  const result = { total_cost_usd: results_.reduce((a, e) => a + (e.total_cost_usd || 0), 0), num_turns: results_.reduce((a, e) => a + (e.num_turns || 0), 0) };
   const graders = fs.readdirSync(path.join(dir, 'graders')).filter((f) => f.endsWith('.md')).sort().map((f) => {
     const g = fm.split(fs.readFileSync(path.join(dir, 'graders', f), 'utf8'));
     return { name: f.replace(/\.md$/, ''), data: g.data, body: g.body, weight: g.data.weight || 1 };

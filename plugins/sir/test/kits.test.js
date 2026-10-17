@@ -198,3 +198,15 @@ test('session start writes .sir/runs/env.json so kit plugins can find the core C
   assert.equal(env.sir_cli, path.join(ROOT, 'bin', 'sir.js'));
   assert.equal(env.version, JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8')).version);
 });
+
+test('task claim refuses a task whose dependencies are not done', () => {
+  const dir = initRepo();
+  const c = { goal: 'Do the first thing well.', plan: 'Do it', acceptance_criteria: ['`node -e 0` exits 0'] };
+  cli(dir, ['task', 'add', '--json', JSON.stringify({ ...c, title: 'First thing' })]);
+  cli(dir, ['task', 'add', '--json', JSON.stringify({ ...c, title: 'Second thing', depends_on: ['DEMO-001'] })]);
+  const r = cli(dir, ['task', 'claim', 'DEMO-002', '--session', 's1']);
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.json.blocked_by, ['DEMO-001']);
+  cli(dir, ['task', 'done', 'DEMO-001']);
+  assert.equal(cli(dir, ['task', 'claim', 'DEMO-002', '--session', 's1']).json.ok, true);
+});

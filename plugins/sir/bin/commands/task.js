@@ -142,7 +142,13 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
 
   cmd('task claim', 'Lease a task for this session: task claim <ID> --session S [--ttl SEC] (fails if another live session holds it)', (args, flags) => {
     const ctx = ctxOf(flags);
-    if (!work.list(ctx).some((e) => e.id === args[0])) throw new Error(`${args[0]} is not in todo.md`);
+    const entries = work.list(ctx);
+    if (!entries.some((e) => e.id === args[0])) throw new Error(`${args[0]} is not in todo.md`);
+    // A task cannot start before its dependencies are done (e.g. chapter N+1 before chapter N passed its gate).
+    const t = work.load(ctx, args[0]);
+    const done = new Set(entries.filter((e) => e.done).map((e) => e.id));
+    const unmet = t.parsed ? t.parsed.depends_on.filter((d) => !done.has(d)) : [];
+    if (unmet.length && !flags['ignore-deps']) { out({ ok: false, blocked_by: unmet, reason: `${args[0]} depends on ${unmet.join(', ')}, which ${unmet.length > 1 ? 'are' : 'is'} not done` }); return 1; }
     const r = lease.claim(ctx.runs, args[0], { session: flags.session, ttlSec: flags.ttl ? parseInt(flags.ttl, 10) : undefined });
     out(r);
     return r.ok ? 0 : 1;

@@ -27,7 +27,7 @@ Run `sir task validate <ID>`.
 > Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
 
 ## Step 2 — Survey (read-only)
-**Claim the task first:** `sir task claim <ID> --session ${CLAUDE_SESSION_ID}`. If it returns `ok: false`, another live session holds it — report `held_by`/`expires` and stop (do not work the task in parallel). Then `sir task active <ID> --session ${CLAUDE_SESSION_ID}` and checkpoint `surveying`. Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
+**Claim the task first:** `sir task claim <ID> --session ${CLAUDE_SESSION_ID}`. If it returns `ok: false`, stop and report why: `blocked_by` = dependencies not done yet (do them first — never work around it), `held_by`/`expires` = another live session holds it (do not work the task in parallel). Then `sir task active <ID> --session ${CLAUDE_SESSION_ID}` and checkpoint `surveying`. Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
 Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbered list** — checkpoint `awaiting-user` first. Record the answers in the contract (`sir task write <ID> --replace --json -` with the updated Constraints/Plan) so they survive compaction. A caller running unattended (a kit write loop) may tell you to skip questions the contract already answers.
 
 ## Step 3 — Size check
