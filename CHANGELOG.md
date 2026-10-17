@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- `/sir:fix` proposals were saved as `.sir/runs/fix/<id>.test.js`, which the repo's own test runner (Node 18/22 `node --test`) collected during the full-suite step; proposals are now `<id>.regression` and test-like names are refused. Found by the first CI run.
+
 ## [2.0.0] — 2026-10-17
 
 SPEC-v2 phases V1–V7 complete. Full sweep: 18 cases × 2 runs, 36/36 at 1.00 (baseline in `evals/baseline.json`); live GitHub ship verified; cost budgets deferred to IDEAS.md.

@@ -20,12 +20,12 @@ function setup() {
   cli(dir, ['review', 'report', 'code', m.run_id]);
   const prep = cli(dir, ['fix', 'prepare', 'code', m.run_id, fid]).json;
   const out = path.join(dir, prep.out_dir);
-  fs.writeFileSync(path.join(out, `${fid}.test.js`), `// sir-target: test/clamp.test.js\nconst test = require('node:test');\nconst assert = require('node:assert');\nconst { clamp } = require('../src/clamp');\ntest('clamp upper', () => assert.equal(clamp(9, 0, 5), 5));\n`);
+  fs.writeFileSync(path.join(out, `${fid}.regression`), `// sir-target: test/clamp.test.js\nconst test = require('node:test');\nconst assert = require('node:assert');\nconst { clamp } = require('../src/clamp');\ntest('clamp upper', () => assert.equal(clamp(9, 0, 5), 5));\n`);
   fs.writeFileSync(path.join(out, `${fid}.diff`), [
     'diff --git a/src/clamp.js b/src/clamp.js', '--- a/src/clamp.js', '+++ b/src/clamp.js', '@@ -1 +1 @@',
     '-exports.clamp = (v, lo, hi) => Math.max(lo, v);', '+exports.clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));', '',
   ].join('\n'));
-  const proposal = { finding_id: fid, status: 'ready', diff_path: `${prep.out_dir}/${fid}.diff`, test_path: `${prep.out_dir}/${fid}.test.js`, test_command: 'node --test test/clamp.test.js', commit_message: 'fix(clamp): respect upper bound', reason: null };
+  const proposal = { finding_id: fid, status: 'ready', diff_path: `${prep.out_dir}/${fid}.diff`, test_path: `${prep.out_dir}/${fid}.regression`, test_command: 'node --test test/clamp.test.js', commit_message: 'fix(clamp): respect upper bound', reason: null };
   return { dir, m, fid, proposal, out };
 }
 
@@ -42,7 +42,7 @@ test('fix apply: red → green → suite → commit on a fix branch, never on ma
 
 test('fix apply: rejects a test that does not reproduce the finding, and leaves no trace', () => {
   const { dir, m, proposal, out, fid } = setup();
-  fs.writeFileSync(path.join(out, `${fid}.test.js`), `// sir-target: test/clamp.test.js\nrequire('node:test')('noop', () => {});\n`);
+  fs.writeFileSync(path.join(out, `${fid}.regression`), `// sir-target: test/clamp.test.js\nrequire('node:test')('noop', () => {});\n`);
   const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify(proposal)]);
   assert.equal(r.code, 1);
   assert.equal(r.json.failed_at, 'red');
@@ -65,4 +65,13 @@ test('fix apply: refuses a dirty tree and unvalidated findings', () => {
   assert.equal(cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify(proposal)]).json.failed_at, 'preflight');
   const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify({ ...proposal, finding_id: 'F-made-up-1' })]);
   assert.match(r.json.error, /not a validated finding/);
+});
+
+test('regression (found in CI): proposals with test-like names are refused, so the repo test runner never collects them', () => {
+  const { dir, m, proposal, out, fid } = setup();
+  fs.copyFileSync(path.join(out, `${fid}.regression`), path.join(out, `${fid}.test.js`));
+  fs.unlinkSync(path.join(out, `${fid}.test.js`));
+  const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify({ ...proposal, test_path: proposal.test_path.replace('.regression', '.test.js') })]);
+  assert.equal(r.json.failed_at, 'proposal');
+  assert.match(r.json.reason, /\.regression/);
 });
