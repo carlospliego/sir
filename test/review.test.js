@@ -136,3 +136,11 @@ test('consolidate merges near-duplicates across lenses (same file, overlapping l
   assert.ok(!review.sameDefect({ file: 'a.py', line_range: [25, 25], title: 'average_price raises ZeroDivisionError on an empty list' }, { file: 'a.py', line_range: [23, 25], title: 'average_price has an undocumented empty-input and missing-key contract' }));
   assert.ok(!review.sameDefect({ file: 'a.py', line_range: [3, 3], title: 'x y z' }, { file: 'b.py', line_range: [3, 3], title: 'x y z' }));
 });
+
+test('regression: two runs started in the same second never share a run directory', () => {
+  const dir = repoWithCode();
+  const a = run(dir);
+  const b = run(dir);
+  assert.notEqual(a.run_id, b.run_id);
+  assert.equal(review.latestRun(require('../lib/repo').runsDir(dir), 'security'), b.run_id);
+});
