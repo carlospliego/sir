@@ -1,0 +1,50 @@
+---
+name: init
+description: Set up sir in the current repository. Detects the stack, proposes check commands (test/lint/typecheck/build/format), and scaffolds .sir/ (config, policy, lessons) plus the work/ task index. Safe to re-run; it only fills gaps. Use when the user says "set up sir", "initialize sir", "sir init", or wants to start using sir in a repo.
+argument-hint: "[--yes]"
+disable-model-invocation: true
+allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git status*), Bash(git rev-parse*), Bash(gh auth status*)
+---
+
+# /sir:init — set up sir in this repo
+
+Goal: leave the repo with a valid `.sir/config.yaml`, a starter `.sir/policy.yaml` (mode `warn`), `.sir/lessons.md`, `work/todo.md` (+ `tasks/`, `done/`), a short `CLAUDE.md` map if none exists, and `.sir/runs/` gitignored. Nothing existing is overwritten.
+
+Follow [shared conventions](../_shared/conventions.md). CLI: `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"` (below: `sir`).
+
+## Step 1 — Detect
+Run `sir init detect`. If `.sir/config.yaml` already exists, say so: this run only fills missing keys and files.
+If `is_git` is false, stop and tell the user sir needs a git repository (offer `git init`, but do not run it unasked).
+
+## Step 2 — Confirm the proposal (one question)
+Show a compact table: project name, task prefix, default branch, each check (`command` + `source`, and any `alternatives`), versioning scheme/files/changelog.
+- Mark checks with no command as "not configured" — do not invent commands.
+- If a proposed command looks wrong for this repo (e.g. a script that does not exist), say so.
+Ask once: **"Use these settings?"** — options: *yes* (recommended) / *change something*. With `--yes`, skip the question.
+If the user changes values, apply them and show only the changed rows.
+
+## Step 3 — Apply
+```bash
+sir init apply --json - <<'JSON'
+{"name": "...", "prefix": "...", "default_branch": "...", "checks": {"test": "...", "lint": null}, "versioning": {"scheme": "semver", "files": ["..."], "changelog": "CHANGELOG.md"}}
+JSON
+```
+Include only the keys the user confirmed or changed; omitted keys use detection.
+
+## Step 4 — Verify on disk
+Run `sir init verify` and print each result as ✓/✗. If anything is ✗, report it and stop — never claim success with a ✗.
+
+## Step 5 — Optional extras (ask one at a time; default is skip)
+1. **Statusline** (gives the context monitor a live reading and shows the active task): propose adding to `.claude/settings.local.json`
+   `"statusLine": {"type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/bin/statusline.js\""}`.
+   Show the diff; write only on *yes*; merge, never replace other keys.
+2. **Native permission baseline**: run `sir policy suggest-settings` if that command exists (M3+) and offer its diff the same way.
+
+## Step 6 — Hand off
+Report: files created / updated / kept (from Step 3), the policy mode (`warn`: destructive and protected actions are blocked, everything else is logged), and next steps:
+`/sir:task add` for a single change, `/sir:plan feature <slug>` for something bigger.
+
+## Guardrails
+- **Never overwrite** an existing CLAUDE.md, config, policy, or todo file.
+- **Never write `.claude/settings*.json` without showing the diff and getting a yes.**
+- **Do not commit** the scaffold; tell the user it is ready to commit (or to ship with their first task).

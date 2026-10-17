@@ -1,0 +1,132 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const task = require('../lib/task');
+const todo = require('../lib/todo');
+const { initRepo, cli } = require('./helpers');
+
+const contract = {
+  title: 'Add health endpoint',
+  goal: 'Expose GET /health so the load balancer can probe liveness.',
+  inputs: '`src/server.js`',
+  constraints: 'Do not change auth middleware.',
+  plan: '1. Add route\n2. Add test',
+  acceptance_criteria: ['GET /health returns 200 with body {"ok":true}', { text: 'No handler file exceeds 200 lines', enumerate: 'test $(wc -l < src/health.js) -le 200' }],
+  depends_on: [],
+};
+
+test('render → parse round-trips a contract', () => {
+  const md = task.render({ ...contract, id: 'DEMO-001' });
+  const p = task.parse(md);
+  assert.equal(p.id, 'DEMO-001');
+  assert.equal(p.title, 'Add health endpoint');
+  assert.equal(p.goal, contract.goal);
+  assert.equal(p.acceptance_criteria.length, 2);
+  assert.equal(p.acceptance_criteria[1].enumerate, 'test $(wc -l < src/health.js) -le 200');
+  assert.deepEqual(task.lint(p, { expectId: 'DEMO-001' }), { errors: [], warnings: [] });
+});
+
+test('lint: unfalsifiable ACs are errors, vague-but-anchored are fine, vague-unanchored warn', () => {
+  const p = task.parse(task.render({ ...contract, id: 'DEMO-001', acceptance_criteria: ['works well', 'Login is fast', 'Search returns results within 200ms for 10k rows'] }));
+  const l = task.lint(p);
+  assert.ok(l.errors.some((e) => e.startsWith('AC1')));
+  assert.ok(l.warnings.some((w) => w.startsWith('AC2')));
+  assert.ok(!l.errors.concat(l.warnings).some((x) => x.startsWith('AC3')));
+});
+
+test('lint: template placeholders and missing sections are errors', () => {
+  const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'task.md'), 'utf8').replace('{{id}}', 'DEMO-001').replace('{{title}}', 'Something');
+  const l = task.lint(task.parse(tpl));
+  assert.ok(l.errors.some((e) => /placeholder/.test(e)));
+  const l2 = task.lint(task.parse('# DEMO-001 — Thing\n\n## Goal\nDo the thing properly now.\n'));
+  assert.ok(l2.errors.some((e) => /acceptance_criteria/.test(e)));
+});
+
+test('setAcChecked / setVerified edit in place', () => {
+  let md = task.render({ ...contract, id: 'DEMO-001' });
+  md = task.setAcChecked(md, 2, true);
+  let p = task.parse(md);
+  assert.deepEqual(p.acceptance_criteria.map((a) => a.checked), [false, true]);
+  assert.equal(p.acceptance_criteria[1].enumerate, contract.acceptance_criteria[1].enumerate);
+  md = task.setVerified(task.setAcChecked(md, 1, true), '2026-10-17');
+  p = task.parse(md);
+  assert.equal(p.verified_on, '2026-10-17');
+  md = task.setVerified(md, '2026-10-18');
+  assert.equal((md.match(/All criteria verified/g) || []).length, 1);
+  assert.equal(task.parse(task.setVerified(md, null)).verified_on, null);
+  assert.equal(task.parse(md).acceptance_criteria.length, 2, 'stamp is not parsed as an AC');
+});
+
+test('CLI: add allocates sequential ids, rejects duplicates and bad contracts', () => {
+  const dir = initRepo();
+  const a = cli(dir, ['task', 'add', '--json', JSON.stringify(contract)]);
+  assert.equal(a.code, 0, a.stdout);
+  assert.equal(a.json.id, 'DEMO-001');
+  const dup = cli(dir, ['task', 'add', '--json', JSON.stringify(contract)]);
+  assert.equal(dup.code, 1);
+  assert.match(dup.json.error, /already exists/);
+  const bad = cli(dir, ['task', 'add', '--json', JSON.stringify({ ...contract, title: 'Other', acceptance_criteria: ['works'] })]);
+  assert.equal(bad.code, 1);
+  assert.equal(bad.json.ok, false);
+  const b = cli(dir, ['task', 'add', '--title', 'Quick capture']);
+  assert.equal(b.json.id, 'DEMO-002', 'rejected contract did not consume an id');
+  const entries = todo.parse(fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8'));
+  assert.deepEqual(entries.map((e) => e.id), ['DEMO-001', 'DEMO-002']);
+  assert.equal(entries[1].link, null);
+  const w = cli(dir, ['task', 'write', 'DEMO-002', '--json', JSON.stringify({ ...contract, title: 'Quick capture' })]);
+  assert.equal(w.code, 0, w.stdout);
+  assert.equal(todo.parse(fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8'))[1].link, 'tasks/DEMO-002.md');
+  const again = cli(dir, ['task', 'write', 'DEMO-002', '--json', JSON.stringify(contract)]);
+  assert.equal(again.code, 1, 'refuses to overwrite without --replace');
+});
+
+test('CLI: ids continue past archived tasks', () => {
+  const dir = initRepo();
+  cli(dir, ['task', 'add', '--json', JSON.stringify(contract)]);
+  cli(dir, ['task', 'done', 'DEMO-001']);
+  const ar = cli(dir, ['task', 'archive', 'DEMO-001']);
+  assert.equal(ar.code, 0, ar.stdout);
+  assert.ok(fs.existsSync(path.join(dir, 'work/done/DEMO-001.md')));
+  const text = fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8');
+  assert.match(text, /## Done\n\n- \[x\] `DEMO-001` — Add health endpoint → \[DEMO-001\.md\]\(done\/DEMO-001\.md\)/);
+  const n = cli(dir, ['task', 'add', '--title', 'Next one']);
+  assert.equal(n.json.id, 'DEMO-002');
+});
+
+test('CLI: next ranks ready, needs_plan and blocked', () => {
+  const dir = initRepo();
+  cli(dir, ['task', 'add', '--json', JSON.stringify(contract)]);
+  cli(dir, ['task', 'add', '--json', JSON.stringify({ ...contract, title: 'Depends', depends_on: ['DEMO-001'] })]);
+  cli(dir, ['task', 'add', '--title', 'Unplanned']);
+  const r = cli(dir, ['task', 'next', '2']);
+  assert.deepEqual(r.json.pick, ['DEMO-001']);
+  assert.deepEqual(r.json.blocked.map((b) => b.id), ['DEMO-002']);
+  assert.deepEqual(r.json.needs_plan.map((b) => b.id), ['DEMO-003']);
+  cli(dir, ['task', 'done', 'DEMO-001']);
+  assert.deepEqual(cli(dir, ['task', 'next']).json.pick, ['DEMO-002']);
+});
+
+test('todo lock serializes concurrent adds', async () => {
+  const dir = initRepo();
+  const { spawn } = require('child_process');
+  const { CLI } = require('./helpers');
+  const runs = Array.from({ length: 6 }, (_, i) => new Promise((resolve) => {
+    const p = spawn(process.execPath, [CLI, 'task', 'add', '--title', `Parallel ${i}`], { cwd: dir });
+    let o = '';
+    p.stdout.on('data', (d) => { o += d; });
+    p.on('close', () => resolve(JSON.parse(o)));
+  }));
+  const results = await Promise.all(runs);
+  const ids = results.map((r) => r.id).sort();
+  assert.equal(new Set(ids).size, 6, `duplicate ids: ${ids}`);
+  assert.equal(todo.parse(fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8')).length, 6);
+});
+
+test('not-initialized repo gives a clear error', () => {
+  const { mkRepo } = require('./helpers');
+  const r = cli(mkRepo({}), ['task', 'list']);
+  assert.equal(r.code, 1);
+  assert.match(r.json.error, /sir:init/);
+});

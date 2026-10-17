@@ -1,0 +1,59 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { mkRepo, cli } = require('./helpers');
+const yaml = require('../lib/yaml');
+
+const pkg = JSON.stringify({ version: '1.0.0', scripts: { test: 'node --test' } });
+
+test('init apply scaffolds every artifact and verify passes', () => {
+  const dir = mkRepo({ 'package.json': pkg });
+  const r = cli(dir, ['init', 'apply', '--json', '{"prefix":"DEMO"}']);
+  assert.equal(r.code, 0, r.stdout);
+  for (const f of ['.sir/config.yaml', '.sir/policy.yaml', '.sir/lessons.md', 'work/todo.md', 'CLAUDE.md', '.gitignore']) {
+    assert.ok(fs.existsSync(path.join(dir, f)), f);
+  }
+  const cfg = yaml.parse(fs.readFileSync(path.join(dir, '.sir/config.yaml'), 'utf8'));
+  assert.equal(cfg.project.prefix, 'DEMO');
+  assert.equal(cfg.checks.test, 'npm test');
+  assert.match(fs.readFileSync(path.join(dir, '.gitignore'), 'utf8'), /^\.sir\/runs\/$/m);
+  assert.ok(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8').split('\n').length < 100);
+  const v = cli(dir, ['init', 'verify']);
+  assert.equal(v.code, 0, v.stdout);
+  assert.ok(v.json.results.every((x) => x.ok));
+});
+
+test('init is idempotent and never overwrites existing files', () => {
+  const dir = mkRepo({ 'package.json': pkg, 'CLAUDE.md': '# mine\n', '.gitignore': 'node_modules\n' });
+  cli(dir, ['init', 'apply', '--json', '{"prefix":"DEMO"}']);
+  fs.appendFileSync(path.join(dir, 'work/todo.md'), '- [ ] `DEMO-001` — keep me\n');
+  const cfgPath = path.join(dir, '.sir/config.yaml');
+  fs.writeFileSync(cfgPath, fs.readFileSync(cfgPath, 'utf8').replace('test: npm test', 'test: npm run test:unit'));
+  const r = cli(dir, ['init', 'apply', '--json', '{"prefix":"OTHER"}']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), '# mine\n');
+  assert.match(fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8'), /keep me/);
+  const cfg = yaml.parse(fs.readFileSync(cfgPath, 'utf8'));
+  assert.equal(cfg.project.prefix, 'DEMO', 'existing prefix kept');
+  assert.equal(cfg.checks.test, 'npm run test:unit', 'user edit kept');
+  const gi = fs.readFileSync(path.join(dir, '.gitignore'), 'utf8');
+  assert.equal((gi.match(/\.sir\/runs\//g) || []).length, 1);
+});
+
+test('init verify reports missing artifacts and exits 1', () => {
+  const dir = mkRepo({ 'package.json': pkg });
+  cli(dir, ['init', 'apply', '--json', '{"prefix":"DEMO"}']);
+  fs.rmSync(path.join(dir, 'work/todo.md'));
+  const v = cli(dir, ['init', 'verify']);
+  assert.equal(v.code, 1);
+  assert.ok(v.json.results.find((x) => x.name.includes('todo.md') && !x.ok));
+});
+
+test('init rejects an invalid prefix', () => {
+  const dir = mkRepo({});
+  const r = cli(dir, ['init', 'apply', '--json', '{"prefix":"bad prefix"}']);
+  assert.equal(r.code, 1);
+  assert.match(r.json.error, /prefix/);
+});

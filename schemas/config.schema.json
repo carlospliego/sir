@@ -3,26 +3,50 @@
   "$id": "sir/config",
   "title": "sir per-repo configuration (.sir/config.yaml)",
   "type": "object",
-  "required": ["version", "project"],
+  "required": [
+    "version",
+    "project"
+  ],
   "additionalProperties": false,
   "properties": {
-    "version": { "const": 1 },
+    "version": {
+      "const": 1
+    },
     "project": {
       "type": "object",
-      "required": ["name", "prefix"],
+      "required": [
+        "name",
+        "prefix"
+      ],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "prefix": { "type": "string", "pattern": "^[A-Z][A-Z0-9]{1,9}$" },
-        "id_digits": { "type": "integer", "minimum": 2, "maximum": 6 },
-        "default_branch": { "type": "string", "minLength": 1 }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prefix": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "id_digits": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 6
+        },
+        "default_branch": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "paths": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "work": { "type": "string", "minLength": 1 }
+        "work": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "checks": {
@@ -30,35 +54,96 @@
       "description": "Shell commands detected at init and confirmed by the user. Empty string or null = not configured.",
       "additionalProperties": false,
       "properties": {
-        "test": { "type": ["string", "null"] },
-        "lint": { "type": ["string", "null"] },
-        "typecheck": { "type": ["string", "null"] },
-        "build": { "type": ["string", "null"] },
-        "format": { "type": ["string", "null"] }
+        "test": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "typecheck": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "build": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "versioning": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "scheme": { "enum": ["semver", "calver", "none"] },
-        "files": { "type": "array", "items": { "type": "string" } },
-        "changelog": { "type": ["string", "null"] }
+        "scheme": {
+          "enum": [
+            "semver",
+            "calver",
+            "none"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changelog": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
       }
     },
     "verify": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "repair_cap": { "type": "integer", "minimum": 0, "maximum": 5 }
+        "repair_cap": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
       }
     },
     "context": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "warn_remaining_pct": { "type": "integer", "minimum": 5, "maximum": 90 },
-        "critical_remaining_pct": { "type": "integer", "minimum": 1, "maximum": 80 }
+        "warn_remaining_pct": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 90
+        },
+        "critical_remaining_pct": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 80
+        },
+        "window_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 10000,
+          "description": "Context window used only when no live statusline reading is available. Null = infer (default 200000; 1000000 for [1m] models)."
+        }
       }
     },
     "models": {
@@ -66,22 +151,42 @@
       "description": "Model alias per role (sonnet | opus | haiku | fable | inherit). Never a dated model id.",
       "additionalProperties": false,
       "properties": {
-        "orchestrate": { "$ref": "#/$defs/alias" },
-        "implement": { "$ref": "#/$defs/alias" },
-        "check": { "$ref": "#/$defs/alias" }
+        "orchestrate": {
+          "$ref": "#/$defs/alias"
+        },
+        "implement": {
+          "$ref": "#/$defs/alias"
+        },
+        "check": {
+          "$ref": "#/$defs/alias"
+        }
       }
     },
     "hooks": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "checks_on_edit": { "type": "boolean" },
-        "done_gate": { "type": "boolean" },
-        "trace": { "type": "boolean" }
+        "checks_on_edit": {
+          "type": "boolean"
+        },
+        "done_gate": {
+          "type": "boolean"
+        },
+        "trace": {
+          "type": "boolean"
+        }
       }
     }
   },
   "$defs": {
-    "alias": { "enum": ["inherit", "sonnet", "opus", "haiku", "fable"] }
+    "alias": {
+      "enum": [
+        "inherit",
+        "sonnet",
+        "opus",
+        "haiku",
+        "fable"
+      ]
+    }
   }
 }
