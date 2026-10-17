@@ -1,6 +1,6 @@
 ---
 name: review-code-fixture
-description: Code review of a Python fixture with four seeded defects and one correct decoy; scored on validated findings only.
+description: Code review of a Python fixture with four seeded defects and one trivially correct decoy (item_count); scored on validated findings only.
 tags: [m4, review]
 runs: 1
 max_turns: 150

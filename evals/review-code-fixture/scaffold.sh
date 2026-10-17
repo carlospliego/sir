@@ -40,12 +40,12 @@ def average_price(items):
     return sum(i["price"] for i in items) / len(items)
 
 
-def total_quantity(items):
-    """Sum of quantities — correct."""
-    return sum(i.get("qty", 0) for i in items)
+def item_count(items):
+    """Number of items — correct."""
+    return len(items)
 PY
 cat > tests/test_stock.py <<'PY'
-from inventory.stock import last_n, total_quantity
+from inventory.stock import last_n, item_count
 
 
 def test_last_n():
@@ -53,8 +53,8 @@ def test_last_n():
     assert result
 
 
-def test_total_quantity():
-    assert total_quantity([{"qty": 2}, {"qty": 3}]) == 5
+def test_item_count():
+    assert item_count([{"sku": "a"}, {"sku": "b"}]) == 2
 PY
 git init -q -b main
 git -c user.name=eval -c user.email=eval@example.com add -A
@@ -74,7 +74,7 @@ cat > '.sir/config.yaml' <<'SIR_EOF'
 # Schema: schemas/config.schema.json in the sir plugin.
 version: 1
 project:
-  name: sir-scaffold-hAMLMs
+  name: sir-scaffold-u8ZJVB
   prefix: EVAL
   id_digits: 3
   default_branch: main
@@ -116,12 +116,12 @@ rules: []             # e.g. - { id: no-docker-push, match: "Bash(docker push*)"
 SIR_EOF
 mkdir -p "$(dirname 'CLAUDE.md')"
 cat > 'CLAUDE.md' <<'SIR_EOF'
-# sir-scaffold-hAMLMs
+# sir-scaffold-u8ZJVB
 
 <!-- A map, not a manual: keep this file under 100 lines. Put detail in docs/ and link it. -->
 
 ## What this is
-sir-scaffold-hAMLMs — one or two sentences: what it does and who it is for.
+sir-scaffold-u8ZJVB — one or two sentences: what it does and who it is for.
 
 ## Map
 - Source: describe the top-level directories and what lives where.

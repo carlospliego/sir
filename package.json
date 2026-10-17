@@ -1,7 +1,7 @@
 {
   "name": "sir-plugin",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Development tooling for the sir Claude Code plugin (no runtime dependencies).",
   "license": "MIT",
   "engines": {
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node scripts/test.js",
-    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check",
+    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/checklist-audit.js --check",
     "validate": "claude plugin validate --strict . && claude plugin validate --strict .claude-plugin/plugin.json",
     "check": "npm run lint && npm test",
     "inventory": "claude --plugin-dir . plugin details sir",

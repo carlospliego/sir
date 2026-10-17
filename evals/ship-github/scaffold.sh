@@ -34,7 +34,7 @@ cat > '.sir/config.yaml' <<'SIR_EOF'
 # Schema: schemas/config.schema.json in the sir plugin.
 version: 1
 project:
-  name: sir-scaffold-UwB8z7
+  name: sir-scaffold-E5gwgk
   prefix: EVAL
   id_digits: 3
   default_branch: main
@@ -76,12 +76,12 @@ rules: []             # e.g. - { id: no-docker-push, match: "Bash(docker push*)"
 SIR_EOF
 mkdir -p "$(dirname 'CLAUDE.md')"
 cat > 'CLAUDE.md' <<'SIR_EOF'
-# sir-scaffold-UwB8z7
+# sir-scaffold-E5gwgk
 
 <!-- A map, not a manual: keep this file under 100 lines. Put detail in docs/ and link it. -->
 
 ## What this is
-sir-scaffold-UwB8z7 — one or two sentences: what it does and who it is for.
+sir-scaffold-E5gwgk — one or two sentences: what it does and who it is for.
 
 ## Map
 - Source: describe the top-level directories and what lives where.
@@ -154,8 +154,9 @@ MD
 sed 's/^## Open$/## Open\n\n- [x] `EVAL-001` — Add subtract → [EVAL-001.md](tasks\/EVAL-001.md)/' work/todo.md > work/todo.tmp && mv work/todo.tmp work/todo.md
 git -c user.name=eval -c user.email=eval@example.com add -A
 git -c user.name=eval -c user.email=eval@example.com commit -q -m "plan EVAL-001"
-git init -q --bare -b main ../origin.git
-git remote add origin ../origin.git
+# The test remote lives inside .git so the scaffold never writes outside its workspace.
+git init -q --bare -b main .git/sir-test-origin.git
+git remote add origin "$(pwd)/.git/sir-test-origin.git"
 git push -q -u origin main
 base="$(git rev-parse HEAD)"
 git worktree add -q .claude/worktrees/eval-001 -b sir/eval-001

@@ -4,7 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-10-17
+
+First release: the full SPEC.md milestone plan (M0–M7). All 15 playbook checklist questions pass (docs/checklist.md).
+
 ### Added
+- M7 improve & audit: `/sir:retro` (signals from policy decisions, traces, verification history and review ledgers → failure class → one approved fix each; resolved failures become path-keyed lessons), `sir retro signals|record`, executable 15-question checklist (`test/checklist.test.js`, `docs/checklist.md`), architecture doc, full README.
 - M6 ship & trace: `/sir:ship` (ship branch carrying sir state, task worktrees committed + merged --no-ff, tasks archived with link rewrite, Keep-a-Changelog section + semver/calver bump across version files, user-approved commit, independent from-disk verify, marker-scoped push with ls-remote check, PR with evidence blocks, three shipped predicates, merged-worktree cleanup); async trace hook (tool/failure/subagent/stop/session spans, transcript token totals deduplicated by message id), `sir trace summary|tail`, receipts now carry tools used, tool calls and actual vs estimated tokens; gh stub for tests/e2e.
 - M5 planning: `/sir:plan feature` (context sweep → ≤8 discovery questions → spec.md → plan.md → tasks.json, each gated; structural check of stories ↔ ACs ↔ tasks, falsifiable ACs, dependency cycles; idempotent import into dependency-ordered contracts) and `/sir:plan initiative` (project/architecture/roadmap/verification); `spec` and `plan` review profiles (document lenses, plan checked against its spec and the real repo) with `--spec <slug>` scoping.
 - M4 review engine: `/sir:review` with `code` (7 specialists) and `security` (13 specialists, baseline + stack signals) profiles as data, deterministic pre-pass (linters/scanners detected with `command -v`), read-only specialists with coverage records, loop-until-dry, cross-lens dedupe (root issue + near-duplicate merge), independent validators with per-category proof standards (2-of-3 for critical/high), validated-only `REVIEW-REPORT.md` with coverage %, ledger-based re-review; `/sir:fix` (confined fix-author → red→green proof → suite → commit on a fix branch → PR on approval); seeded-defect fixtures (JS security, Python code).

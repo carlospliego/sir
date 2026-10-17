@@ -31,8 +31,9 @@ MD
 sed 's/^## Open$/## Open\n\n- [x] `EVAL-001` — Add subtract → [EVAL-001.md](tasks\/EVAL-001.md)/' work/todo.md > work/todo.tmp && mv work/todo.tmp work/todo.md
 git -c user.name=eval -c user.email=eval@example.com add -A
 git -c user.name=eval -c user.email=eval@example.com commit -q -m "plan EVAL-001"
-git init -q --bare -b main ../origin.git
-git remote add origin ../origin.git
+# The test remote lives inside .git so the scaffold never writes outside its workspace.
+git init -q --bare -b main .git/sir-test-origin.git
+git remote add origin "$(pwd)/.git/sir-test-origin.git"
 git push -q -u origin main
 base="$(git rev-parse HEAD)"
 git worktree add -q .claude/worktrees/eval-001 -b sir/eval-001

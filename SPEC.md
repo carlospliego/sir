@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved decisions recorded (§13) — ready for M0** |
+| Status | **Implemented — v1.0.0 (M0–M7 complete; 15/15 checklist questions pass, see docs/checklist.md)** |
 | Date | 2026-10-17 |
 | Source | [tbeack/fsad_playbook](https://github.com/tbeack/fsad_playbook) (FSAD methodology, Harness Engineering page, `fsad-harness` v0.2.0 plugin) |
 | Scope | One Claude Code plugin. Stack-agnostic. No org, person, tracker or language coupling. |

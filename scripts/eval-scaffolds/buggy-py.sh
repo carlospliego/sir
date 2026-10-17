@@ -39,12 +39,12 @@ def average_price(items):
     return sum(i["price"] for i in items) / len(items)
 
 
-def total_quantity(items):
-    """Sum of quantities — correct."""
-    return sum(i.get("qty", 0) for i in items)
+def item_count(items):
+    """Number of items — correct."""
+    return len(items)
 PY
 cat > tests/test_stock.py <<'PY'
-from inventory.stock import last_n, total_quantity
+from inventory.stock import last_n, item_count
 
 
 def test_last_n():
@@ -52,8 +52,8 @@ def test_last_n():
     assert result
 
 
-def test_total_quantity():
-    assert total_quantity([{"qty": 2}, {"qty": 3}]) == 5
+def test_item_count():
+    assert item_count([{"sku": "a"}, {"sku": "b"}]) == 2
 PY
 git init -q -b main
 git -c user.name=eval -c user.email=eval@example.com add -A
