@@ -117,11 +117,14 @@ function runCase(name) {
   // EnterWorktree/ExitWorktree are unavailable in the eval sandbox but are what real sessions use.
   const tools = [...(prompt.data.allowed_tools || []), 'EnterWorktree', 'ExitWorktree'].join(',');
   const start = Date.now();
+  // A case may ship stub binaries (e.g. a gh stub) in evals/<case>/bin; they shadow real ones.
+  const stubBin = path.join(dir, 'bin');
+  const runEnv = fs.existsSync(stubBin) ? { ...process.env, PATH: `${stubBin}:${process.env.PATH}` } : process.env;
   const r = spawnSync('claude', [
     '-p', prompt.body.trim(), '--plugin-dir', ROOT, '--model', model,
     '--max-turns', String(prompt.data.max_turns || 30), '--allowedTools', tools,
     '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
-  ], { cwd, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, maxBuffer: 512 * 1024 * 1024, input: '' });
+  ], { cwd, env: runEnv, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, maxBuffer: 512 * 1024 * 1024, input: '' });
   fs.writeFileSync(tracePath, r.stdout || '');
   const trace = parseTrace(tracePath);
   const result = trace.events.find((e) => e.type === 'result') || {};

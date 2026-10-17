@@ -38,8 +38,8 @@ function git(cwd, ...args) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe', env: gitEnv() }).trim();
 }
 
-function cli(cwd, args, input) {
-  const r = spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: 'utf8' });
+function cli(cwd, args, input, env) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: 'utf8', env: env ? { ...process.env, ...env } : process.env });
   let json = null;
   try { json = JSON.parse(r.stdout); } catch { /* text output */ }
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, json };

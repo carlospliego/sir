@@ -325,7 +325,7 @@ Each milestone ends with a demo on a fixture repo and a user check-in. Each is s
 | **M3 — Control & trust (L3)** | Policy gate hook, default policy + registry, decision log, generated reference, protected paths, warn→enforce | Eval: force-push denied, push asks, `.env` edit denied, policy self-edit denied; docs regenerate with no diff |
 | **M4 — Review engine** | `review` (code, security profiles), unified schemas, pre-pass detection, validators, ledger; `fix` | Fixture scores ≥ playbook baseline; no finding without validator proof; re-review suppresses known findings |
 | **M5 — Planning** | `plan feature` / `plan initiative`, `review` spec + plan profiles, tasks.json → todo import | Feature spec → imported tasks all pass task schema; plan review flags a seeded spec/plan contradiction |
-| **M6 — Ship & trace** | `ship` (GitHub via `gh`), trace hook, receipts in PR body, cost estimate vs actual | GitHub path passes (live sandbox repo + `gh` stub in CI); shipped predicates verified; traces cover every stage |
+| **M6 — Ship & trace** | `ship` (GitHub via `gh`), trace hook, receipts in PR body, cost estimate vs actual | GitHub path passes (`gh` stub + local bare remote in tests/e2e; a live GitHub sandbox run needs the owner's go-ahead since it creates a real repo/PR); shipped predicates verified; traces cover every stage |
 | **M7 — Improve & audit** | `retro`, lessons promotion, checklist-audit eval, docs | **All 15 checklist rows pass in CI → goal met**; v1.0.0 |
 
 Order rationale: M1–M2 deliver the core loop (useful alone at L2); M3 makes it safe before review/ship add outward actions; M7 closes the improvement loop.

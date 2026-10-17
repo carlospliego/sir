@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Minimal gh stub for tests and e2e: records PRs in $GH_STUB_DIR (default: ./.git/gh-stub).
+dir="${GH_STUB_DIR:-$(git rev-parse --git-common-dir 2>/dev/null)/gh-stub}"
+mkdir -p "$dir"
+case "$1 $2" in
+  "auth status") echo "Logged in to github.com (stub)"; exit 0 ;;
+  "pr create")
+    shift 2; head=""; title=""
+    while [ $# -gt 0 ]; do case "$1" in --head) head="$2"; shift 2;; --title) title="$2"; shift 2;; *) shift;; esac; done
+    [ -z "$head" ] && head="$(git rev-parse --abbrev-ref HEAD)"
+    n=$(( $(ls "$dir" | wc -l) + 1 ))
+    url="https://github.com/stub/repo/pull/$n"
+    printf '{"url":"%s","state":"OPEN","headRefName":"%s","baseRefName":"main","title":"%s"}' "$url" "$head" "$title" > "$dir/$(echo "$head" | tr '/' '_').json"
+    echo "$url"; exit 0 ;;
+  "pr view")
+    f="$dir/$(echo "$3" | tr '/' '_').json"
+    if [ -f "$f" ]; then cat "$f"; exit 0; fi
+    echo "no pull requests found for branch \"$3\"" >&2; exit 1 ;;
+esac
+echo "gh stub: unsupported: $*" >&2; exit 1
