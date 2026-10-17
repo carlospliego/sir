@@ -127,7 +127,7 @@ function lintPolicy() {
   }
 }
 
-const SHIPPED = ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates', 'policy', 'schemas', 'docs', 'README.md'];
+const SHIPPED = ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates', 'policy', 'schemas', 'docs', 'packs', 'README.md'];
 const SELF = path.join(ROOT, 'scripts', 'lint.js');
 
 function lintHygiene() {
@@ -159,7 +159,20 @@ function lintHygiene() {
   }
 }
 
+function lintPacks() {
+  const packs = require('../lib/packs');
+  for (const d of fs.existsSync(packs.BUILTIN) ? fs.readdirSync(packs.BUILTIN) : []) {
+    const dir = path.join(packs.BUILTIN, d);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    try {
+      const p = packs.readPack(dir);
+      if (p.id !== d) report(path.join(dir, 'pack.yaml'), `id "${p.id}" must equal directory name "${d}"`);
+    } catch (e) { report(path.join(dir, 'pack.yaml'), e.message); }
+  }
+}
+
 lintSkills();
+lintPacks();
 lintAgents();
 lintHooks();
 lintSchemas();

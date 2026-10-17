@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sir/pack",
+  "title": "sir stack pack (pack.yaml)",
+  "type": "object",
+  "required": ["id", "title", "version", "applies_when"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
+    "title": { "type": "string", "minLength": 3 },
+    "version": { "type": "integer", "minimum": 1 },
+    "description": { "type": "string" },
+    "applies_when": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "detect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "test": { "type": "string" }, "lint": { "type": "string" }, "typecheck": { "type": "string" },
+            "build": { "type": "string" }, "format": { "type": "string" }
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["specialists"],
+        "additionalProperties": false,
+        "properties": {
+          "specialists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "title", "categories", "proof", "brief"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,40}$" },
+                "title": { "type": "string" },
+                "categories": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+                "proof": { "type": "string", "minLength": 20 },
+                "brief": { "type": "string" },
+                "loop": { "type": "boolean" },
+                "lite": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "class", "match"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+              "class": { "enum": ["read", "local-write", "shared-write", "outward", "unparseable", "protected", "destructive"] },
+              "match": { "type": "string" },
+              "reason": { "type": "string" },
+              "examples": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "match": { "type": "array", "items": { "type": "string" } }, "no_match": { "type": "array", "items": { "type": "string" } } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["area", "lesson"],
+        "additionalProperties": false,
+        "properties": { "area": { "type": "string" }, "lesson": { "type": "string", "minLength": 10 } }
+      }
+    }
+  }
+}

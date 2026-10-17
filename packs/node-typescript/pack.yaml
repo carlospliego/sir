@@ -1,0 +1,36 @@
+# sir stack pack: Node.js / TypeScript.
+id: node-typescript
+title: Node.js & TypeScript pack
+version: 1
+description: Async and typing pitfalls for code review, prototype-pollution and child_process checks for security review.
+applies_when: ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.mjs", "**/*.cjs", "package.json"]
+detect:
+  checks:
+    typecheck: "npx tsc --noEmit"
+review:
+  code:
+    specialists:
+      - id: ts-async-pitfalls
+        title: Async & typing pitfalls
+        categories: [floating-promise, unhandled-rejection, any-leak, loose-equality, await-in-loop]
+        proof: "the expression quoted with file:line and the concrete failure (lost error, wrong result, serialized latency)"
+        brief: specialists/ts-async-pitfalls.md
+        lite: true
+  security:
+    specialists:
+      - id: node-unsafe-apis
+        title: Unsafe Node APIs
+        categories: [prototype-pollution, child-process-injection, unsafe-regex, insecure-cookie]
+        proof: "the call with file:line and the attacker-controlled value that reaches it"
+        brief: specialists/node-unsafe-apis.md
+policy:
+  rules:
+    - id: npm-unsafe-perm
+      class: shared-write
+      match: "Bash(npm install*--unsafe-perm*)"
+      reason: Runs install scripts with elevated permissions.
+      examples:
+        match: ["npm install --unsafe-perm"]
+        no_match: ["npm install"]
+lessons:
+  - { area: "**/*.ts", lesson: "Every promise is awaited, returned, or explicitly voided with error handling; no floating promises." }

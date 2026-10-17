@@ -3,19 +3,124 @@
   "$id": "sir/trace",
   "title": "Trace span (.sir/runs/traces.jsonl)",
   "type": "object",
-  "required": ["ts", "session", "event"],
+  "required": [
+    "ts",
+    "session",
+    "event"
+  ],
   "additionalProperties": false,
   "properties": {
-    "ts": { "type": "string" },
-    "session": { "type": "string" },
-    "event": { "enum": ["tool", "tool_failure", "subagent_stop", "stop", "session_start", "policy"] },
-    "tool": { "type": ["string", "null"] },
-    "agent_type": { "type": ["string", "null"] },
-    "task_id": { "type": ["string", "null"] },
-    "stage": { "type": ["string", "null"] },
-    "class": { "type": ["string", "null"] },
-    "decision": { "type": ["string", "null"] },
-    "duration_ms": { "type": ["integer", "null"] },
-    "ok": { "type": ["boolean", "null"] }
+    "ts": {
+      "type": "string"
+    },
+    "session": {
+      "type": "string"
+    },
+    "event": {
+      "enum": [
+        "tool",
+        "tool_failure",
+        "subagent_stop",
+        "stop",
+        "session_start",
+        "policy"
+      ]
+    },
+    "tool": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "agent_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "task_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "stage": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "class": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "duration_ms": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "ok": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "tokens": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "type": "integer"
+        },
+        "output": {
+          "type": "integer"
+        },
+        "cache_read": {
+          "type": "integer"
+        },
+        "cache_creation": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
+    },
+    "agent_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "subagent_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
   }
 }

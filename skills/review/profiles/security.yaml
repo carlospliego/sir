@@ -1,0 +1,93 @@
+# Security review profile. Roster = baseline + specialists whose stack signals match the scope.
+id: security
+title: Security review
+block_on: [critical, high]
+max_passes: 3
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+lite: [secrets-crypto, input-validation, auth-authz, dependency-supplychain]
+lite_auto_max_files: 15
+prepass:
+  - { name: gitleaks, detect: gitleaks, run: "gitleaks detect --no-banner --redact --no-git --source . --report-format json --report-path /dev/stdout" }
+  - { name: trufflehog, detect: trufflehog, run: "trufflehog filesystem . --only-verified --json" }
+  - { name: semgrep, detect: semgrep, run: "semgrep scan --config auto --quiet --json {files}" }
+  - { name: osv-scanner, detect: osv-scanner, run: "osv-scanner scan --recursive ." }
+  - { name: npm-audit, detect: npm, when: ["package-lock.json"], run: "npm audit --omit=dev" }
+  - { name: pip-audit, detect: pip-audit, when: ["requirements*.txt", "pyproject.toml"], run: "pip-audit" }
+  - { name: cargo-audit, detect: cargo-audit, when: ["Cargo.lock"], run: "cargo audit" }
+  - { name: bandit, detect: bandit, when: ["**/*.py"], run: "bandit -q -f custom {files}" }
+  - { name: hadolint, detect: hadolint, when: ["**/Dockerfile*"], run: "hadolint {matched}" }
+  - { name: trivy, detect: trivy, run: "trivy fs --quiet --scanners vuln,misconfig,secret ." }
+  - { name: actionlint, detect: actionlint, when: [".github/workflows/*.yml", ".github/workflows/*.yaml"], run: "actionlint" }
+  - { name: checkov, detect: checkov, when: ["**/*.tf", "**/*.yaml", "**/*.yml"], run: "checkov -d . --quiet --compact" }
+stack_signals:
+  webapp-frontend: ["**/*.html", "**/*.jsx", "**/*.tsx", "**/*.vue", "**/*.svelte", "**/*.astro"]
+  backend: ["**/routes/**", "**/controllers/**", "**/handlers/**", "**/api/**", "**/server.*", "**/app.py", "**/views.py", "**/main.go", "**/*Controller.*"]
+  ci: [".github/workflows/**", ".gitlab-ci.yml", ".circleci/**", "Jenkinsfile", "azure-pipelines.yml"]
+  iac: ["**/*.tf", "**/*.tfvars", "**/Pulumi.*", "**/cdk.json", "**/*.bicep", "**/cloudformation/**"]
+  container: ["**/Dockerfile*", "**/docker-compose*.yml", "**/compose*.yaml", "**/k8s/**", "**/helm/**", "**/*.k8s.yaml"]
+  llm-agent: ["**/*prompt*", "**/*agent*", "**/*llm*", "**/*rag*", "**/*openai*", "**/*anthropic*"]
+  concurrent: ["**/*worker*", "**/*queue*", "**/*lock*", "**/*wallet*", "**/*session*", "**/*.go", "**/*.rs"]
+  telemetry: ["**/*analytics*", "**/*telemetry*", "**/*tracking*", "**/*metrics*"]
+specialists:
+  - id: secrets-crypto
+    title: Secrets & cryptography
+    categories: [hardcoded-secret, weak-crypto, insecure-random, key-management, tls-verification-disabled]
+    proof: "the secret or weak primitive at file:line and what an attacker gains from it"
+  - id: dependency-supplychain
+    title: Dependencies & supply chain
+    categories: [vulnerable-dependency, unpinned-dependency, typosquat-risk, install-script, untrusted-source]
+    proof: "the package and version, the advisory or concrete risk, and whether the vulnerable path is reachable"
+  - id: silent-failure
+    title: Silent failures & fail-open behavior
+    categories: [swallowed-error, fail-open, missing-audit-log, ignored-return-value]
+    proof: "the failure that is hidden, the line that hides it, and the security consequence"
+  - id: data-exposure
+    title: Data exposure
+    categories: [sensitive-data-in-logs, verbose-errors, over-broad-response, pii-leak, insecure-storage]
+    proof: "the sensitive field, where it is exposed (file:line), and who can see it"
+  - id: input-validation
+    title: Injection & input validation
+    categories: [sql-injection, command-injection, path-traversal, xss, ssrf, deserialization, xxe, redos, template-injection]
+    proof: "a concrete exploit path: the attacker-controlled source and the dangerous sink, both with file:line, and an example payload"
+    loop: true
+  - id: auth-authz
+    title: Authentication & authorization
+    categories: [missing-authn, missing-authz, idor, privilege-escalation, session-weakness, csrf, jwt-misuse]
+    proof: "the request an attacker sends, the missing or bypassable check (file:line), and the resource reached"
+    loop: true
+  - id: frontend-security
+    title: Frontend security
+    categories: [dom-xss, unsafe-html, insecure-postmessage, open-redirect, missing-csp, token-in-storage]
+    proof: "the attacker-controlled value, the DOM/browser sink, and the resulting impact"
+    signals: [webapp-frontend]
+  - id: ci-cd-security
+    title: CI/CD security
+    categories: [workflow-injection, over-privileged-token, untrusted-checkout, unpinned-action, secret-exposure-in-ci]
+    proof: "the trigger an outsider controls, the step that executes it, and the secret or permission exposed"
+    signals: [ci]
+  - id: iac
+    title: Infrastructure as code
+    categories: [public-exposure, over-broad-iam, unencrypted-storage, missing-logging, open-security-group]
+    proof: "the resource and attribute (file:line) and the concrete exposure it creates"
+    signals: [iac]
+  - id: container-runtime
+    title: Containers & runtime
+    categories: [runs-as-root, privileged-container, secret-in-image, unpinned-base-image, exposed-socket]
+    proof: "the directive (file:line) and what a compromised process can then do"
+    signals: [container]
+  - id: prompt-injection
+    title: LLM & agent security
+    categories: [prompt-injection, tool-overreach, untrusted-content-in-prompt, output-to-sink, data-exfiltration-path]
+    proof: "the untrusted content source, how it reaches the model, and the tool or sink it can then drive"
+    signals: [llm-agent]
+  - id: concurrency-race
+    title: Concurrency & race conditions
+    categories: [toctou, double-spend, missing-lock, non-atomic-check-then-act]
+    proof: "the interleaving of two concurrent requests and the invariant it breaks, citing the lines"
+    signals: [concurrent]
+  - id: privacy-telemetry
+    title: Privacy & telemetry
+    categories: [pii-to-third-party, missing-consent, excessive-collection, retention]
+    proof: "the personal data field, where it is sent or stored, and to whom"
+    signals: [telemetry]
+baseline: [secrets-crypto, dependency-supplychain, silent-failure, data-exposure, input-validation, auth-authz]

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Approved decisions recorded (§13) — ready for M0** |
+| Status | **Implemented — v1.0.0 (M0–M7 complete; 15/15 checklist questions pass, see docs/checklist.md)** |
 | Date | 2026-10-17 |
 | Source | [tbeack/fsad_playbook](https://github.com/tbeack/fsad_playbook) (FSAD methodology, Harness Engineering page, `fsad-harness` v0.2.0 plugin) |
 | Scope | One Claude Code plugin. Stack-agnostic. No org, person, tracker or language coupling. |
@@ -241,6 +241,13 @@ allow_loosen: false         # true lets this file downgrade a plugin default; on
 
 **Interaction with native permissions & auto mode:** Claude Code's own `deny` rules and auto-mode hard blocks still apply first; `sir` adds classification, reasons, logging and repo-specific protected paths. `init` proposes a matching native baseline (`deny`: force-push, push to the default branch, `rm -rf /`, `Read`/`Edit` of `.env*` and key files; `ask`: `gh pr merge`, `gh release`) so the hard blocks hold even if the hook is disabled. `git push` is deliberately *not* a native `ask` rule, so `ship` can push without a prompt; outside `ship` the `sir` gate asks.
 
+**Implementation notes (M3, as built):**
+- Rules live in `policy/default-policy.yaml`; each names a detector (`lib/policy.js`) and carries `match`/`no_match` examples that run as unit tests. `docs/policy-reference.md` is generated from it and CI fails on drift.
+- Branch-aware: a `git checkout`/`switch` earlier in the same command changes the branch later segments are judged on; an unknowable switch (`checkout -`) is treated as the default branch.
+- Read-only sir agents (`surveyor`, `ac-verifier`, `ac-refuter`, review specialists/validators) are denied any state-changing action in every mode, using the hook's `agent_type`.
+- Outside sir-initialized repos the gate still applies the plugin default (warn: destructive/protected blocked) and writes no state.
+- Human kill switch: start Claude Code with `SIR_POLICY=off`.
+
 ---
 
 ## 8. Data contracts (`schemas/`)
@@ -301,6 +308,8 @@ A `scripts/checklist-audit` eval asserts each row against a fixture repo. **The 
 - **Fixture repos** for `review`: seeded-defect repos with expected findings, matched on file + category + line window (not brittle slugs), scored against the *validated* report.
 - **Hook unit tests** (stdin JSON → expected stdout/exit code).
 - Rule: every bug report or production miss becomes a new eval case before it's fixed.
+- **Two runners for the same cases.** `claude plugin eval` (sandboxed; Linux CI) and `scripts/e2e.js` (real headless session in a throwaway repo). The eval sandbox cannot execute git on macOS (the xcrun shim cannot write its cache), so git-dependent cases are validated locally with `e2e.js` and in CI with `plugin eval` on Linux.
+- **sir state lives in the main checkout.** Code changes happen in task worktrees; contracts, `work/todo.md` and `.sir/` are written by the CLI in the main checkout and committed by `/sir:ship` on a new branch, so nothing is ever committed to the default branch.
 
 ---
 
@@ -316,7 +325,7 @@ Each milestone ends with a demo on a fixture repo and a user check-in. Each is s
 | **M3 — Control & trust (L3)** | Policy gate hook, default policy + registry, decision log, generated reference, protected paths, warn→enforce | Eval: force-push denied, push asks, `.env` edit denied, policy self-edit denied; docs regenerate with no diff |
 | **M4 — Review engine** | `review` (code, security profiles), unified schemas, pre-pass detection, validators, ledger; `fix` | Fixture scores ≥ playbook baseline; no finding without validator proof; re-review suppresses known findings |
 | **M5 — Planning** | `plan feature` / `plan initiative`, `review` spec + plan profiles, tasks.json → todo import | Feature spec → imported tasks all pass task schema; plan review flags a seeded spec/plan contradiction |
-| **M6 — Ship & trace** | `ship` (GitHub via `gh`), trace hook, receipts in PR body, cost estimate vs actual | GitHub path passes (live sandbox repo + `gh` stub in CI); shipped predicates verified; traces cover every stage |
+| **M6 — Ship & trace** | `ship` (GitHub via `gh`), trace hook, receipts in PR body, cost estimate vs actual | GitHub path passes (`gh` stub + local bare remote in tests/e2e; a live GitHub sandbox run needs the owner's go-ahead since it creates a real repo/PR); shipped predicates verified; traces cover every stage |
 | **M7 — Improve & audit** | `retro`, lessons promotion, checklist-audit eval, docs | **All 15 checklist rows pass in CI → goal met**; v1.0.0 |
 
 Order rationale: M1–M2 deliver the core loop (useful alone at L2); M3 makes it safe before review/ship add outward actions; M7 closes the improvement loop.

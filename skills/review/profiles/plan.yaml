@@ -1,0 +1,31 @@
+# Plan review profile: an implementation plan (and its task breakdown) checked against its spec and the repo.
+id: plan
+title: Plan review
+documents: true
+block_on: [critical, high]
+max_passes: 2
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+lite: [spec-alignment, ground-truth, sequencing]
+lite_auto_max_files: 0
+specialists:
+  - id: spec-alignment
+    title: Plan ↔ spec alignment
+    categories: [contradicts-spec, missing-story, missing-acceptance-criterion, unrequested-scope, numbers-mismatch]
+    proof: "the spec passage and the plan (or tasks.json) passage quoted with locations, and the mismatch"
+    loop: true
+  - id: ground-truth
+    title: Claims about the existing code
+    categories: [wrong-claim-about-code, nonexistent-file-or-api, stale-assumption]
+    proof: "the plan's claim quoted, and the command or file:line in the repo that contradicts it"
+  - id: sequencing
+    title: Sequencing & dependencies
+    categories: [wrong-order, missing-dependency, dependency-cycle, oversized-task]
+    proof: "the two tasks or steps, and the concrete failure if done in the stated order or size"
+  - id: verification
+    title: Test strategy & verifiability
+    categories: [unverifiable-task, missing-test-for-criterion, weak-acceptance-criterion]
+    proof: "the acceptance criterion or task, and why the stated verification would not catch a regression"
+  - id: risk
+    title: Risk, migration & rollback
+    categories: [missing-rollback, data-migration-risk, breaking-change, security-gap]
+    proof: "the change, the failure mode, and the missing mitigation or rollback step"

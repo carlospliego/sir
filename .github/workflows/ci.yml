@@ -23,3 +23,5 @@ jobs:
         run: |
           npm install -g @anthropic-ai/claude-code
           claude plugin validate --strict .
+      - name: Eval scaffolds are up to date
+        run: node scripts/build-eval-scaffolds.js && git diff --exit-code -- evals evals-live

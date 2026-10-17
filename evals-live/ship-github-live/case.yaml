@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: ship-github-live
+tags: [live]
+context:
+  scaffold_script: scaffold.sh

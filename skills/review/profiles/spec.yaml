@@ -1,0 +1,35 @@
+# Spec review profile: adversarial review of a requirements/spec document (not code).
+id: spec
+title: Spec review
+documents: true
+block_on: [critical, high]
+max_passes: 2
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+lite: [completeness, consistency, testability]
+lite_auto_max_files: 0
+specialists:
+  - id: completeness
+    title: Completeness
+    categories: [missing-requirement, missing-error-case, missing-actor, undefined-term, missing-non-functional]
+    proof: "the scenario a reader of the spec cannot answer, and the section where the answer should be"
+    loop: true
+  - id: consistency
+    title: Internal consistency
+    categories: [contradiction, conflicting-numbers, terminology-drift, scope-conflict]
+    proof: "both passages quoted verbatim with their locations, and why they cannot both be true"
+  - id: testability
+    title: Testability of acceptance criteria
+    categories: [unfalsifiable-criterion, missing-threshold, unmeasurable-metric, untestable-story]
+    proof: "the criterion quoted, and the specific test that cannot be written from it as stated"
+  - id: assumptions
+    title: Hidden assumptions
+    categories: [unstated-assumption, unvalidated-dependency, environment-assumption]
+    proof: "the assumption, the sentence that depends on it, and what breaks if it is false"
+  - id: feasibility
+    title: Feasibility & risk
+    categories: [infeasible-requirement, risky-requirement, blast-radius, missing-rollback]
+    proof: "the requirement and the concrete constraint (technical, time, data, legal) that makes it infeasible or risky"
+  - id: scope
+    title: Scope & stakeholders
+    categories: [scope-creep, missing-non-goal, stakeholder-conflict, success-metric-gap]
+    proof: "the passage, and the stakeholder or outcome it fails or overreaches"
