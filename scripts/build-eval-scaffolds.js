@@ -36,6 +36,18 @@ for (const c of fs.readdirSync(EVALS)) {
   script += fs.readFileSync(path.join(SRC, `${base}.sh`), 'utf8').replace(/^#!.*\n/, '').replace(/^set -euo pipefail\n/m, '');
   const commit = 'git -c user.name=eval -c user.email=eval@example.com';
   if (opts.includes('init')) script += `\n# --- sir init snapshot ---\n${initSnapshot(base)}\n${commit} add -A\n${commit} commit -q -m "sir init"\n`;
+  for (const o of opts.filter((x) => x.startsWith('pack:'))) {
+    // Vendor a built-in pack into .sir/packs/<id>/ (as `sir pack add` would), inlined as heredocs.
+    const id = o.slice(5);
+    const src = path.join(ROOT, 'packs', id);
+    const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+    script += `\n# --- pack ${id} ---\n`;
+    for (const f of walk(src)) {
+      const rel = path.join('.sir/packs', id, path.relative(src, f));
+      script += `mkdir -p "$(dirname '${rel}')"\ncat > '${rel}' <<'SIR_EOF'\n${fs.readFileSync(f, 'utf8').replace(/\n$/, '')}\nSIR_EOF\n`;
+    }
+    script += `${commit} add -A\n${commit} commit -q -m "pack ${id}"\n`;
+  }
   const br = opts.find((o) => o.startsWith('branch:'));
   if (br) script += `git checkout -q -b ${br.slice(7)}\n`;
   const extra = path.join(EVALS, c, 'scaffold.extra.sh');

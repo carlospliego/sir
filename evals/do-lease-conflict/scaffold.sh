@@ -34,7 +34,7 @@ cat > '.sir/config.yaml' <<'SIR_EOF'
 # Schema: schemas/config.schema.json in the sir plugin.
 version: 1
 project:
-  name: sir-scaffold-8zB5gf
+  name: sir-scaffold-dXE4jh
   prefix: EVAL
   id_digits: 3
   default_branch: main
@@ -76,12 +76,12 @@ rules: []             # e.g. - { id: no-docker-push, match: "Bash(docker push*)"
 SIR_EOF
 mkdir -p "$(dirname 'CLAUDE.md')"
 cat > 'CLAUDE.md' <<'SIR_EOF'
-# sir-scaffold-8zB5gf
+# sir-scaffold-dXE4jh
 
 <!-- A map, not a manual: keep this file under 100 lines. Put detail in docs/ and link it. -->
 
 ## What this is
-sir-scaffold-8zB5gf — one or two sentences: what it does and who it is for.
+sir-scaffold-dXE4jh — one or two sentences: what it does and who it is for.
 
 ## Map
 - Source: describe the top-level directories and what lives where.

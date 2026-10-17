@@ -5,6 +5,7 @@
 > Agent = Model + Harness. The model decides; the harness executes, checks, and remembers.
 
 - **Works with any stack.** Test/lint/typecheck/build/format commands are *detected* at `/sir:init` (Node, Python, Rust, Go, JVM, Ruby, .NET, Elixir, PHP, Makefile/justfile) and saved per repo. Skills only ever call `checks.*`.
+- **Stack packs** add stack-specific review lenses, check hints, policy rules and lessons without touching the core (`sir pack add python`, `node-typescript`; write your own `pack.yaml`).
 - **Zero dependencies.** Node ≥18 and git. `gh` for shipping.
 - **Meets the playbook's 15-question harness checklist** — each question is an executable check ([docs/checklist.md](docs/checklist.md)).
 

@@ -41,6 +41,8 @@ Run `sir init verify` and print each result as ✓/✗. If anything is ✗, repo
 2. **Model routing** (recommended): propose `models: { implement: inherit, check: sonnet }` in `.sir/config.yaml` so verifiers and validators are routed separately from the session model that writes code (use `haiku` for cheaper checks, or keep `inherit`). Apply with Edit only on *yes*.
 3. **Native permission baseline + OS sandbox** (recommended): run `sir policy suggest-settings` and show the `added` deny/ask rules and the `sandbox` block for `.claude/settings.json` (committed, shared with the team). The deny rules keep the hard blocks in place even if the sir hook is disabled; the sandbox confines Bash writes to the project and limits network to the git host and this stack's package registries. Offer `--no-sandbox` if the user declines that part. Write with `sir policy suggest-settings --write` only on *yes*.
 
+4. **Stack packs**: run `sir pack suggest`. For each suggested pack, offer it in one line (title + description). On *yes*: `sir pack add <id>`, then offer its `suggested_checks` (fill only unset checks, via Edit of `.sir/config.yaml`) and its `suggested_lessons` (each via `sir lessons add` on approval).
+
 ## Step 6 — Hand off
 Report: files created / updated / kept (from Step 3), the policy mode (`warn`: destructive and protected actions are blocked, everything else is logged; switch to `enforce` in `.sir/policy.yaml` once the decision log looks right — `sir policy log --decision ask`), and next steps:
 `/sir:task add` for a single change, `/sir:plan feature <slug>` for something bigger.

@@ -1,0 +1,39 @@
+# sir stack pack: Python. Adds Python-specific review lenses, check hints, policy and lessons.
+id: python
+title: Python pack
+version: 1
+description: Python idioms and pitfalls for code review, typing/lint check hints, and packaging guardrails.
+applies_when: ["**/*.py", "pyproject.toml", "setup.py", "requirements*.txt"]
+detect:
+  checks:
+    lint: "ruff check ."
+    typecheck: "mypy ."
+    format: "ruff format --check ."
+review:
+  code:
+    specialists:
+      - id: python-idioms
+        title: Python idioms & pitfalls
+        categories: [mutable-default, bare-except, late-binding-closure, shadowed-builtin, resource-leak, float-money]
+        proof: "the Python construct quoted with file:line, and a concrete call or input that misbehaves because of it"
+        brief: specialists/python-idioms.md
+        lite: true
+  security:
+    specialists:
+      - id: python-unsafe-apis
+        title: Unsafe Python APIs
+        categories: [pickle-untrusted, yaml-unsafe-load, eval-exec, subprocess-shell-true, tempfile-race]
+        proof: "the unsafe call with file:line and the untrusted input that reaches it"
+        brief: specialists/python-unsafe-apis.md
+policy:
+  rules:
+    - id: py-break-system-packages
+      class: shared-write
+      match: "Bash(pip install*--break-system-packages*)"
+      reason: Installs into the system Python, outside any virtualenv.
+      examples:
+        match: ["pip install --break-system-packages requests"]
+        no_match: ["pip install -r requirements.txt"]
+lessons:
+  - { area: "**/*.py", lesson: "Never use mutable default arguments (def f(x=[])); default to None and create inside." }
+  - { area: "**/*.py", lesson: "Catch specific exceptions; a bare except: also swallows KeyboardInterrupt and SystemExit." }
