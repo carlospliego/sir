@@ -39,7 +39,7 @@ function git(cwd, ...args) {
 }
 
 function cli(cwd, args, input, env) {
-  const r = spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: 'utf8', env: env ? { ...process.env, ...env } : process.env });
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: 'utf8', env: { ...gitEnv(), ...(env || {}) } }); // CI runners have no git identity
   let json = null;
   try { json = JSON.parse(r.stdout); } catch { /* text output */ }
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, json };

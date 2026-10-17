@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Fixed
+- Task leases: a claim is now written to a temp file and hard-linked into place, and expired leases are taken over by an atomic rename. Previously a racer could read a half-written lease, treat it as expired and claim the task too.
+- Test helpers give child processes a git identity (GitHub runners have none), found by the first CI run.
 - `/sir:fix` proposals were saved as `.sir/runs/fix/<id>.test.js`, which the repo's own test runner (Node 18/22 `node --test`) collected during the full-suite step; proposals are now `<id>.regression` and test-like names are refused. Found by the first CI run.
 
 ## [2.0.0] — 2026-10-17

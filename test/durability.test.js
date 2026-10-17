@@ -94,3 +94,13 @@ test('github: REST-first PR create/find (origin on github.com), reused by ship p
   assert.equal(found.pr.url, a.url);
   assert.equal(found.pr.headRefName, 'task/rest-1');
 });
+
+test('regression: a half-written (unreadable) lease is never treated as expired and taken over', () => {
+  const runs = path.join(tmpdir(), 'runs');
+  fs.mkdirSync(path.join(runs, 'leases'), { recursive: true });
+  fs.writeFileSync(path.join(runs, 'leases', 'T-1.json'), '');
+  const r = lease.claim(runs, 'T-1', { session: 'late' });
+  assert.equal(r.ok, false);
+  assert.equal(fs.readFileSync(path.join(runs, 'leases', 'T-1.json'), 'utf8'), '', 'the other claimer\'s file was left alone');
+  assert.ok(!fs.readdirSync(path.join(runs, 'leases')).some((f) => f.endsWith('.tmp')), 'temp files cleaned up');
+});
