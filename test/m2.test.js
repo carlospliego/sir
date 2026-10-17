@@ -28,7 +28,7 @@ test('checks run: pass, fail, skipped, logs persisted and output trimmed', () =>
   const dir = setup();
   const cfg = path.join(dir, '.sir/config.yaml');
   fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8')
-    .replace(/test: .*/, 'test: "node -e \\"for(let i=0;i<500;i++)console.log(\'line \'+i);console.error(\'AssertionError: expected 2\');process.exit(1)\\""')
+    .replace(/test: .*/, 'test: "node -e \\"for(let i=0;i<500;i++)console.log(\'line \'+i);console.error(\'AssertionError: expected 2\');process.exitCode=1\\""')
     .replace(/lint: .*/, 'lint: "echo lint-ok"'));
   const r = cli(dir, ['checks', 'run', 'test', 'lint', 'build', '--task', 'DEMO-001']);
   assert.equal(r.code, 1, r.stdout);
