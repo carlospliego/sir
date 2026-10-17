@@ -17,7 +17,7 @@ const SRC = path.join(__dirname, 'eval-scaffolds');
 function initSnapshot(base) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-scaffold-'));
   execFileSync('bash', [path.join(SRC, `${base}.sh`)], { cwd: dir, stdio: 'ignore' });
-  execFileSync(process.execPath, [path.join(ROOT, 'bin', 'sir.js'), 'init', 'apply', '--json', '{"prefix":"EVAL"}'], { cwd: dir, stdio: 'ignore' });
+  execFileSync(process.execPath, [path.join(ROOT, 'bin', 'sir.js'), 'init', 'apply', '--json', '{"prefix":"EVAL","name":"eval-app"}'], { cwd: dir, stdio: 'ignore' });
   const files = execFileSync('git', ['ls-files', '--others', '--modified', '--exclude-standard'], { cwd: dir, encoding: 'utf8' }).split('\n').filter(Boolean);
   const out = files.map((f) => {
     const body = fs.readFileSync(path.join(dir, f), 'utf8');
