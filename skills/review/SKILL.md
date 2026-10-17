@@ -1,0 +1,55 @@
+---
+name: review
+description: Multi-agent review of code changes with a validated, severity-ranked report. Profiles - "code" (correctness, design, performance, maintainability, testing, API contract, security basics) and "security" (secrets, dependencies, injection, authn/authz, data exposure, plus CI, IaC, container, frontend, LLM-agent and concurrency specialists chosen by what is in scope). Runs available linters/scanners first, fans out read-only specialists, has independent validators uphold or reject every finding against a proof standard, and remembers known findings across re-reviews. Never edits code. Use when the user asks for a code review, security review, audit, or "review my changes / this PR / this task".
+argument-hint: "[code|security] [--all | --paths a,b | --task ID] [--lite | --full] [--yes]"
+allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git diff*), Bash(git log*), Bash(git status*), Bash(git show*)
+---
+
+# /sir:review — validated multi-agent review
+
+Specialists report; **validators decide**. Only findings an independent validator upheld appear in the report. Review-only: never edit code (use `/sir:fix` afterwards).
+
+Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
+
+## Step 1 — Scope & roster
+Profile = first argument (`code` default; `security` for security). Scope default = changes on this branch vs the default branch, including uncommitted work; `--all` = whole repo; `--paths a,b`; `--task <ID>` = that task's worktree changes.
+Run `sir review init <profile> [flags]`. If `scope.files` is 0, say so and ask whether to review `--all` instead.
+
+## Step 2 — Confirm (skip with `--yes`)
+Show one box: profile, scope (kind, file count, base), specialists (with which loop), skipped specialists and why, pre-pass tools available / not installed, and `estimate.approx_input_tokens`. Ask once: **run it?** (recommended: yes). Offer `--lite` if the estimate is large.
+
+## Step 3 — Deterministic pre-pass
+`sir review prepass <profile> <run_id>`. Tools compute, agents judge: these results are leads for the specialists, never findings by themselves.
+
+## Step 4 — Specialists (parallel, read-only)
+Spawn one `sir:review-specialist` agent per roster entry, **all in one message**. Each prompt contains:
+- the full text of its brief (`brief` path from Step 1 — read it and paste it in);
+- the working directory (`cwd` from Step 1) and the scope file list;
+- the pre-pass summaries relevant to that lens (from `prepass.json`);
+- `known_root_issues` to skip (already reported in earlier runs);
+- "Return only the JSON block your instructions specify. pass = 1."
+
+Record each return: `sir review add <profile> <run_id> --json - <<'JSON'` + the agent output + `JSON`. If it returns `ok: false`, send the errors back to that agent once (SendMessage, or re-spawn with the errors) and record again; a second failure means that specialist's categories stay "not reported" in coverage.
+
+**Loop-until-dry** (specialists marked `loop`): while `loop_done` is false, spawn that specialist again with the scope file list in a different order and "pass = <n>; these root issues are already found: <list>; look for different ones". Stop when `loop_done` is true (a pass found nothing new, or `max_passes` reached).
+
+## Step 5 — Consolidate
+`sir review consolidate <profile> <run_id>` → `to_validate` (deduplicated, ledger-known findings removed, each with its `proof_standard` and `validators_needed`).
+
+## Step 6 — Validate (parallel, independent)
+For every item in `to_validate`, spawn `validators_needed` `sir:review-validator` agents (critical/high get 3 — a 2-of-3 majority decides), **all in one message**. Each prompt contains the single finding (id, file, line_range, evidence, impact/exploit, category, severity) and its proof standard — never the specialist's other findings.
+Record all votes: `sir review validate <profile> <run_id> --json -` with the array of validator returns.
+
+## Step 7 — Report
+`sir review report <profile> <run_id>` writes `REVIEW-REPORT.md` and updates the ledger. Present:
+- **Recommendation** (`block` / `fix-before-merge` / `ok`), counts by severity, coverage %;
+- each validated finding in one line: `[SEVERITY] title — file:line (ID)`;
+- previously reported items still present;
+- what was not run (missing tools, skipped specialists, unreported categories).
+Offer `/sir:fix` for critical/high findings. Do not start it unasked.
+
+## Guardrails
+- **Never list a finding the validators did not uphold.** "Considered and dropped" stays in the appendix.
+- **Never edit code, commit, or push** in this skill.
+- **Never paste one specialist's findings into another specialist's or a validator's prompt** — independence is the point.
+- If a specialist or validator crashes, report the gap (coverage shows it); never fill it in yourself.

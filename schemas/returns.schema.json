@@ -5,88 +5,391 @@
   "$defs": {
     "surveyor": {
       "type": "object",
-      "required": ["files", "conventions", "overlapping_tasks", "questions"],
+      "required": [
+        "files",
+        "conventions",
+        "overlapping_tasks",
+        "questions"
+      ],
       "additionalProperties": false,
       "properties": {
         "files": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["path", "why"],
+            "required": [
+              "path",
+              "why"
+            ],
             "additionalProperties": false,
             "properties": {
-              "path": { "type": "string" },
-              "lines": { "type": "string" },
-              "why": { "type": "string" }
+              "path": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "string"
+              },
+              "why": {
+                "type": "string"
+              }
             }
           }
         },
-        "conventions": { "type": "array", "items": { "type": "string" } },
-        "overlapping_tasks": { "type": "array", "items": { "type": "string" } },
-        "questions": { "type": "array", "items": { "type": "string" } }
+        "conventions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "overlapping_tasks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "implementer": {
       "type": "object",
-      "required": ["id", "status", "files_changed", "summary"],
+      "required": [
+        "id",
+        "status",
+        "files_changed",
+        "summary"
+      ],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string" },
-        "status": { "enum": ["implemented", "blocked"] },
-        "files_changed": { "type": "array", "items": { "type": "string" } },
-        "summary": { "type": "string" },
-        "blocked_reason": { "type": ["string", "null"] },
-        "decisions": { "type": "array", "items": { "type": "string" } }
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "implemented",
+            "blocked"
+          ]
+        },
+        "files_changed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "blocked_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "ac-verifier": {
       "type": "object",
-      "required": ["ac_index", "verdict", "evidence", "confidence"],
+      "required": [
+        "ac_index",
+        "verdict",
+        "evidence",
+        "confidence"
+      ],
       "additionalProperties": false,
       "properties": {
-        "ac_index": { "type": "integer", "minimum": 1 },
-        "verdict": { "enum": ["PASS", "FAIL", "UNCLEAR"] },
-        "evidence": { "type": "string", "minLength": 1 },
-        "file": { "type": ["string", "null"] },
-        "line": { "type": ["integer", "null"] },
-        "confidence": { "enum": ["high", "medium", "low"] }
+        "ac_index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNCLEAR"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        }
       }
     },
     "ac-refuter": {
       "type": "object",
-      "required": ["ac_index", "result", "evidence"],
+      "required": [
+        "ac_index",
+        "result",
+        "evidence"
+      ],
       "additionalProperties": false,
       "properties": {
-        "ac_index": { "type": "integer", "minimum": 1 },
-        "result": { "enum": ["CONFIRMED", "REFUTED"] },
-        "evidence": { "type": "string", "minLength": 1 },
-        "file": { "type": ["string", "null"] },
-        "line": { "type": ["integer", "null"] }
+        "ac_index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "result": {
+          "enum": [
+            "CONFIRMED",
+            "REFUTED"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
       }
     },
     "review-validator": {
       "type": "object",
-      "required": ["finding_id", "upheld", "proof"],
+      "required": [
+        "finding_id",
+        "upheld",
+        "proof"
+      ],
       "additionalProperties": false,
       "properties": {
-        "finding_id": { "type": "string" },
-        "upheld": { "type": "boolean" },
-        "proof": { "type": "string", "minLength": 1 },
-        "severity": { "enum": ["critical", "high", "medium", "low", "info"] }
+        "finding_id": {
+          "type": "string"
+        },
+        "upheld": {
+          "type": "boolean"
+        },
+        "proof": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ]
+        }
       }
     },
     "fix-author": {
       "type": "object",
-      "required": ["finding_id", "status"],
+      "required": [
+        "finding_id",
+        "status"
+      ],
       "additionalProperties": false,
       "properties": {
-        "finding_id": { "type": "string" },
-        "status": { "enum": ["ready", "cannot-fix"] },
-        "diff_path": { "type": ["string", "null"] },
-        "test_path": { "type": ["string", "null"] },
-        "test_command": { "type": ["string", "null"] },
-        "commit_message": { "type": ["string", "null"] },
-        "reason": { "type": ["string", "null"] }
+        "finding_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ready",
+            "cannot-fix"
+          ]
+        },
+        "diff_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "test_path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "test_command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit_message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "review-specialist": {
+      "type": "object",
+      "required": [
+        "specialist",
+        "findings",
+        "coverage"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "specialist": {
+          "type": "string"
+        },
+        "pass": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "severity",
+              "confidence",
+              "root_issue",
+              "title",
+              "file",
+              "evidence",
+              "category"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "severity": {
+                "enum": [
+                  "critical",
+                  "high",
+                  "medium",
+                  "low",
+                  "info"
+                ]
+              },
+              "confidence": {
+                "enum": [
+                  "certain",
+                  "likely",
+                  "possible"
+                ]
+              },
+              "category": {
+                "type": "string"
+              },
+              "root_issue": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{2,80}$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 5
+              },
+              "file": {
+                "type": "string",
+                "minLength": 1
+              },
+              "line_range": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "evidence": {
+                "type": "string",
+                "minLength": 1
+              },
+              "impact": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              },
+              "exploit": {
+                "type": "string"
+              },
+              "cwe": {
+                "type": "string",
+                "pattern": "^CWE-[0-9]+$"
+              },
+              "source": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "coverage": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "category",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "checked-clean",
+                  "checked-issues-found",
+                  "not-checked",
+                  "deferred"
+                ]
+              },
+              "searches": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "files_examined": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limits": {
+                "type": "string"
+              }
+            }
+          }
+        }
       }
     }
   }

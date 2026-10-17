@@ -1,0 +1,49 @@
+# Code review profile. Specialists report; validators decide what reaches the report.
+id: code
+title: Code review
+block_on: [critical, high]
+max_passes: 3
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+lite: [correctness, testing, maintainability, security-basics]
+lite_auto_max_files: 25
+prepass:
+  - { name: eslint, detect: eslint, when: ["**/*.js", "**/*.jsx", "**/*.ts", "**/*.tsx", "**/*.mjs", "**/*.cjs"], run: "eslint --format unix {files}" }
+  - { name: biome, detect: biome, when: ["**/*.js", "**/*.ts", "**/*.tsx", "**/*.json"], run: "biome lint {files}" }
+  - { name: ruff, detect: ruff, when: ["**/*.py"], run: "ruff check --output-format concise {files}" }
+  - { name: pylint, detect: pylint, when: ["**/*.py"], run: "pylint --output-format=parseable --score=n {files}" }
+  - { name: golangci-lint, detect: golangci-lint, when: ["**/*.go"], run: "golangci-lint run ./..." }
+  - { name: go-vet, detect: go, when: ["**/*.go"], run: "go vet ./..." }
+  - { name: clippy, detect: cargo, when: ["**/*.rs"], run: "cargo clippy --quiet --message-format short" }
+  - { name: rubocop, detect: rubocop, when: ["**/*.rb"], run: "rubocop --format emacs {files}" }
+  - { name: shellcheck, detect: shellcheck, when: ["**/*.sh", "**/*.bash"], run: "shellcheck -f gcc {files}" }
+specialists:
+  - id: correctness
+    title: Correctness & logic
+    categories: [logic-error, edge-case, null-handling, error-handling, off-by-one, state-bug, concurrency-bug, regression]
+    proof: "a concrete failing input or sequence of calls, the line that misbehaves, and the wrong vs expected result"
+    loop: true
+  - id: design
+    title: Design & architecture
+    categories: [coupling, layering-violation, abstraction-leak, duplication-of-responsibility, wrong-ownership]
+    proof: "the specific future change this structure makes harder, and where (file:line) that cost lands"
+  - id: performance
+    title: Performance
+    categories: [algorithmic-complexity, n-plus-one, unbounded-work, blocking-io, memory-growth, hot-path-allocation]
+    proof: "the input size or call pattern that triggers it, the complexity or cost, and the line responsible"
+    loop: true
+  - id: maintainability
+    title: Maintainability & readability
+    categories: [dead-code, misleading-name, complexity, magic-values, inconsistent-convention, missing-docs-for-contract]
+    proof: "the concrete misunderstanding or edit mistake a future reader would make, citing the line"
+  - id: testing
+    title: Tests & verification
+    categories: [missing-test, test-does-not-assert, flaky-test, over-mocking, untested-branch]
+    proof: "the behavior that can regress undetected and the test (or absence) that would miss it"
+  - id: api-contract
+    title: API & contract changes
+    categories: [breaking-change, schema-drift, undocumented-behavior-change, versioning, error-contract]
+    proof: "a concrete caller or client call that breaks or behaves differently, with the changed line"
+  - id: security-basics
+    title: Security basics (use the security profile for depth)
+    categories: [injection, secrets-in-code, missing-authz-check, unsafe-deserialization, unvalidated-input]
+    proof: "a concrete attacker-controlled input reaching a dangerous sink, with both locations"
