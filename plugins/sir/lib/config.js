@@ -8,9 +8,10 @@ const repo = require('./repo');
 
 const DEFAULTS = {
   version: 1,
+  kit: null,
   project: { name: null, prefix: null, id_digits: 3, default_branch: 'main' },
   paths: { work: 'work' },
-  checks: { test: null, lint: null, typecheck: null, build: null, format: null },
+  checks: {},
   versioning: { scheme: 'none', files: [], changelog: null },
   verify: { repair_cap: 3 },
   context: { warn_remaining_pct: 35, critical_remaining_pct: 25, window_tokens: null },

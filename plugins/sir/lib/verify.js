@@ -8,13 +8,15 @@ const work = require('./work');
 const task = require('./task');
 const schema = require('./schema');
 const gitinfo = require('./gitinfo');
+const glob = require('./glob');
+const kits = require('./kits');
 
-const DOC_FILE = /(\.(md|mdx|txt|rst|adoc)$)|(^|\/)docs?\//i;
-
-// Trivial = we KNOW the change is one small doc edit. An empty or unknown change set (no base
-// commit recorded, or the work is already committed) is not trivial: it gets full verification.
-function trivialPredicate(stat, { baseKnown = true } = {}) {
-  return baseKnown && stat.files.length === 1 && stat.added + stat.removed <= 10 && DOC_FILE.test(stat.files[0]);
+// Trivial = we KNOW the change is small and of a kind the active kit calls trivial (software: one
+// small doc edit). No rule (null) means nothing is trivial. An empty or unknown change set (no base
+// commit recorded, or the work is already committed) is never trivial: it gets full verification.
+function trivialPredicate(stat, { baseKnown = true, rule = kits.trivialRule(kits.load(null, kits.DEFAULT_ID)) } = {}) {
+  if (!rule || !baseKnown || !stat.files.length) return false;
+  return stat.files.length <= (rule.max_files || 1) && stat.added + stat.removed <= (rule.max_lines || 10) && stat.files.every((f) => (rule.paths || []).some((g) => glob.match(g, f)));
 }
 
 function plan(ctx, id, { cwd } = {}) {
@@ -24,7 +26,7 @@ function plan(ctx, id, { cwd } = {}) {
   const state = work.getRunState(ctx, id) || {};
   const where = cwd || state.worktree || ctx.root;
   const stat = gitinfo.diffStat(where, state.base_commit, { work: ctx.config.paths.work });
-  const trivial = trivialPredicate(stat, { baseKnown: !!state.base_commit });
+  const trivial = trivialPredicate(stat, { baseKnown: !!state.base_commit, rule: kits.trivialRule(ctx.kit) });
   return {
     id,
     title: t.parsed.title,
@@ -33,6 +35,7 @@ function plan(ctx, id, { cwd } = {}) {
     base_commit: state.base_commit || null,
     changed: stat,
     trivial,
+    judge: (ctx.kit.verify || {}).judge || 'evidence',
     acs: t.parsed.acceptance_criteria.map((a) => ({
       index: a.index,
       text: a.text,
@@ -64,6 +67,18 @@ function record(ctx, id, { results, partial = false, commit = null }, date) {
     merged = [...byIdx.values()];
   }
   merged = merged.slice().sort((a, b) => a.index - b.index);
+  // Kits that judge by quote (e.g. prose): every PASS must rest on a verbatim passage. A missing,
+  // paraphrased or misplaced quote turns the PASS into a FAIL — the tool decides, not the agent.
+  if (((ctx.kit && ctx.kit.verify) || {}).judge === 'quote') {
+    const state = work.getRunState(ctx, id) || {};
+    const where = state.worktree || ctx.root;
+    for (const r of merged) {
+      if (r.verdict !== 'PASS' || r.method === 'enumerate' || !results.includes(r)) continue;
+      const qc = require('./quote').check({ cwd: where, file: r.file, line: r.line, quote: r.quote });
+      r.quote_check = qc.ok ? 'passed' : 'failed';
+      if (!qc.ok) { r.verdict = 'FAIL'; r.evidence = `[quote check failed: ${qc.reason}] ${r.evidence || ''}`; }
+    }
+  }
   const idx = merged.map((r) => r.index);
   const missing = [];
   for (let i = 1; i <= n; i++) if (!idx.includes(i)) missing.push(i);

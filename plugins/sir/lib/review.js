@@ -11,30 +11,45 @@ const repo = require('./repo');
 const gitinfo = require('./gitinfo');
 const checks = require('./checks');
 
-const PROFILES_DIR = path.join(__dirname, '..', 'skills', 'review', 'profiles');
-const SPECIALISTS_DIR = path.join(__dirname, '..', 'skills', 'review', 'specialists');
-const SEV = ['info', 'low', 'medium', 'high', 'critical'];
-const EXCLUDE = [/^\.sir\//, /^\.claude\/worktrees\//, /(^|\/)node_modules\//, /(^|\/)(dist|build|out|target|vendor|\.venv|venv|__pycache__|coverage)\//, /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|jar|woff2?|ttf|eot|mp4|mov|lock)$/i, /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|uv\.lock|go\.sum)$/];
+const kits = require('./kits');
 
-function listProfiles() {
-  return fs.readdirSync(PROFILES_DIR).filter((f) => f.endsWith('.yaml')).map((f) => f.replace(/\.yaml$/, ''));
+const SEV = ['info', 'low', 'medium', 'high', 'critical'];
+// Domain-neutral exclusions; the active kit adds its own (`review.exclude` globs: build output, lockfiles, …).
+const EXCLUDE = [/^\.sir\//, /^\.claude\/worktrees\//, /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|jar|woff2?|ttf|eot|mp4|mov|epub|docx)$/i];
+
+const defaultKit = () => kits.load(null, kits.DEFAULT_ID);
+
+// The active kit for a working directory (worktrees resolve to the main checkout's config).
+function kitFor(cwd) {
+  const root = repo.mainRoot(cwd) || cwd;
+  try {
+    const loaded = require('./config').load(root, { strict: false });
+    return kits.active(loaded ? loaded.root : null, loaded ? loaded.config : null);
+  } catch { return defaultKit(); }
 }
 
-function loadProfile(id) {
-  const file = path.join(PROFILES_DIR, `${id}.yaml`);
-  if (!fs.existsSync(file)) throw new Error(`unknown review profile "${id}" (available: ${listProfiles().join(', ')})`);
+function listProfiles(kit = defaultKit()) {
+  const dir = kits.reviewDirs(kit).profiles;
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.yaml')).map((f) => f.replace(/\.yaml$/, '')).sort();
+}
+
+function loadProfile(id, kit = defaultKit()) {
+  const dirs = kits.reviewDirs(kit);
+  const file = path.join(dirs.profiles, `${id}.yaml`);
+  if (!/^[a-z][a-z0-9-]*$/.test(String(id)) || !fs.existsSync(file)) throw new Error(`unknown review profile "${id}" for kit ${kit.id} (available: ${listProfiles(kit).join(', ') || 'none'})`);
   const p = yaml.parse(fs.readFileSync(file, 'utf8'));
-  for (const s of p.specialists) s.brief = path.join(SPECIALISTS_DIR, id, `${s.id}.md`);
+  for (const s of p.specialists) s.brief = path.join(dirs.specialists, id, `${s.id}.md`);
   return p;
 }
 
-function included(f, work, documents = false) {
+function included(f, work, documents = false, exclude = []) {
   if (f.startsWith(`${work}/`)) return documents && /\.(md|json|ya?ml|txt)$/.test(f);
-  return !EXCLUDE.some((re) => re.test(f));
+  return !EXCLUDE.some((re) => re.test(f)) && !exclude.some((g) => glob.match(g, f));
 }
 
 // Resolve the files to review. kind: diff (default) | all | paths | task
-function scope({ cwd, kind = 'diff', paths = [], base = null, defaultBranch = 'main', work = 'work', documents = false }) {
+function scope({ cwd, kind = 'diff', paths = [], base = null, defaultBranch = 'main', work = 'work', documents = false, exclude = (defaultKit().review || {}).exclude || [] }) {
   let files = [];
   let resolvedBase = base;
   if (kind === 'all') {
@@ -50,7 +65,7 @@ function scope({ cwd, kind = 'diff', paths = [], base = null, defaultBranch = 'm
     }
     files = gitinfo.changedFiles(cwd, resolvedBase, { work });
   }
-  files = [...new Set(files)].filter((f) => included(f, work, documents) && fs.existsSync(path.join(cwd, f))).sort();
+  files = [...new Set(files)].filter((f) => included(f, work, documents, exclude) && fs.existsSync(path.join(cwd, f))).sort();
   return { kind, base: resolvedBase, files };
 }
 
@@ -121,9 +136,9 @@ function estimate(profileObj, rost, files, cwd) {
   return { files: files.length, approx_input_tokens: specialistTokens + validatorTokens, specialist_runs: passes };
 }
 
-function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch, work }) {
-  const profile = loadProfile(profileId);
-  const sc = scope({ cwd, kind, paths, base, defaultBranch, work, documents: !!profile.documents });
+function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch, work, kit = kitFor(cwd) }) {
+  const profile = loadProfile(profileId, kit);
+  const sc = scope({ cwd, kind, paths, base, defaultBranch, work, documents: !!profile.documents, exclude: (kit.review || {}).exclude || [] });
   if (profile.documents && kind !== 'paths') throw new Error(`the ${profileId} profile reviews documents: pass --paths (or --spec <slug>)`);
   const extra = require('./packs').reviewSpecialists(require('./repo').mainRoot(cwd) || cwd, profileId, sc.files);
   const rost = roster(profile, sc.files, { lite, extra });
@@ -139,7 +154,9 @@ function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch
   const meta = {
     run_id: id, profile: profileId, created: new Date().toISOString(), cwd, scope: sc,
     lite: rost.lite, signals: rost.signals,
-    specialists: rost.specialists.map((s) => ({ id: s.id, title: s.title, categories: s.categories, proof: s.proof, loop: !!s.loop, brief: s.brief, ...(s.pack ? { pack: s.pack } : {}) })),
+    kit: kit.id,
+    judge: (kit.verify || {}).judge || 'evidence',
+    specialists: rost.specialists.map((s) => ({ id: s.id, title: s.title, categories: s.categories, proof: s.proof, loop: !!s.loop, brief: s.brief, ...(s.pack ? { pack: s.pack } : {}), ...(s.agent ? { agent: s.agent } : {}), ...(s.chunk_size ? { chunk_size: s.chunk_size, chunk_glob: s.chunk_glob || null } : {}) })),
     skipped: rost.skipped,
     prepass: availablePrepass(profile, sc.files, cwd),
     max_passes: profile.max_passes || 3,
@@ -186,6 +203,11 @@ function addFindings({ runsRoot, profileId, id, ret }) {
   if (errors.length) return { ok: false, errors };
   const spec = meta.specialists.find((s) => s.id === ret.specialist);
   if (!spec) return { ok: false, errors: [`specialist "${ret.specialist}" is not on this run's roster`] };
+  // Kits that judge by quote: every finding's evidence must be verbatim in its file (a tool checks).
+  if (meta.judge === 'quote') {
+    const bad = ret.findings.map((f) => ({ f, qc: require('./quote').check({ cwd: meta.cwd, file: f.file, line: f.line_range ? f.line_range[0] : null, quote: f.evidence, window: 5 }) })).filter((x) => !x.qc.ok);
+    if (bad.length) return { ok: false, errors: bad.map((x) => `finding "${x.f.title}": ${x.qc.reason} — copy the passage exactly`) };
+  }
   const file = path.join(dir, `${spec.id}.findings.jsonl`);
   const prev = readJsonl(file);
   const known = new Set(prev.map((f) => f.root_issue));
@@ -212,6 +234,13 @@ function addFindings({ runsRoot, profileId, id, ret }) {
     if (i >= 0) cov[i] = rec; else cov.push(rec);
   }
   writeJsonl(covFile, cov);
+  if (ret.handoff || ret.chunk) {
+    const hf = path.join(dir, `${spec.id}.handoff.json`);
+    const h = fs.existsSync(hf) ? JSON.parse(fs.readFileSync(hf, 'utf8')) : { chunks_done: [] };
+    if (ret.chunk) h.chunks_done = [...new Set([...h.chunks_done, ret.chunk[0]])];
+    if (ret.handoff) h.handoff = ret.handoff;
+    fs.writeFileSync(hf, JSON.stringify(h, null, 2) + '\n');
+  }
   const newRoot = ret.findings.filter((f) => !known.has(f.root_issue)).length;
   const passes = Math.max(...prev.map((f) => f.pass || 1), pass);
   const dry = pass > 1 && newRoot === 0;
@@ -311,7 +340,7 @@ function report({ runsRoot, profileId, id }) {
   const cov = meta.specialists.flatMap((s) => readJsonl(path.join(dir, `${s.id}.coverage.jsonl`)));
   const checked = owned.filter((o) => cov.some((c) => c.specialist === o.specialist && c.category === o.category && c.status.startsWith('checked'))).length;
   const completeness = owned.length ? Math.round((checked / owned.length) * 100) : 100;
-  const profile = loadProfile(profileId);
+  const profile = loadProfile(profileId, kitFor(meta.cwd));
   const blocking = upheld.filter((f) => (profile.block_on || []).includes(f.severity));
   const recommendation = blocking.length ? 'block' : upheld.some((f) => f.severity === 'medium') ? 'fix-before-merge' : 'ok';
   writeJsonl(path.join(dir, 'upheld.jsonl'), upheld);
@@ -383,4 +412,26 @@ function renderReport({ meta, upheld, rejected, unvalidated, carried, completene
   return L.join('\n');
 }
 
-module.exports = { jaccard, sameDefect, listProfiles, loadProfile, scope, roster, signalsFor, init, loadRun, latestRun, prepass, addFindings, consolidate, validate, report, ledgerPath, readJsonl, SEV };
+// Chunked specialists read the scope files IN ORDER, chunk by chunk, carrying a handoff (e.g. a
+// continuity ledger). The CLI keeps the handoff and the chunks done, so the pass survives compaction.
+function chunks({ runsRoot, profileId, id, specialist }) {
+  const { dir, meta } = loadRun(runsRoot, profileId, id);
+  const spec = meta.specialists.find((s) => s.id === specialist);
+  if (!spec) throw new Error(`specialist "${specialist}" is not on this run's roster`);
+  if (!spec.chunk_size) throw new Error(`specialist "${specialist}" is not chunked`);
+  const files = meta.scope.files.filter((f) => !spec.chunk_glob || glob.match(spec.chunk_glob, f));
+  const list = [];
+  for (let i = 0; i < files.length; i += spec.chunk_size) list.push(files.slice(i, i + spec.chunk_size));
+  const hf = path.join(dir, `${spec.id}.handoff.json`);
+  const h = fs.existsSync(hf) ? JSON.parse(fs.readFileSync(hf, 'utf8')) : { chunks_done: [] };
+  const next = list.findIndex((c) => !h.chunks_done.includes(c[0]));
+  return { specialist: spec.id, agent: spec.agent || 'sir:review-specialist', chunk_size: spec.chunk_size, chunks: list, done: h.chunks_done.length, next: next < 0 ? null : { index: next, files: list[next] }, handoff: h.handoff || {} };
+}
+
+// Profiles that have review runs on disk (any kit).
+function runProfiles(runsRoot) {
+  const d = path.join(runsRoot, 'review');
+  return fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+}
+
+module.exports = { jaccard, sameDefect, listProfiles, loadProfile, kitFor, runProfiles, chunks, scope, roster, signalsFor, init, loadRun, latestRun, prepass, addFindings, consolidate, validate, report, ledgerPath, readJsonl, SEV };

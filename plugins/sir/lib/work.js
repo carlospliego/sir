@@ -6,6 +6,7 @@ const config = require('./config');
 const todo = require('./todo');
 const task = require('./task');
 const repo = require('./repo');
+const kits = require('./kits');
 
 class NotInitialized extends Error {
   constructor() { super('this repo is not initialized for sir — run /sir:init'); }
@@ -15,7 +16,7 @@ function context(cwd) {
   const loaded = config.load(cwd);
   if (!loaded) throw new NotInitialized();
   const workDir = config.workDir(loaded);
-  return { ...loaded, workDir, paths: todo.paths(workDir), runs: repo.runsDir(cwd) };
+  return { ...loaded, workDir, paths: todo.paths(workDir), runs: repo.runsDir(cwd), kit: kits.active(loaded.root, loaded.config) };
 }
 
 function taskFile(ctx, id) {
@@ -30,7 +31,7 @@ function load(ctx, id) {
   const file = taskFile(ctx, id);
   if (!file) return { id, file: null, parsed: null, lint: { errors: [`no task file for ${id}`], warnings: [] } };
   const parsed = task.parse(fs.readFileSync(file, 'utf8'));
-  return { id, file, parsed, lint: task.lint(parsed, { expectId: id }) };
+  return { id, file, parsed, lint: task.lint(parsed, { expectId: id, vocabulary: ctx.kit && ctx.kit.vocabulary }) };
 }
 
 function list(ctx) {

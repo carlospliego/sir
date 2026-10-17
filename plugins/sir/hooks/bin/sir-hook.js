@@ -3,7 +3,7 @@
 // Single hook dispatcher: one Node process per hook event runs every sir handler for it.
 // Handlers run in order; the first non-null output is emitted. Tracing always runs last and
 // never produces output. Handlers are required lazily so each event loads only what it needs.
-//   node sir-hook.js <session-start|pre-tool|post-tool|post-tool-failure|stop|subagent-stop>
+//   node sir-hook.js <session-start|pre-tool|post-tool|post-tool-failure|stop|subagent-stop|pre-compact>
 const { run } = require('./_io');
 
 const HANDLERS = {
@@ -13,6 +13,7 @@ const HANDLERS = {
   'post-tool-failure': ['./trace'],
   stop: ['./done-gate', './trace'],
   'subagent-stop': ['./return-validator', './trace'],
+  'pre-compact': ['./pre-compact'],
 };
 
 function dispatch(event, input) {

@@ -12,6 +12,11 @@
     "version": {
       "const": 1
     },
+    "kit": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,30}$",
+      "description": "Active kit id: bundled (software) or vendored in .sir/kits/<id>/. Default: software."
+    },
     "project": {
       "type": "object",
       "required": [
@@ -51,39 +56,12 @@
     },
     "checks": {
       "type": "object",
-      "description": "Shell commands detected at init and confirmed by the user. Empty string or null = not configured.",
-      "additionalProperties": false,
-      "properties": {
-        "test": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "lint": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "typecheck": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "build": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "format": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
+      "description": "Named shell commands (detected at init or supplied by the kit, confirmed by the user). Empty string or null = not configured. {task} is replaced with the task id.",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "versioning": {

@@ -78,11 +78,31 @@ function merge(base, over) {
   return out;
 }
 
+// The repo's active kit, or null (no sir config, or an invalid kit: the core default policy still applies).
+function activeKit(root) {
+  if (!root) return null;
+  try {
+    const loaded = require('./config').load(root, { strict: false });
+    return loaded ? require('./kits').active(loaded.root, loaded.config) : null;
+  } catch { return null; }
+}
+
+// Paths the active task may write (set by `sir kit scope <ID>`), for agents confined to "{scope}".
+function activeScope(main) {
+  try {
+    const runs = path.join(main, '.sir', 'runs');
+    const a = JSON.parse(fs.readFileSync(path.join(runs, 'active.json'), 'utf8'));
+    const st = JSON.parse(fs.readFileSync(path.join(runs, 'tasks', a.task_id, 'state.json'), 'utf8'));
+    return Array.isArray(st.write_scope) ? st.write_scope : [];
+  } catch { return []; }
+}
+
 const cache = new Map();
 function load(root) {
   const repoFile = root ? path.join(root, '.sir', 'policy.yaml') : null;
   const packs = require('./packs');
-  const key = `${repoFile}:${repoFile && fs.existsSync(repoFile) ? fs.statSync(repoFile).mtimeMs : 0}:${root ? packs.packFilesMtime(root) : 0}`;
+  const kit = activeKit(root);
+  const key = `${repoFile}:${repoFile && fs.existsSync(repoFile) ? fs.statSync(repoFile).mtimeMs : 0}:${root ? packs.packFilesMtime(root) : 0}:${kit ? `${kit.file}@${fs.statSync(kit.file).mtimeMs}` : ''}`;
   if (cache.has(key)) return cache.get(key);
   const base = readYaml(DEFAULT_POLICY);
   let over = null;
@@ -94,6 +114,14 @@ function load(root) {
   let overlay = null;
   try { overlay = root ? packs.policyOverlay(root) : null; } catch (e) { error = error || `pack: ${e.message}`; }
   if (overlay) { const allow = p.allow_loosen; p = { ...merge({ ...p, allow_loosen: false }, overlay), sources: [...p.sources, 'packs'], allow_loosen: allow, mode: p.mode }; }
+  // The active kit's policy merges like a pack: tighten-only.
+  const kp = kit && kit.policy;
+  if (kp && ((kp.rules || []).length || (kp.protected_paths || []).length)) {
+    const allow = p.allow_loosen;
+    const rules = (kp.rules || []).map((r) => ({ ...r, id: `kit-${kit.id}:${r.id}`.replace(/[^a-z0-9-]/g, '-'), source: `kit:${kit.id}` }));
+    p = { ...merge({ ...p, allow_loosen: false }, { version: 1, rules, protected_paths: kp.protected_paths || [] }), sources: [...p.sources, `kit:${kit.id}`], allow_loosen: allow, mode: p.mode };
+  }
+  p.kit_agents = { readonly: ((kit && kit.agents) || {}).readonly || [], confined: ((kit && kit.agents) || {}).confined || {} };
   p.repo_error = error;
   p.version = require('crypto').createHash('sha256').update(JSON.stringify(p.rules) + JSON.stringify(p.decisions)).digest('hex').slice(0, 12);
   cache.set(key, p);
@@ -626,7 +654,7 @@ function evaluateAction(a, env) {
     hits.push({ rule: r.id, class: r.class, reason: r.reason, detail: res.detail, override: !!(r.override && env.policy.allow_loosen) });
   }
   for (const pp of env.policy.protected_paths) {
-    if ((a.kind === 'write' || (a.kind === 'read' && pp.class === 'protected')) && glob.match(pp.path, a.matchPath)) {
+    if ((a.kind === 'write' || (a.kind === 'read' && pp.class === 'protected' && pp.reads !== false)) && glob.match(pp.path, a.matchPath)) {
       hits.push({ rule: `protected-path:${pp.path}`, class: pp.class, reason: pp.reason || `${pp.path} is a protected path in .sir/policy.yaml`, detail: a.rel || a.abs });
     }
   }
@@ -679,12 +707,15 @@ function evaluate({ toolName, toolInput, cwd, sessionId, agentType, now = Date.n
   const findings = [];
   let writes = false;
   let confinedViolation = null;
-  const confined = agentType && CONFINED_AGENTS[agentType];
+  const kitConfined = agentType && policy.kit_agents && policy.kit_agents.confined[agentType];
+  const confined = agentType && (CONFINED_AGENTS[agentType] || (kitConfined && kitConfined.flatMap((p) => (p === '{scope}' ? activeScope(main) : [p]))));
+  const allowedWrite = (rel) => confined.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p || glob.match(p, rel)));
+  const readonlyAgent = agentType && (READONLY_AGENTS.has(agentType) || (policy.kit_agents && policy.kit_agents.readonly.includes(agentType)));
   for (const a of actions) {
     const r = evaluateAction(a, env);
     if (isWriteAction(a)) {
       writes = true;
-      if (confined && !(a.kind === 'write' && a.rel && confined.some((p) => a.rel.startsWith(p)))) confinedViolation = confinedViolation || describe(a);
+      if (confined && !(a.kind === 'write' && a.rel && allowedWrite(a.rel))) confinedViolation = confinedViolation || describe(a);
     }
     if (a.quiet && rank(r.class) <= rank('read') && !r.rule) continue;
     findings.push({ action: describe(a), ...r });
@@ -694,13 +725,13 @@ function evaluate({ toolName, toolInput, cwd, sessionId, agentType, now = Date.n
   let decision = policy.decisions[mode][worst.class] || 'none';
   const enforceDecision = policy.decisions.enforce[worst.class] || 'none';
   let reason = worst.rule ? `${worst.reason} [${worst.rule}${worst.detail ? `: ${worst.detail}` : ''}]` : null;
-  if (agentType && READONLY_AGENTS.has(agentType) && (writes || rank(worst.class) > rank('local-write'))) {
+  if (readonlyAgent && (writes || rank(worst.class) > rank('local-write'))) {
     decision = 'deny';
     reason = `${agentType} is a read-only agent; this action changes state${worst.rule ? ` [${worst.rule}]` : ''}. Report what you found instead.`;
   }
   if (confinedViolation) {
     decision = 'deny';
-    reason = `${agentType} may only write under ${confined.join(', ')}; blocked: ${confinedViolation}`;
+    reason = confined.length ? `${agentType} may only write ${confined.join(', ')}; blocked: ${confinedViolation}` : `${agentType} has no write scope (no active task scope — run sir kit scope <ID>); blocked: ${confinedViolation}`;
   }
   return {
     decision, class: worst.class, rule: worst.rule, reason, mode,

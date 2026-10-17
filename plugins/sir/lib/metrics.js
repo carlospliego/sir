@@ -87,7 +87,7 @@ function compute(cwd, { days = 90, now = Date.now() } = {}) {
   let rejected = 0;
   const byCategory = {};
   const planFindings = {};
-  for (const prof of review.listProfiles()) {
+  for (const prof of review.runProfiles(ctx.runs)) {
     const d = path.join(ctx.runs, 'review', prof);
     if (!fs.existsSync(d)) continue;
     for (const id of fs.readdirSync(d).filter((x) => /^\d{8}-\d{6}/.test(x))) {

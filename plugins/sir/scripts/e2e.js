@@ -26,7 +26,11 @@ const model = flag('model', 'sonnet');
 const keep = args.includes('--keep');
 const runs = parseInt(flag('runs', '1'), 10);
 const jsonOut = flag('json', null);
-const cases = args.filter((a, i) => !a.startsWith('--') && !['--model', '--runs', '--json'].includes(args[i - 1]));
+// Another plugin of this marketplace can run its cases with this runner: --cases-root <plugin dir>
+// (where evals/ lives) and --with-plugin <dir> (repeatable; loaded next to the core).
+const CASES_ROOT = path.resolve(flag('cases-root', ROOT));
+const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[i + 1])] : []));
+const cases = args.filter((a, i) => !a.startsWith('--') && !['--model', '--runs', '--json', '--cases-root', '--with-plugin'].includes(args[i - 1]));
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -108,7 +112,7 @@ function grade(g, ctx) {
 }
 
 function runCase(name) {
-  const dir = [path.join(ROOT, 'evals', name), path.join(ROOT, 'evals-live', name)].find((d) => fs.existsSync(d)) || path.join(ROOT, 'evals', name);
+  const dir = [path.join(CASES_ROOT, 'evals', name), path.join(CASES_ROOT, 'evals-live', name)].find((d) => fs.existsSync(d)) || path.join(CASES_ROOT, 'evals', name);
   const prompt = fm.split(fs.readFileSync(path.join(dir, 'prompt.md'), 'utf8'));
   const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `sir-e2e-${name}-`)));
   if (fs.existsSync(path.join(dir, 'scaffold.sh'))) {
@@ -123,7 +127,7 @@ function runCase(name) {
   const stubBin = path.join(dir, 'bin');
   const runEnv = fs.existsSync(stubBin) ? { ...process.env, PATH: `${stubBin}:${process.env.PATH}` } : process.env;
   const r = spawnSync('claude', [
-    '-p', prompt.body.trim(), '--plugin-dir', ROOT, '--model', model,
+    '-p', prompt.body.trim(), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model,
     '--max-turns', String(prompt.data.max_turns || 30), '--allowedTools', tools,
     '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
   ], { cwd, env: runEnv, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, maxBuffer: 512 * 1024 * 1024, input: '' });
@@ -144,6 +148,11 @@ function runCase(name) {
 }
 
 const summary = [];
+// No case names = every case under <cases-root>/evals (live cases in evals-live/ only when named).
+if (!cases.length) {
+  const d = path.join(CASES_ROOT, 'evals');
+  if (fs.existsSync(d)) cases.push(...fs.readdirSync(d).filter((c) => fs.existsSync(path.join(d, c, 'prompt.md'))).sort());
+}
 for (const c of cases) for (let n = 1; n <= runs; n++) {
   const res = runCase(c);
   res.run = n;

@@ -4,7 +4,8 @@ Every sir skill follows these rules. Skills link here instead of restating them.
 
 ## Calling the sir CLI
 - Run deterministic steps through the CLI, never by hand-editing index files:
-  `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" <group> <command> ...` (the skill text shows the resolved path).
+  `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" <group> <command> ...` (the skill text shows the resolved path — use it as shown; never search the disk for it).
+- Write the full `node "<path>/bin/sir.js"` in each command, or define a function: `sir() { node "<path>/bin/sir.js" "$@"; }`. Never store it in a variable (`S="node …"; $S` fails in zsh, which does not split variables).
 - Commands print JSON. A JSON `{"error": ...}` or non-zero exit means stop and report it; do not work around it.
 - Pass structured input with `--json -` and a quoted heredoc so nothing is shell-expanded:
   ```bash

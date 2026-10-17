@@ -30,7 +30,9 @@
                 "evidence": { "type": "string" },
                 "file": { "type": ["string", "null"] },
                 "line": { "type": ["integer", "null"] },
-                "attempts": { "type": "integer", "minimum": 0 }
+                "attempts": { "type": "integer", "minimum": 0 },
+                "quote": { "type": ["string", "null"] },
+                "quote_check": { "enum": ["passed", "failed", null] }
               }
             }
           }

@@ -47,7 +47,7 @@ function cli(cwd, args, input, env) {
 
 function hook(script, input, env = {}) {
   // sir-hook.js needs the event as argv; derive it from hook_event_name.
-  const EV = { PreToolUse: 'pre-tool', PostToolUse: 'post-tool', PostToolUseFailure: 'post-tool-failure', Stop: 'stop', SubagentStop: 'subagent-stop', SessionStart: 'session-start' };
+  const EV = { PreToolUse: 'pre-tool', PostToolUse: 'post-tool', PostToolUseFailure: 'post-tool-failure', Stop: 'stop', SubagentStop: 'subagent-stop', SessionStart: 'session-start', PreCompact: 'pre-compact' };
   const extra = script === 'sir-hook.js' ? [EV[input.hook_event_name]] : [];
   const r = spawnSync(process.execPath, [path.join(ROOT, 'hooks', 'bin', script), ...extra], {
     input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, ...env }, cwd: input.cwd || ROOT,

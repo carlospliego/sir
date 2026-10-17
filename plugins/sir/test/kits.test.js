@@ -1,0 +1,200 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const kits = require('../lib/kits');
+const task = require('../lib/task');
+const policy = require('../lib/policy');
+const yaml = require('../lib/yaml');
+const { initRepo, cli, git, hook, tmpdir, ROOT } = require('./helpers');
+
+// Edit .sir/config.yaml the way a human would (there is deliberately no "config set" command).
+function setConfig(dir, key, value) {
+  const f = path.join(dir, '.sir', 'config.yaml');
+  const c = yaml.parse(fs.readFileSync(f, 'utf8'));
+  const parts = key.split('.');
+  let o = c;
+  for (const p of parts.slice(0, -1)) o = o[p] = o[p] || {};
+  o[parts[parts.length - 1]] = value;
+  fs.writeFileSync(f, yaml.stringify(c));
+}
+
+// A toy, non-software kit: proves the core runs on data alone.
+function notesKit(dir, extra = '') {
+  const k = path.join(dir, 'notes-kit');
+  fs.mkdirSync(path.join(k, 'review', 'profiles'), { recursive: true });
+  fs.mkdirSync(path.join(k, 'review', 'specialists', 'notes'), { recursive: true });
+  fs.mkdirSync(path.join(k, 'briefs'), { recursive: true });
+  fs.writeFileSync(path.join(k, 'briefs', 'index.md'), '# Update the index\n');
+  fs.writeFileSync(path.join(k, 'review', 'profiles', 'notes.yaml'), 'id: notes\ntitle: Notes review\ndocuments: true\nspecialists:\n  - { id: clarity, title: Clarity, categories: [unclear], proof: "the sentence quoted" }\n');
+  fs.writeFileSync(path.join(k, 'review', 'specialists', 'notes', 'clarity.md'), '# Clarity\n');
+  fs.writeFileSync(path.join(k, 'kit.yaml'), `id: notes
+title: Notes
+version: 1
+prefix: NT
+producer: { agent: notes:writer, isolation: branch, branch: notes/draft, scope_command: "echo '{\\"writes\\": [\\"notes/{task}.md\\"]}'" }
+agents:
+  confined:
+    notes:writer: ["{scope}"]
+    notes:indexer: ["notes/index.md"]
+vocabulary:
+  anchors: [heading, section]
+checks:
+  words: "node -e \\"process.exit(require('fs').existsSync('notes/{task}.md') ? 0 : 1)\\""
+gates:
+  task:
+    checks: [words]
+    verify: true
+    review: notes
+    steps:
+      - { id: index, agent: notes:indexer, brief: briefs/index.md }
+    checkpoint: ["notes/**", "work/**"]
+policy:
+  protected_paths:
+    - { path: "notes/charter.md", class: protected, reads: false, reason: "The charter is the owner's" }
+spine:
+  command: "echo 'Notes: 3 drafted'"
+  commands: "Commands: /notes:write"
+${extra}`);
+  return k;
+}
+
+test('the bundled software kit validates and is the default', () => {
+  assert.deepEqual(kits.builtinIds(), ['software']);
+  const k = kits.load(null, 'software');
+  assert.equal(k.source, 'builtin');
+  assert.equal(kits.gate(k, 'task').checks, 'all');
+  assert.equal(kits.producer(k).isolation, 'worktree');
+  const dir = initRepo();
+  assert.equal(cli(dir, ['kit', 'show']).json.id, 'software');
+  assert.deepEqual(cli(dir, ['kit', 'show']).json.review_profiles.sort(), ['code', 'plan', 'security', 'spec']);
+});
+
+test('kit add vendors a kit into .sir/kits/; config kit: selects it; invalid kits are rejected', () => {
+  const dir = initRepo();
+  const src = notesKit(tmpdir());
+  const a = cli(dir, ['kit', 'add', src]).json;
+  assert.equal(a.added, 'notes');
+  assert.ok(fs.existsSync(path.join(dir, '.sir/kits/notes/kit.yaml')));
+  assert.match(cli(dir, ['kit', 'add', src]).json.error, /already in this repo/);
+  assert.equal(cli(dir, ['kit', 'add', src, '--replace']).json.added, 'notes');
+  setConfig(dir, 'kit', 'notes');
+  const show = cli(dir, ['kit', 'show']).json;
+  assert.equal(show.id, 'notes');
+  assert.equal(show.source, 'repo');
+  assert.deepEqual(show.gates.task.checks, ['words']);
+  assert.ok(show.gates.task.steps[0].brief.endsWith(path.join('.sir', 'kits', 'notes', 'briefs', 'index.md')));
+  const bad = notesKit(tmpdir(), 'unknown_key: 1\n');
+  assert.match(cli(dir, ['kit', 'add', bad, '--replace']).json.error, /unknown_key|additional/);
+  const noBrief = notesKit(tmpdir());
+  fs.rmSync(path.join(noBrief, 'briefs', 'index.md'));
+  assert.match(cli(dir, ['kit', 'add', noBrief, '--replace']).json.error, /brief briefs\/index\.md not found/);
+});
+
+test('AC lint vocabulary comes from the kit', () => {
+  const ac = (text) => ({ id: 'X-001', title: 't', goal: 'g', inputs: null, constraints: null, plan: 'p', depends_on: [], verified_on: null, acceptance_criteria: [{ index: 1, text, checked: false, enumerate: null }] });
+  const vague = 'the section reads clean and good';
+  assert.equal(task.lint(ac(vague), { vocabulary: { anchors: [] } }).warnings.length, 1);
+  assert.equal(task.lint(ac(vague), { vocabulary: { anchors: ['section'] } }).warnings.length, 0);
+  // Software anchors are no longer hardcoded in the core.
+  assert.equal(task.lint(ac('it returns nice output'), { vocabulary: { anchors: [] } }).warnings.length, 1);
+  assert.equal(task.lint(ac('it returns nice output'), { vocabulary: kits.load(null, 'software').vocabulary }).warnings.length, 0);
+});
+
+test('checks: open-ended names from the kit, {task} substitution, gate checks for "all"', () => {
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir())]);
+  setConfig(dir, 'kit', 'notes');
+  setConfig(dir, 'checks.words', "node -e \"process.exit(require('fs').existsSync('notes/{task}.md') ? 0 : 1)\"");
+  assert.match(cli(dir, ['checks', 'run', 'words']).json.results[0].error, /needs a task/);
+  assert.equal(cli(dir, ['checks', 'run', 'words', '--task', 'NT-001']).json.results[0].result, 'fail');
+  fs.mkdirSync(path.join(dir, 'notes'));
+  fs.writeFileSync(path.join(dir, 'notes', 'NT-001.md'), '# x\n');
+  const all = cli(dir, ['checks', 'run', 'all', '--task', 'NT-001']).json;
+  assert.deepEqual(all.results.map((r) => [r.name, r.result]), [['words', 'pass']]);
+  assert.match(cli(dir, ['checks', 'run', 'nope']).json.results[0].error, /unknown check/);
+});
+
+test('trivial-change rule comes from the kit: software keeps the doc rule, null means never trivial', () => {
+  const verify = require('../lib/verify');
+  const sw = kits.trivialRule(kits.load(null, 'software'));
+  assert.equal(verify.trivialPredicate({ files: ['README.md'], added: 2, removed: 0 }, { rule: sw }), true);
+  assert.equal(verify.trivialPredicate({ files: ['src/a.js'], added: 2, removed: 0 }, { rule: sw }), false);
+  assert.equal(verify.trivialPredicate({ files: ['README.md'], added: 2, removed: 0 }, { rule: null }), false);
+});
+
+test('review profiles and specialists come from the active kit', () => {
+  const review = require('../lib/review');
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir())]);
+  setConfig(dir, 'kit', 'notes');
+  const ctx = require('../lib/work').context(dir);
+  assert.deepEqual(review.listProfiles(ctx.kit), ['notes']);
+  const p = review.loadProfile('notes', ctx.kit);
+  assert.ok(fs.existsSync(p.specialists[0].brief));
+  assert.throws(() => review.loadProfile('code', ctx.kit), /unknown review profile "code"/);
+});
+
+test('spine: kit command output and commands line; software spine unchanged', () => {
+  const dir = initRepo();
+  assert.match(require('../lib/spine').build(dir), /Commands: \/sir:task/);
+  cli(dir, ['kit', 'add', notesKit(tmpdir())]);
+  setConfig(dir, 'kit', 'notes');
+  const s = require('../lib/spine').build(dir);
+  assert.match(s, /^Notes: 3 drafted$/m);
+  assert.match(s, /Commands: \/notes:write/);
+  assert.doesNotMatch(s, /\/sir:retro/);
+});
+
+test('policy: kit protected paths deny writes; confined agents are held to their scope', () => {
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir())]);
+  setConfig(dir, 'kit', 'notes');
+  const ev = (toolName, toolInput, agentType) => policy.evaluate({ toolName, toolInput, cwd: dir, agentType });
+  assert.equal(ev('Edit', { file_path: path.join(dir, 'notes/charter.md') }).decision, 'deny');
+  assert.equal(ev('Read', { file_path: path.join(dir, 'notes/charter.md') }).decision, 'none');
+  // The producer may write only the active task's scope.
+  cli(dir, ['task', 'add', '--title', 'First note']);
+  cli(dir, ['task', 'active', 'DEMO-001']);
+  assert.deepEqual(cli(dir, ['kit', 'scope', 'DEMO-001']).json.writes, ['notes/DEMO-001.md']);
+  assert.equal(ev('Write', { file_path: path.join(dir, 'notes/DEMO-001.md') }, 'notes:writer').decision, 'none');
+  const other = ev('Write', { file_path: path.join(dir, 'notes/DEMO-002.md') }, 'notes:writer');
+  assert.equal(other.decision, 'deny');
+  assert.match(other.reason, /may only write notes\/DEMO-001\.md/);
+  assert.equal(ev('Write', { file_path: path.join(dir, 'notes/index.md') }, 'notes:indexer').decision, 'none');
+  assert.equal(ev('Write', { file_path: path.join(dir, 'notes/DEMO-001.md') }, 'notes:indexer').decision, 'deny');
+  // No active task scope → the producer cannot write at all.
+  cli(dir, ['task', 'active', '--clear']);
+  assert.equal(ev('Write', { file_path: path.join(dir, 'notes/DEMO-001.md') }, 'notes:writer').decision, 'deny');
+});
+
+test('git work-branch and checkpoint: never on the default branch; commits only the gate paths', () => {
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir())]);
+  setConfig(dir, 'kit', 'notes');
+  fs.mkdirSync(path.join(dir, 'notes'));
+  fs.writeFileSync(path.join(dir, 'notes', 'NT-001.md'), '# one\n');
+  fs.writeFileSync(path.join(dir, 'scratch.txt'), 'not part of the gate\n');
+  assert.match(cli(dir, ['git', 'checkpoint', 'NT-001']).json.error, /default branch/);
+  const wb = cli(dir, ['git', 'work-branch']).json;
+  assert.equal(wb.branch, 'notes/draft');
+  assert.equal(wb.created, true);
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'notes/draft');
+  assert.equal(cli(dir, ['git', 'work-branch']).json.created, false);
+  const c = cli(dir, ['git', 'checkpoint', 'NT-001', '--message', 'note drafted']).json;
+  assert.equal(c.committed, true);
+  const files = git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').filter(Boolean);
+  assert.ok(files.every((f) => f.startsWith('notes/') || f.startsWith('work/')), files.join(', '));
+  assert.ok(files.includes('notes/NT-001.md') && !files.includes('scratch.txt'));
+  assert.match(git(dir, 'log', '-1', '--format=%s'), /^checkpoint\(NT-001\): note drafted$/);
+  assert.equal(cli(dir, ['git', 'checkpoint', 'NT-001']).json.committed, false, 'nothing new → no empty commit');
+});
+
+test('session start writes .sir/runs/env.json so kit plugins can find the core CLI', () => {
+  const dir = initRepo();
+  hook('sir-hook.js', { hook_event_name: 'SessionStart', source: 'startup', cwd: dir, session_id: 's1' });
+  const env = JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/env.json'), 'utf8'));
+  assert.equal(env.sir_cli, path.join(ROOT, 'bin', 'sir.js'));
+  assert.equal(env.version, JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8')).version);
+});

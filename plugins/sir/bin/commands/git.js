@@ -13,6 +13,13 @@ module.exports = ({ cmd, out, cwdOf }) => {
     try { def = work.context(cwd).config.project.default_branch; } catch { def = repo.detectDefaultBranch(cwd); }
     out({ ...r, default_branch: def, on_default_branch: r.branch === def });
   });
+  cmd('git work-branch', 'Switch off the default branch onto the kit work branch (isolation: branch); no-op on any other branch', (args, flags) => {
+    out(require('../../lib/checkpoint').workBranch(work.context(cwdOf(flags))));
+  });
+  cmd('git checkpoint', 'Commit the task gate checkpoint paths as a rollback point: git checkpoint <ID> [--message M] (never on the default branch)', (args, flags) => {
+    if (!args[0] || !/^[A-Z][A-Z0-9]{1,9}-\d{2,6}$/.test(args[0])) throw new Error('usage: git checkpoint <ID> [--message M]');
+    out(require('../../lib/checkpoint').checkpoint(work.context(cwdOf(flags)), args[0], { message: typeof flags.message === 'string' ? flags.message.replace(/[\r\n]+/g, ' ').slice(0, 120) : null }));
+  });
   cmd('git changed', 'Files changed since a base commit, incl. uncommitted: git changed [--base SHA] [--cwd DIR]', (args, flags) => {
     out(gitinfo.diffStat(cwdOf(flags), flags.base || null));
   });

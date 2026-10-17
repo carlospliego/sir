@@ -5,7 +5,6 @@ const path = require('path');
 const yaml = require('./yaml');
 const schema = require('./schema');
 const config = require('./config');
-const detect = require('./detect');
 
 const TEMPLATES = path.join(__dirname, '..', 'templates');
 const tpl = (name) => fs.readFileSync(path.join(TEMPLATES, name), 'utf8');
@@ -14,12 +13,14 @@ const fill = (text, vars) => text.replace(/\{\{(\w+)\}\}/g, (_, k) => (vars[k] !
 // Build a config object from detection + user answers (answers win).
 function buildConfig(det, answers = {}) {
   const checks = {};
-  for (const c of detect.CHECKS) {
-    const a = answers.checks && c in answers.checks ? answers.checks[c] : det.checks[c].command;
-    checks[c] = a === '' ? null : a;
+  const names = [...new Set([...Object.keys(det.checks || {}), ...Object.keys(answers.checks || {})])];
+  for (const c of names) {
+    const a = answers.checks && c in answers.checks ? answers.checks[c] : (det.checks[c] || {}).command;
+    checks[c] = a === '' || a === undefined ? null : a;
   }
   const cfg = {
     version: 1,
+    ...(det.kit && det.kit !== 'software' ? { kit: det.kit } : {}),
     project: {
       name: answers.name || det.name,
       prefix: answers.prefix || det.prefix,
@@ -43,7 +44,7 @@ function checksBlock(checks) {
   return rows.length ? rows.join('\n') + '\n- Run any of them via `/sir:do` (which calls `sir checks run <name>`).' : '- No checks configured yet; add them to `.sir/config.yaml` under `checks:`.';
 }
 
-function apply(root, det, answers = {}) {
+function apply(root, det, answers = {}, kit = null) {
   const created = [];
   const kept = [];
   const updated = [];
@@ -77,11 +78,19 @@ function apply(root, det, answers = {}) {
   }
 
   write('.sir/policy.yaml', tpl('policy.yaml'));
-  write('.sir/lessons.md', tpl('lessons.md'));
+  if (write('.sir/lessons.md', tpl('lessons.md'))) {
+    // A new lessons file starts with the kit's seed lessons (reviewed with the kit, like any lesson).
+    for (const l of (kit && kit.lessons) || []) require('./lessons').append(path.join(root, '.sir', 'lessons.md'), l.area, l.lesson);
+  }
   const work = cfg.paths.work;
   write(`${work}/todo.md`, tpl('todo.md'));
   write(`${work}/tasks/.gitkeep`, '');
   write(`${work}/done/.gitkeep`, '');
+
+  // Kit scaffold: repo path → kit template (null = empty file). Never overwrites.
+  for (const [rel, src] of Object.entries((kit && kit.scaffold) || {})) {
+    write(rel, src == null ? '' : fill(fs.readFileSync(path.join(kit.dir, src), 'utf8'), { name: cfg.project.name }));
+  }
 
   if (!det.has_claude_md) {
     write('CLAUDE.md', fill(tpl('CLAUDE.md'), {

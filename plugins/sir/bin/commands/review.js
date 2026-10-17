@@ -20,7 +20,7 @@ function parseJsonInput(flags, readInput) {
 }
 
 module.exports = ({ cmd, readInput, out, cwdOf }) => {
-  cmd('review init', 'Start a review run: review init <code|security|spec|plan> [--all | --paths a,b | --task ID | --spec SLUG | --base SHA] [--lite | --full]', (args, flags) => {
+  cmd('review init', 'Start a review run: review init <profile> [--all | --paths a,b | --task ID | --spec SLUG | --base SHA] [--lite | --full]', (args, flags) => {
     const cwd = cwdOf(flags);
     const c = ctxOf(cwd);
     let kind = 'diff';
@@ -42,10 +42,23 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
       base = st.base_commit || base;
     }
     const lite = flags.lite ? true : flags.full ? false : null;
-    const meta = review.init({ cwd: where, runsRoot: c.runs, profileId: args[0] || 'code', kind, paths, base, lite, defaultBranch: c.defaultBranch, work: c.work });
+    const profiles = review.listProfiles(c.ctx.kit);
+    const profileId = args[0] || (profiles.includes('code') ? 'code' : null);
+    if (!profileId) throw new Error(`name a review profile (kit ${c.ctx.kit.id}: ${profiles.join(', ')})`);
+    const meta = review.init({ cwd: where, runsRoot: c.runs, profileId, kind, paths, base, lite, defaultBranch: c.defaultBranch, work: c.work, kit: c.ctx.kit });
     out({ run_id: meta.run_id, profile: meta.profile, scope: { kind: meta.scope.kind, base: meta.scope.base, files: meta.scope.files.length, list: meta.scope.files.slice(0, 50) },
-      lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief })), skipped: meta.skipped,
+      lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief, agent: s.agent || 'sir:review-specialist', ...(s.chunk_size ? { chunk_size: s.chunk_size } : {}) })), skipped: meta.skipped,
       prepass: meta.prepass.map((p) => ({ name: p.name, available: p.available, relevant: p.relevant })), estimate: meta.estimate, known_root_issues: meta.known_root_issues, cwd: meta.cwd });
+  });
+
+  cmd('review profiles', 'Review profiles the active kit provides', (args, flags) => {
+    const c = ctxOf(cwdOf(flags));
+    out({ kit: c.ctx.kit.id, profiles: review.listProfiles(c.ctx.kit) });
+  });
+
+  cmd('review chunks', 'Chunks for a chunked specialist, in order, with the stored handoff and the next chunk: review chunks <profile> <run_id> <specialist>', (args, flags) => {
+    const c = ctxOf(cwdOf(flags));
+    out(review.chunks({ runsRoot: c.runs, profileId: args[0], id: args[1] || review.latestRun(c.runs, args[0]), specialist: args[2] }));
   });
 
   cmd('review prepass', 'Run available deterministic tools for a run: review prepass <profile> <run_id>', (args, flags) => {

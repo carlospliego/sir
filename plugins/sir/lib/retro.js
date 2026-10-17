@@ -79,7 +79,7 @@ function signals(cwd, { from = null } = {}) {
   }
 
   // 4. Reviews: the same root issue recurring across runs means the lesson never made it back.
-  for (const prof of review.listProfiles()) {
+  for (const prof of review.runProfiles(ctx.runs)) {
     const runsDir = path.join(ctx.runs, 'review', prof);
     if (!fs.existsSync(runsDir)) continue;
     const counts = {};

@@ -71,6 +71,10 @@
           },
           "reason": {
             "type": "string"
+          },
+          "reads": {
+            "type": "boolean",
+            "description": "For class protected: false = block writes only (the file stays readable). Default true."
           }
         }
       }

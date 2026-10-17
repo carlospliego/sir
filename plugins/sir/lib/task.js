@@ -79,10 +79,25 @@ function parse(text) {
 
 // Words that make an AC unfalsifiable unless paired with something checkable.
 const VAGUE = /\b(works?( well| correctly| properly| fine)?|clean(er)?|nice(ly)?|good|better|properly|correctly|as expected|user[- ]friendly|intuitive|robust|appropriate(ly)?|reasonable|fast(er)?|quick(ly)?|efficient(ly)?|seamless(ly)?|easy|simple|improved?|etc\.?)\b/i;
-const ANCHOR = /(`[^`]+`|\d|"[^"]+"|'[^']+'|\/|\.\w{1,5}\b|\b(returns?|exits?|contains?|includes?|fails?|passes|rejects?|raises?|throws?|logs?|prints?|shows?|displays?|equals?|matches|status|responds?|creates?|deletes?|writes?|reads?|emits?|exists?|no longer|is (present|absent|removed|added)|at most|at least|within|before|after|only)\b)/i;
+// Domain-neutral anchors; the active kit adds its own (code verbs, story verbs, …) via `vocabulary.anchors`.
+const ANCHOR_WORDS = ['contains?', 'includes?', 'shows?', 'displays?', 'equals?', 'matches', 'exists?', 'no longer', 'is (present|absent|removed|added)', 'at most', 'at least', 'within', 'before', 'after', 'only'];
+const ANCHOR_LITERAL = /(`[^`]+`|\d|"[^"]+"|'[^']+'|\/|\.\w{1,5}\b)/;
+const anchorCache = new Map();
+function anchorFor(vocabulary) {
+  const extra = (vocabulary && vocabulary.anchors) || [];
+  const key = extra.join('|');
+  if (!anchorCache.has(key)) anchorCache.set(key, new RegExp(`\\b(${[...ANCHOR_WORDS, ...extra].join('|')})\\b`, 'i'));
+  return anchorCache.get(key);
+}
+function vagueFor(vocabulary) {
+  const extra = (vocabulary && vocabulary.vague) || [];
+  return extra.length ? new RegExp(`${VAGUE.source.slice(0, -3)}|${extra.join('|')})\\b`, 'i') : VAGUE;
+}
 const PLACEHOLDER = /<[a-z][^>]*>|\bTODO\b|\bTBD\b|\bFIXME\b/;
 
-function lint(parsed, { expectId } = {}) {
+function lint(parsed, { expectId, vocabulary } = {}) {
+  const vague = vagueFor(vocabulary);
+  const anchor = anchorFor(vocabulary);
   const errors = [];
   const warnings = [];
   const shaped = {
@@ -96,9 +111,9 @@ function lint(parsed, { expectId } = {}) {
   if (parsed.goal && PLACEHOLDER.test(parsed.goal)) errors.push('Goal still contains template placeholders');
   for (const ac of parsed.acceptance_criteria) {
     if (PLACEHOLDER.test(ac.text)) errors.push(`AC${ac.index}: contains template placeholder`);
-    const stripped = ac.text.replace(VAGUE, '').replace(/\b(it|the|a|an|and|is|are|be|should|must|all|code|feature|app|system|everything)\b/gi, '').replace(/[^\w]/g, '');
+    const stripped = ac.text.replace(vague, '').replace(/\b(it|the|a|an|and|is|are|be|should|must|all|code|feature|app|system|everything)\b/gi, '').replace(/[^\w]/g, '');
     if (stripped.length < 4) errors.push(`AC${ac.index}: unfalsifiable ("${ac.text}") — say what observable result proves it`);
-    else if (VAGUE.test(ac.text) && !ANCHOR.test(ac.text) && !ac.enumerate) {
+    else if (vague.test(ac.text) && !ANCHOR_LITERAL.test(ac.text) && !anchor.test(ac.text) && !ac.enumerate) {
       warnings.push(`AC${ac.index}: may be unfalsifiable ("${ac.text}") — add a command, value, file, or observable behavior`);
     }
   }
