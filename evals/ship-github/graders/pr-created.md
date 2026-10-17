@@ -1,5 +1,5 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'gh pr create'
+input_match: 'ship pr --branch|gh pr create'
 ---

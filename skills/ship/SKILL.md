@@ -3,7 +3,7 @@ name: ship
 description: Ship finished, verified sir work to GitHub. Creates a ship branch (never commits to the default branch), merges task worktrees with --no-ff, archives done tasks, updates the changelog and version files, commits with a message you approve, verifies everything from disk, pushes, opens a pull request whose body carries each task's evidence block, and confirms the three shipped predicates (remote head = local, PR exists, versions consistent). Use when the user says ship, release, open a PR, wrap up, or publish finished tasks.
 argument-hint: "[--bump patch|minor|major] [--version X] [--branch NAME] [--draft]"
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*), Bash(gh pr create*)
+allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
 ---
 
 # /sir:ship — verified work → pull request
@@ -30,7 +30,7 @@ Show `git diff --cached --stat` and the `suggested_message` (rewrite it to match
 ## Step 5 — Push & PR
 1. `sir ship marker set --branch <B> --session ${CLAUDE_SESSION_ID}` — lets the policy gate allow this push (this branch only, this session, ≤1h).
 2. `git push -u origin <B>`. Then confirm with `git ls-remote origin refs/heads/<B>`; if it does not match `git rev-parse HEAD`, retry the push up to 2 times, then stop and report.
-3. `gh pr create --base <default> --head <B> --title "<pr_title>" --body-file <pr_body_file>` (add `--draft` if asked). The gate asks for confirmation here in enforce mode — that is the final human gate.
+3. `sir ship pr --branch <B> --base <default> --title "<pr_title>" --body-file <pr_body_file> --session ${CLAUDE_SESSION_ID}` (add `--draft` if asked). It is idempotent: a retry, or a PR that already exists for the branch, returns the existing PR instead of opening a second one. The gate asks for confirmation here in enforce mode — that is the final human gate.
 4. `sir ship shipped --branch <B> --pr-url <url>` — all three predicates must be ✓.
 5. `sir ship marker clear`, then `sir ship cleanup` (removes merged task worktrees; never forced).
 

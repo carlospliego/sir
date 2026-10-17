@@ -166,6 +166,12 @@ test('Q14 retried side effects are idempotent', () => {
   assert.equal(cli(dir, ['task', 'add', '--json', JSON.stringify(contract)]).code, 1, 'duplicate task refused');
   assert.match(read('lib/plan.js'), /if \(t\.imported_as\) continue;/, 'plan import skips imported tasks');
   assert.match(read('lib/ship.js'), /already merged/, 'ship skips merged branches');
+  const journal = require('../lib/journal');
+  const runs = path.join(dir, '.sir/runs');
+  let calls = 0;
+  journal.once(runs, 'ship-pr:task/x', 'ship-pr', () => ({ ok: true, url: 'u', n: ++calls }));
+  assert.equal(journal.once(runs, 'ship-pr:task/x', 'ship-pr', () => ({ ok: true, n: ++calls })).replayed, true, 'journaled side effects replay');
+  assert.equal(calls, 1);
 });
 
 test('Q15 there is a crash checkpoint to resume from', () => {

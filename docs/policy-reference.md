@@ -131,6 +131,13 @@ Creates or changes things on GitHub (PRs, issues, releases, workflows, repo sett
 - Matches: `gh pr create --fill`, `gh pr merge 12`, `gh issue comment 3 -b hi`, `gh release create v1`, `gh api -X POST repos/o/r/issues`, `gh api repos/o/r/issues -f title=x`, `gh workflow run ci`
 - Does not match: `gh pr view 12`, `gh pr list`, `gh api repos/o/r`, `gh auth status`
 
+#### `sir-ship-pr`
+
+Opens a pull request through the sir CLI (same human gate as gh pr create).
+
+- Matches: `node /p/bin/sir.js ship pr --branch task/x --title t`, `node "/p/bin/sir.js" ship pr --branch b --title t`
+- Does not match: `node /p/bin/sir.js ship plan`, `node /p/bin/sir.js ship verify --branch b`
+
 #### `publish`
 
 Publishes a package, image, or artifact.

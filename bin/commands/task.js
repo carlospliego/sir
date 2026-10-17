@@ -4,6 +4,8 @@ const path = require('path');
 const work = require('../../lib/work');
 const todo = require('../../lib/todo');
 const task = require('../../lib/task');
+const lease = require('../../lib/lease');
+const journal = require('../../lib/journal');
 
 module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
   const ctxOf = (flags) => work.context(cwdOf(flags));
@@ -29,18 +31,25 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
         return 1;
       }
     }
-    const { id, link } = todo.addEntry(ctx.workDir, {
-      prefix: ctx.config.project.prefix, digits: ctx.config.project.id_digits, title: inp.title, lockDir: lockDir(ctx), withFile: hasContract,
-    });
-    let file = null;
-    let lint = null;
-    if (hasContract) {
-      file = path.join(ctx.workDir, link);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, task.render({ ...inp, id }));
-      lint = task.lint(task.parse(fs.readFileSync(file, 'utf8')), { expectId: id });
-    }
-    out({ ok: true, id, todo: path.relative(ctx.root, ctx.paths.todo), file: file && path.relative(ctx.root, file), lint });
+    const add = () => {
+      const { id, link } = todo.addEntry(ctx.workDir, {
+        prefix: ctx.config.project.prefix, digits: ctx.config.project.id_digits, title: inp.title, lockDir: lockDir(ctx), withFile: hasContract,
+      });
+      let file = null;
+      let lint = null;
+      if (hasContract) {
+        file = path.join(ctx.workDir, link);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, task.render({ ...inp, id }));
+        lint = task.lint(task.parse(fs.readFileSync(file, 'utf8')), { expectId: id });
+      }
+      return { ok: true, id, todo: path.relative(ctx.root, ctx.paths.todo), file: file && path.relative(ctx.root, file), lint };
+    };
+    // With --idempotency-key, a retried call (e.g. after a timeout) replays the first result.
+    if (!flags['idempotency-key']) { out(add()); return 0; }
+    const r = journal.once(ctx.runs, `task-add:${flags['idempotency-key']}`, 'task-add', add);
+    out({ ...r.result, replayed: r.replayed });
+    return 0;
   });
 
   cmd('task write', 'Write/replace the contract for an existing id: task write <ID> --json {...}', (args, flags) => {
@@ -81,8 +90,29 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     out(flags.open ? all.filter((e) => !e.done) : all);
   });
 
-  cmd('task next', 'Rank open tasks: ready > needs_plan > blocked (task next [N])', (args, flags) => {
-    out(work.next(ctxOf(flags), parseInt(args[0] || '1', 10)));
+  cmd('task next', 'Rank open tasks: ready > needs_plan > blocked; tasks leased by other sessions are listed under leased (task next [N] [--session S])', (args, flags) => {
+    const ctx = ctxOf(flags);
+    const n = work.next(ctx, 1000);
+    const held = lease.heldByOthers(ctx.runs, flags.session || null);
+    const isFree = (r) => !held[r.id];
+    const k = parseInt(args[0] || '1', 10);
+    const ready = n.ready.filter(isFree);
+    out({ pick: ready.slice(0, k).map((r) => r.id), ready, needs_plan: n.needs_plan, blocked: n.blocked, leased: Object.values(held).map((l) => ({ id: l.task_id, session: l.session, expires: l.expires })) });
+  });
+
+  cmd('task claim', 'Lease a task for this session: task claim <ID> --session S [--ttl SEC] (fails if another live session holds it)', (args, flags) => {
+    const ctx = ctxOf(flags);
+    if (!work.list(ctx).some((e) => e.id === args[0])) throw new Error(`${args[0]} is not in todo.md`);
+    const r = lease.claim(ctx.runs, args[0], { session: flags.session, ttlSec: flags.ttl ? parseInt(flags.ttl, 10) : undefined });
+    out(r);
+    return r.ok ? 0 : 1;
+  });
+
+  cmd('task release', 'Release a task lease: task release <ID> --session S [--force]', (args, flags) => {
+    const ctx = ctxOf(flags);
+    const r = lease.release(ctx.runs, args[0], { session: flags.session, force: !!flags.force });
+    out(r);
+    return r.ok ? 0 : 1;
   });
 
   cmd('task check-ac', 'Set AC checkbox: task check-ac <ID> <index> [--uncheck]', (args, flags) => {

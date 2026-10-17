@@ -13,7 +13,7 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 **Checkpoint after every step** with `sir task state <ID> --json '{"step": "<step>"}'` so an interrupted run can resume and the stop gate knows where you are.
 
 ## Step 0 — Resolve the task(s)
-- `next [N]`: run `sir task next N`, take `pick`. If nothing is ready, show `needs_plan`/`blocked` and stop.
+- `next [N]`: run `sir task next N --session ${CLAUDE_SESSION_ID}`, take `pick` (tasks leased by other sessions are excluded). If nothing is ready, show `needs_plan`/`blocked` and stop.
 - Several ids: go to [Multi-task mode](#multi-task-mode).
 - `sir task show <ID>`. If `run_state.step` exists and is not `done`, say where it stopped and ask once: **resume from `<step>`** (recommended) or restart.
 
@@ -25,7 +25,7 @@ Run `sir task validate <ID>`.
 > Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
 
 ## Step 2 — Survey (read-only)
-`sir task active <ID> --session ${CLAUDE_SESSION_ID}` and checkpoint `surveying`. Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
+**Claim the task first:** `sir task claim <ID> --session ${CLAUDE_SESSION_ID}`. If it returns `ok: false`, another live session holds it — report `held_by`/`expires` and stop (do not work the task in parallel). Then `sir task active <ID> --session ${CLAUDE_SESSION_ID}` and checkpoint `surveying`. Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
 Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbered list** — checkpoint `awaiting-user` first. Record the answers in the contract (`sir task write <ID> --replace --json -` with the updated Constraints/Plan) so they survive compaction.
 
 ## Step 3 — Size check
@@ -52,7 +52,7 @@ When an AC exhausts the cap → write the [exhaustion report](../_shared/exhaust
 ## Step 8 — Receipt & mark done
 Only when `sir verify record` reports `all_pass: true`:
 1. `sir receipt write <ID> --json '{"decisions": [...], "human_corrections": [...], "context_sources": [<files you relied on>]}'`.
-2. `sir task done <ID>`, checkpoint `done`, `sir task active --clear`.
+2. `sir task done <ID>`, checkpoint `done`, `sir task active --clear`, `sir task release <ID> --session ${CLAUDE_SESSION_ID}`.
 3. Leave the worktree with **ExitWorktree** using `keep` (never discard work).
 
 ## Step 9 — Hand off
@@ -66,7 +66,7 @@ Then **wait**. Do not commit, push, or start another task unasked.
 
 ## Multi-task mode
 For `do A B C` (all must pass Step 1 already; plan any that do not, first):
-1. Check overlap: if two tasks' contracts name the same files, run those sequentially.
+1. Claim every id first (`sir task claim <ID> --session ${CLAUDE_SESSION_ID}`); skip and report any held by another session. Check overlap: if two tasks' contracts name the same files, run those sequentially.
 2. For the independent set, spawn one `sir:implementer` agent per id **in a single message** (they run in isolated worktrees). Give each its contract text, the surveyor-equivalent context you have, and the exact `sir checks run` command. Validate each return with `sir return check implementer`.
 3. Only you (the orchestrator) write shared state: checkpoint each id, then verify each id independently (Step 6–7), then Step 8 per id.
 4. Report one hand-off block per id, plus any blocked ones with their reasons.

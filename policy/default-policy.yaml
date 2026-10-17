@@ -168,6 +168,13 @@ rules:
     examples:
       match: ["gh pr create --fill", "gh pr merge 12", "gh issue comment 3 -b hi", "gh release create v1", "gh api -X POST repos/o/r/issues", "gh api repos/o/r/issues -f title=x", "gh workflow run ci"]
       no_match: ["gh pr view 12", "gh pr list", "gh api repos/o/r", "gh auth status"]
+  - id: sir-ship-pr
+    class: outward
+    detector: sir-ship-pr
+    reason: Opens a pull request through the sir CLI (same human gate as gh pr create).
+    examples:
+      match: ["node /p/bin/sir.js ship pr --branch task/x --title t", "node \"/p/bin/sir.js\" ship pr --branch b --title t"]
+      no_match: ["node /p/bin/sir.js ship plan", "node /p/bin/sir.js ship verify --branch b"]
   - id: forge-destroy
     class: destructive
     detector: gh-destroy

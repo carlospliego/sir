@@ -14,4 +14,4 @@ Root cause: enumeration_undercovers | enumeration_overmatches | fix_reintroduces
 Next options: (a) reword the AC, (b) give a hint, (c) split the task, (d) stop here
 ```
 
-Then `sir task state <ID> --json '{"step": "blocked", "note": "AC<n> exhausted"}'` and ask the user which option to take.
+Then `sir task state <ID> --json '{"step": "blocked", "note": "AC<n> exhausted"}'`, release the lease (`sir task release <ID> --session ${CLAUDE_SESSION_ID}`), and ask the user which option to take.
