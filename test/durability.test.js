@@ -78,3 +78,19 @@ test('ship pr: idempotent — a second call reuses the PR; the gate still asks f
   const policy = require('../lib/policy');
   assert.equal(policy.evaluate({ toolName: 'Bash', toolInput: { command: `node "${CLI}" ship pr --branch task/x --title T` }, cwd: dir }).decision, 'ask');
 });
+
+test('github: REST-first PR create/find (origin on github.com), reused by ship pr', () => {
+  const STUB = path.join(__dirname, 'fixtures', 'gh-stub');
+  const env = { ...gitEnv(), PATH: `${STUB}:${process.env.PATH}` };
+  const dir = initRepo();
+  git(dir, 'remote', 'add', 'origin', 'git@github.com:acme/widgets.git');
+  git(dir, 'checkout', '-q', '-b', 'task/rest-1');
+  const a = cli(dir, ['ship', 'pr', '--branch', 'task/rest-1', '--title', 'T'], undefined, env).json;
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(a.via, 'rest');
+  const r = require('child_process').spawnSync(process.execPath, ['-e', `const g=require(${JSON.stringify(path.join(__dirname, '..', 'lib', 'github.js'))});console.log(JSON.stringify(g.findPr(process.argv[1],'task/rest-1')))`, dir], { encoding: 'utf8', env });
+  const found = JSON.parse(r.stdout);
+  assert.equal(found.via, 'rest');
+  assert.equal(found.pr.url, a.url);
+  assert.equal(found.pr.headRefName, 'task/rest-1');
+});

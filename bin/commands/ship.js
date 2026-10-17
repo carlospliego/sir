@@ -4,7 +4,6 @@ const ship = require('../../lib/ship');
 const work = require('../../lib/work');
 const journal = require('../../lib/journal');
 const repo = require('../../lib/repo');
-const { spawnSync } = require('child_process');
 
 module.exports = ({ cmd, readInput, out, cwdOf }) => {
   cmd('ship plan', 'What would ship: done tasks, receipts, worktrees, branch, version, blockers (--bump patch|minor|major, --branch B)', (args, flags) => {
@@ -40,20 +39,13 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     const branch = flags.branch;
     if (!branch || !flags.title) throw new Error('--branch and --title are required');
     const base = flags.base || ctx.config.project.default_branch;
-    const view = () => {
-      const v = spawnSync('gh', ['pr', 'view', branch, '--json', 'url,state,headRefName'], { cwd: root, encoding: 'utf8' });
-      try { const j = JSON.parse(v.stdout); return j && j.url ? j : null; } catch { return null; }
-    };
+    const github = require('../../lib/github');
     const r = journal.once(ctx.runs, `ship-pr:${branch}`, 'ship-pr', () => {
-      const existing = view();
-      if (existing) return { ok: true, url: existing.url, created: false, state: existing.state };
-      const a = ['pr', 'create', '--base', base, '--head', branch, '--title', flags.title];
-      if (flags['body-file']) a.push('--body-file', flags['body-file']);
-      if (flags.draft) a.push('--draft');
-      const c = spawnSync('gh', a, { cwd: root, encoding: 'utf8' });
-      if (c.status !== 0) return { ok: false, error: (c.stderr || c.stdout || '').trim().slice(0, 500) };
-      const after = view();
-      return after ? { ok: true, url: after.url, created: true, state: after.state } : { ok: false, error: 'gh pr create returned success but gh pr view cannot find the PR' };
+      const existing = github.findPr(root, branch).pr;
+      if (existing && existing.url) return { ok: true, url: existing.url, created: false, state: existing.state };
+      const body = flags['body-file'] ? require('fs').readFileSync(flags['body-file'], 'utf8') : '';
+      const c = github.createPr(root, { branch, base, title: flags.title, body, draft: !!flags.draft });
+      return c.ok ? { ok: true, url: c.pr.url, created: true, state: c.pr.state, via: c.via } : { ok: false, error: String(c.error).slice(0, 500) };
     }, { by: flags.session || null });
     out({ ...r.result, replayed: r.replayed });
     return r.result.ok ? 0 : 1;

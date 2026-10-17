@@ -3,7 +3,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
 jobs:
   check:
     strategy:
@@ -25,20 +24,4 @@ jobs:
           npm install -g @anthropic-ai/claude-code
           claude plugin validate --strict .
       - name: Eval scaffolds are up to date
-        run: node scripts/build-eval-scaffolds.js && git diff --exit-code -- evals
-  evals:
-    # Behavioral evals cost tokens: run on demand with an API key secret.
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Plugin eval suite
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: |
-          npm install -g @anthropic-ai/claude-code
-          node scripts/build-eval-scaffolds.js
-          claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit --model sonnet --ablation none --no-publish --trust-plugin --max-cost-usd 25
+        run: node scripts/build-eval-scaffolds.js && git diff --exit-code -- evals evals-live

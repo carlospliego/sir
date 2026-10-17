@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **In progress** |
+| Status | **Implemented — v2.0.0 (V1–V7 complete; sweep 36/36; live GitHub ship verified)** |
 | Date | 2026-10-17 |
 | Builds on | [SPEC.md](SPEC.md) (v1.0.0, M0–M7 complete, 15/15 checklist) |
 | Deferred | Cost budgets that stop work → [IDEAS.md](IDEAS.md) |
@@ -31,7 +31,7 @@ Every phase is validated (unit tests + `plugin validate --strict` + self-lint + 
 | **V4 — Durability** ✅ | Idempotency journal (`.sir/runs/journal.jsonl`, claim-before-execute) for side-effecting CLI ops; `sir ship pr` (idempotent PR create: reuses an existing PR); task leases (`sir task claim/release`, TTL, session-scoped) used by `/sir:do` and multi-task mode | Concurrency test: N parallel claims → exactly one winner; repeated `ship pr` → one PR; expired lease reclaimable; checklist Q14 strengthened to use the journal |
 | **V5 — Impact metrics** ✅ | `sir metrics` + `/sir:metrics`: first-pass verification rate, repair attempts per task, cost per accepted change (tool calls/tokens), spec→plan and task→ship cycle times, review validation precision, repeat-incident rate (same category ≤ 90 days), policy friction (asks/denies per session) — each speed metric paired with a quality metric | Unit tests on a synthetic history with known answers; live `/sir:metrics` report shows every pair |
 | **V6 — Stack packs** ✅ | Pack format (`pack.yaml`: applies-when globs, review specialists per profile, check-detection hints, tighten-only policy rules, seed lessons); `sir pack add/list/remove` vendors packs into `.sir/packs/` (committed, shared); review roster + detection + policy load active packs; two reference packs (`packs/python`, `packs/node-typescript`) | Unit tests (load, merge, tighten-only); live code review with the python pack: pack specialist joins the roster and finds a seeded bare `except:` |
-| **V7 — Continuous evaluation** | `scripts/eval-report.js` (N runs per case, pass rate + mean score, comparison with committed `evals/baseline.json`, regression flag, history), scheduled Linux CI eval workflow using the same comparison, live GitHub ship case against a private sandbox repo, full v1+v2 e2e sweep | Baseline committed from ≥2 runs per case; report flags a synthetic regression; live GitHub ship: real push + PR + all shipped predicates ✓; full sweep green |
+| **V7 — Continuous evaluation** ✅ | `scripts/eval-report.js` (N runs per case, pass rate + mean score, comparison with committed `evals/baseline.json`, regression flag, history), scheduled Linux CI eval workflow using the same comparison, live GitHub ship case against a private sandbox repo, full v1+v2 e2e sweep | Baseline committed from ≥2 runs per case; report flags a synthetic regression; live GitHub ship: real push + PR + all shipped predicates ✓; full sweep green |
 
 ## 3. Design notes
 

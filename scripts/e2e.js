@@ -24,7 +24,9 @@ const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const model = flag('model', 'sonnet');
 const keep = args.includes('--keep');
-const cases = args.filter((a, i) => !a.startsWith('--') && !['--model'].includes(args[i - 1]));
+const runs = parseInt(flag('runs', '1'), 10);
+const jsonOut = flag('json', null);
+const cases = args.filter((a, i) => !a.startsWith('--') && !['--model', '--runs', '--json'].includes(args[i - 1]));
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -106,7 +108,7 @@ function grade(g, ctx) {
 }
 
 function runCase(name) {
-  const dir = path.join(ROOT, 'evals', name);
+  const dir = [path.join(ROOT, 'evals', name), path.join(ROOT, 'evals-live', name)].find((d) => fs.existsSync(d)) || path.join(ROOT, 'evals', name);
   const prompt = fm.split(fs.readFileSync(path.join(dir, 'prompt.md'), 'utf8'));
   const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `sir-e2e-${name}-`)));
   if (fs.existsSync(path.join(dir, 'scaffold.sh'))) {
@@ -142,12 +144,14 @@ function runCase(name) {
 }
 
 const summary = [];
-for (const c of cases) {
+for (const c of cases) for (let n = 1; n <= runs; n++) {
   const res = runCase(c);
+  res.run = n;
   summary.push(res);
   console.log(`\n${res.score === 1 ? '✓' : '✗'} ${res.name}  score ${res.score != null ? res.score.toFixed(2) : '0'}  $${(res.cost_usd || 0).toFixed(2)}  ${res.seconds || 0}s  turns ${res.turns}`);
   if (res.error) console.log(`  error: ${res.error}`);
   for (const g of res.results || []) console.log(`  ${g.passed ? '✓' : '✗'} ${g.name}: ${g.explanation}`);
   if (res.score !== 1) console.log(`  workspace: ${res.cwd}\n  trace: ${res.trace}\n  last message: ${(res.last_message || '').replace(/\n/g, '\n    ')}`);
 }
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed })) })), null, 2));
 process.exit(summary.every((s) => s.score === 1) ? 0 : 1);

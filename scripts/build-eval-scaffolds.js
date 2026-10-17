@@ -11,7 +11,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const EVALS = path.join(ROOT, 'evals');
+const EVAL_DIRS = ['evals', 'evals-live'].map((d) => path.join(ROOT, d)).filter((d) => fs.existsSync(d));
 const SRC = path.join(__dirname, 'eval-scaffolds');
 
 function initSnapshot(base) {
@@ -28,7 +28,7 @@ function initSnapshot(base) {
 }
 
 let n = 0;
-for (const c of fs.readdirSync(EVALS)) {
+for (const EVALS of EVAL_DIRS) for (const c of fs.readdirSync(EVALS)) {
   const from = path.join(EVALS, c, 'scaffold.from');
   if (!fs.existsSync(from)) continue;
   const [base, ...opts] = fs.readFileSync(from, 'utf8').trim().split(/\s+/);

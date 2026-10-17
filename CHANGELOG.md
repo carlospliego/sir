@@ -4,7 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-10-17
+
+SPEC-v2 phases V1–V7 complete. Full sweep: 18 cases × 2 runs, 36/36 at 1.00 (baseline in `evals/baseline.json`); live GitHub ship verified; cost budgets deferred to IDEAS.md.
+
 ### Added
+- V7 continuous evaluation: `scripts/eval-report.js` (aggregates N runs per case from `scripts/e2e.js --runs/--json` or `claude plugin eval --json`, compares with committed `evals/baseline.json`, appends `evals/history.jsonl`, exits 1 on regression); weekly scheduled `evals` workflow on Linux; live GitHub ship case (`evals-live/ship-github-live`) against a private sandbox repo.
+
+### Changed
+- GitHub PR operations (`sir ship pr`, shipped predicates) use the REST API via `gh api` first and fall back to `gh pr`, so shipping keeps working when the GraphQL quota is exhausted (found during the live run).
 - V6 stack packs: `pack.yaml` format (`schemas/pack.schema.json`: applies-when globs, review specialists per profile with briefs, check hints, tighten-only policy rules, seed lessons); `sir pack add|list|suggest|remove` vendors packs into `.sir/packs/`; review rosters, policy merge and `/sir:init` (pack suggestions) consume them; reference packs `python` and `node-typescript`; eval scaffolds can vendor packs (`pack:<id>`).
 - V5 impact metrics: `sir metrics [--md] [--days]` and `/sir:metrics` — tasks shipped, first-pass verification rate, repair runs per task, task cycle time, cost per accepted change (tool calls, tokens), spec→plan time (git), plan-review findings per spec, review validation precision, repeat-incident rate (same category ≥2× in the window), policy asks per session vs. safety blocks — reported as five speed/quality pairs; missing data shown as —.
 - V4 durability: idempotency journal (`lib/journal.js`, claim-before-execute; done → replay, live claim → in progress, failed/stale → retry); `sir ship pr` (idempotent PR open, still an `ask` in enforce via the new `sir-ship-pr` rule); `task add --idempotency-key`; task leases (`sir task claim|release`, atomic exclusive create, renew, expiry takeover) used by `/sir:do` (single and multi-task) and honored by `task next --session`.

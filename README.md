@@ -64,7 +64,10 @@ work/specs/<slug>/        spec.md, plan.md, tasks.json
 npm run check        # self-lint + policy/checklist doc drift + unit tests (zero deps)
 npm run validate     # claude plugin validate --strict
 npm run inventory    # component inventory + token cost
-npm run e2e -- <case> [<case>...]   # real headless sessions against evals/<case> (costs tokens)
+npm run e2e -- <case> [<case>...] [--runs N --json out.json]   # real headless sessions against evals/<case> (costs tokens)
+node scripts/eval-report.js --from-e2e out.json   # pass rate / mean score vs evals/baseline.json; exit 1 on regression
+node scripts/e2e.js ship-github-live              # LIVE: real push + PR to your private sandbox repo (evals-live/)
+npm run bench        # hook latency budgets (gate p95 ≤ 60 ms, post-tool p95 ≤ 50 ms)
 npm run eval         # claude plugin eval (sandboxed; git-dependent cases need Linux)
 node scripts/checklist-audit.js     # the 15-question audit → docs/checklist.md
 ```
