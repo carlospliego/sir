@@ -20,7 +20,8 @@ function parseArgs(argv) {
 
 // Normalize runs from either runner into [{name, score}].
 function loadRuns(flags) {
-  if (flags['from-e2e']) return JSON.parse(fs.readFileSync(flags['from-e2e'], 'utf8')).map((r) => ({ name: r.name, score: r.score || 0, cost: r.cost_usd || 0 }));
+  if (flags['from-e2e']) // Runs interrupted by the usage limit are not results (continue them, then report).
+  return JSON.parse(fs.readFileSync(flags['from-e2e'], 'utf8')).filter((r) => !r.interrupted).map((r) => ({ name: r.name, score: r.score || 0, cost: r.cost_usd || 0 }));
   if (flags['from-plugin-eval']) {
     const j = JSON.parse(fs.readFileSync(flags['from-plugin-eval'], 'utf8'));
     return j.cases.flatMap((c) => (c.arms.with || []).map((r) => ({ name: c.name, score: r.score || 0, cost: r.costUsd || 0 })));
