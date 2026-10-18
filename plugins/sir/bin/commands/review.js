@@ -47,7 +47,7 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     if (!profileId) throw new Error(`name a review profile (kit ${c.ctx.kit.id}: ${profiles.join(', ')})`);
     const meta = review.init({ cwd: where, runsRoot: c.runs, profileId, kind, paths, base, lite, defaultBranch: c.defaultBranch, work: c.work, kit: c.ctx.kit });
     out({ run_id: meta.run_id, profile: meta.profile, scope: { kind: meta.scope.kind, base: meta.scope.base, files: meta.scope.files.length, list: meta.scope.files.slice(0, 50) },
-      lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief, agent: s.agent || 'sir:review-specialist', ...(s.chunk_size ? { chunk_size: s.chunk_size } : {}) })), skipped: meta.skipped,
+      lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief, agent: s.agent || 'sir:review-specialist', ...(s.model ? { model: s.model } : {}), ...(s.chunk_size ? { chunk_size: s.chunk_size } : {}) })), skipped: meta.skipped,
       prepass: meta.prepass.map((p) => ({ name: p.name, available: p.available, relevant: p.relevant })), estimate: meta.estimate, known_root_issues: meta.known_root_issues, cwd: meta.cwd });
   });
 

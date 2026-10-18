@@ -39,8 +39,27 @@ function loadProfile(id, kit = defaultKit()) {
   const file = path.join(dirs.profiles, `${id}.yaml`);
   if (!/^[a-z][a-z0-9-]*$/.test(String(id)) || !fs.existsSync(file)) throw new Error(`unknown review profile "${id}" for kit ${kit.id} (available: ${listProfiles(kit).join(', ') || 'none'})`);
   const p = yaml.parse(fs.readFileSync(file, 'utf8'));
+  p.specialists = p.specialists || [];
   for (const s of p.specialists) s.brief = path.join(dirs.specialists, id, `${s.id}.md`);
   return p;
+}
+
+// A profile's `roster_command` prints more specialists as JSON (a roster that lives in the user's
+// repo, e.g. reviewers configured per project). Briefs are repo-relative; ids must not collide.
+function rosterFrom(profile, root) {
+  if (!profile.roster_command) return [];
+  const r = spawnSync('sh', ['-c', profile.roster_command], { cwd: root, encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`roster_command failed: ${(r.stderr || r.stdout || '').trim().split('\n')[0]}`);
+  let list;
+  try { list = JSON.parse(r.stdout); } catch { throw new Error('roster_command must print a JSON array of specialists'); }
+  if (!Array.isArray(list)) throw new Error('roster_command must print a JSON array of specialists');
+  return list.map((s, i) => {
+    if (!s || !/^[a-z][a-z0-9-]*$/.test(String(s.id)) || !s.title || !s.brief) throw new Error(`roster_command entry ${i + 1} needs id (kebab-case), title and brief`);
+    if (profile.specialists.some((x) => x.id === s.id)) throw new Error(`roster_command entry "${s.id}" duplicates a profile specialist`);
+    const brief = path.resolve(root, s.brief);
+    if (!fs.existsSync(brief)) throw new Error(`roster_command entry "${s.id}": brief ${s.brief} not found`);
+    return { categories: [], proof: 'the passage quoted', ...s, brief };
+  });
 }
 
 function included(f, work, documents = false, exclude = []) {
@@ -138,6 +157,8 @@ function estimate(profileObj, rost, files, cwd) {
 
 function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch, work, kit = kitFor(cwd) }) {
   const profile = loadProfile(profileId, kit);
+  profile.specialists = [...profile.specialists, ...rosterFrom(profile, require('./repo').mainRoot(cwd) || cwd)];
+  if (!profile.specialists.length) throw new Error(`the ${profileId} profile has no specialists`);
   const sc = scope({ cwd, kind, paths, base, defaultBranch, work, documents: !!profile.documents, exclude: (kit.review || {}).exclude || [] });
   if (profile.documents && kind !== 'paths') throw new Error(`the ${profileId} profile reviews documents: pass --paths (or --spec <slug>)`);
   const extra = require('./packs').reviewSpecialists(require('./repo').mainRoot(cwd) || cwd, profileId, sc.files);
@@ -156,7 +177,7 @@ function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch
     lite: rost.lite, signals: rost.signals,
     kit: kit.id,
     judge: (kit.verify || {}).judge || 'evidence',
-    specialists: rost.specialists.map((s) => ({ id: s.id, title: s.title, categories: s.categories, proof: s.proof, loop: !!s.loop, brief: s.brief, ...(s.pack ? { pack: s.pack } : {}), ...(s.agent ? { agent: s.agent } : {}), ...(s.chunk_size ? { chunk_size: s.chunk_size, chunk_glob: s.chunk_glob || null } : {}) })),
+    specialists: rost.specialists.map((s) => ({ id: s.id, title: s.title, categories: s.categories, proof: s.proof, loop: !!s.loop, brief: s.brief, ...(s.pack ? { pack: s.pack } : {}), ...(s.agent ? { agent: s.agent } : {}), ...(s.model ? { model: s.model } : {}), ...(s.chunk_size ? { chunk_size: s.chunk_size, chunk_glob: s.chunk_glob || null } : {}) })),
     skipped: rost.skipped,
     prepass: availablePrepass(profile, sc.files, cwd),
     max_passes: profile.max_passes || 3,

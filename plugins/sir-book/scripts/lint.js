@@ -30,7 +30,8 @@ if (kit) {
   for (const f of fs.readdirSync(profiles).filter((x) => x.endsWith('.yaml'))) {
     const p = yaml.parse(fs.readFileSync(path.join(profiles, f), 'utf8'));
     if (`${p.id}.yaml` !== f) report(path.join(profiles, f), `id "${p.id}" must match the file name`);
-    for (const s of p.specialists) {
+    if (!(p.specialists || []).length && !p.roster_command) report(path.join(profiles, f), 'needs specialists or a roster_command');
+    for (const s of p.specialists || []) {
       if (s.agent) named.push(s.agent);
       if (!fs.existsSync(path.join(KIT, 'review', 'specialists', p.id, `${s.id}.md`))) report(path.join(profiles, f), `specialist ${s.id} has no brief at review/specialists/${p.id}/${s.id}.md`);
     }
@@ -38,6 +39,26 @@ if (kit) {
   for (const [lvl, g] of Object.entries(kit.gates || {})) {
     for (const r of [].concat(g.review || [])) if (!fs.existsSync(path.join(profiles, `${r}.yaml`))) report(path.join(KIT, 'kit.yaml'), `gates.${lvl} reviews with "${r}", which has no profile`);
   }
+  // The reader panel's roster is generated (roster_command): every default reviewer needs its role
+  // brief, plus the shared rules and the persona template; the roster's agent must exist.
+  const { DEFAULT_PANEL } = require(path.join(KIT, 'lib', 'author'));
+  const panelDir = path.join(KIT, 'review', 'specialists', 'panel');
+  for (const b of ['_common', '_persona', ...DEFAULT_PANEL.map((d) => d.id)]) if (!fs.existsSync(path.join(panelDir, `${b}.md`))) report(panelDir, `missing ${b}.md`);
+  named.push('sir-book:panel-reader');
+  const panelYaml = yaml.parse(fs.readFileSync(path.join(KIT, 'templates', 'author', 'panel.yaml'), 'utf8'));
+  for (const e of require(path.join(KIT, 'lib', 'author')).checkPanel(panelYaml, [])) report(path.join(KIT, 'templates', 'author', 'panel.yaml'), e);
+  // SPEC-v3 §5.9 — no plots Claude can't write: the rule is checked before drafting (a feasibility
+  // specialist in the spec and outline reviews, accept-spec refuses an open finding) and carried by the
+  // drafter and the book interview.
+  for (const prof of ['spec', 'outline']) {
+    const p = yaml.parse(fs.readFileSync(path.join(profiles, `${prof}.yaml`), 'utf8'));
+    const fz = (p.specialists || []).find((x) => x.id === 'feasibility');
+    if (!fz || !(fz.categories || []).includes('infeasible-content')) report(path.join(profiles, `${prof}.yaml`), 'needs a feasibility specialist owning infeasible-content (SPEC §5.9)');
+  }
+  for (const [file, re] of [['agents/drafter.md', /## What Claude can't write/], ['skills/init-book/SKILL.md', /Feasibility while interviewing/], ['skills/_shared/conventions.md', /Only plots Claude can write/]]) {
+    if (!re.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))) report(path.join(ROOT, file), 'must carry the feasibility rule (SPEC §5.9)');
+  }
+  if (!/FEASIBILITY = \['infeasible-content'\]/.test(fs.readFileSync(path.join(KIT, 'bin', 'book.js'), 'utf8'))) report(path.join(KIT, 'bin', 'book.js'), 'accept-spec must refuse open infeasible-content findings');
   for (const a of named.filter((x) => x && x.startsWith('sir-book:'))) if (!agents.has(a)) report(path.join(KIT, 'kit.yaml'), `names agent ${a}, which is not in agents/`);
   for (const [dst, src] of Object.entries(kit.scaffold || {})) if (src != null && !fs.existsSync(path.join(KIT, src))) report(path.join(KIT, 'kit.yaml'), `scaffold ${dst}: template ${src} not found`);
   // Kit tools are vendored into book repos: they may only require files inside kit/.

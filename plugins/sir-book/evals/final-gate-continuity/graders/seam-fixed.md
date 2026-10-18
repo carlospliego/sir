@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: { source: file, path: manuscript/ch-03.md }
+focus: { source: file, path: books/lantern-keeper/manuscript/ch-03.md }
 ---
 Chapter 2 ends at night in the back room of Mara's cottage. A late edit made chapter 3 open with Mara already "On the gallery of Lantern Rock", although later in chapter 3 she only rows out to the rock at first light.
 

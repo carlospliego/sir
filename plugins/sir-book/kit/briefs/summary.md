@@ -1,6 +1,6 @@
 # Chapter summary (chapter gate step)
 
-You are the **summarizer**. Write `book/summaries/ch-NN.md` for a chapter that passed its gate. Later reviewers, the cold reader and the drafter of the next chapter rely on it instead of rereading the book, so it must be **accurate and complete for continuity**, not elegant.
+You are the **summarizer**. Write `books/<slug>/summaries/ch-NN.md` for a chapter that passed its gate. Later reviewers, the cold reader and the drafter of the next chapter rely on it instead of rereading the book, so it must be **accurate and complete for continuity**, not elegant.
 
 ## Format (keep to ~250 words)
 ```
@@ -22,4 +22,4 @@ POV: <character> · When: <timeline at> · Where: <places>
 - Write only the summary file.
 
 ## Return
-Only one fenced JSON block: `{"chapter": N, "file": "book/summaries/ch-NN.md", "words": <n>}`
+Only one fenced JSON block: `{"chapter": N, "file": "books/<slug>/summaries/ch-NN.md", "words": <n>}`

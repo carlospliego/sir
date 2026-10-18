@@ -2,9 +2,10 @@
 'use strict';
 // Eval cases may only reference files inside their own directory, so book-repo scaffolds are
 // generated into each case as scaffold.sh. A case opts in with `scaffold.from`:
-//   "<base> [init] [spec] [outline] [chapters:N]"
+//   "<base> [init] [author] [spec] [outline] [chapters:N]"
 //   init     — snapshot of `sir kit add <kit> && sir init apply --kit book` (the core CLI, at build time)
-//   spec     — the fixture spec, accepted (book/spec.md)
+//   author   — the fixture author context (author/), as /sir-book:init-author leaves it
+//   spec     — book.js new + the fixture spec, accepted (books/lantern-keeper/spec.md)
 //   outline  — fixture bible + outline + chapter contracts (via book.js contracts + sir task import)
 //   chapters:N — the fixture's first N chapters drafted, checked off and summarized (gates passed)
 // Then the case's scaffold.extra.sh, if any.
@@ -50,7 +51,13 @@ function build(base, opts) {
     sir(dir, 'init', 'apply', '--kit', 'book', '--json', '{"name":"lantern-keeper"}');
     script += step(dir, 'sir init (book kit)');
   }
-  if (opts.includes('spec')) { copyFixture(dir, 'spec'); script += step(dir, 'book spec'); }
+  if (opts.includes('author')) { copyFixture(dir, 'author'); script += step(dir, 'author context'); }
+  if (opts.includes('spec')) {
+    book(dir, 'new', '--title', 'The Lantern Keeper', '--slug', 'lantern-keeper');
+    copyFixture(dir, 'spec');
+    fs.rmSync(path.join(dir, 'books/lantern-keeper/spec.draft.md'));
+    script += step(dir, 'book spec');
+  }
   if (opts.includes('outline')) {
     copyFixture(dir, 'outline');
     const { contracts } = JSON.parse(book(dir, 'contracts'));
@@ -64,14 +71,14 @@ function build(base, opts) {
     copyFixture(dir, 'chapters');
     fs.rmSync(path.join(dir, 'state.json'));
     const pad = (i, w) => String(i).padStart(w, '0');
-    for (let i = n + 1; i <= 20; i++) for (const f of [`manuscript/ch-${pad(i, 2)}.md`, `book/summaries/ch-${pad(i, 2)}.md`]) if (fs.existsSync(path.join(dir, f))) fs.rmSync(path.join(dir, f));
+    for (let i = n + 1; i <= 20; i++) for (const f of [`books/lantern-keeper/manuscript/ch-${pad(i, 2)}.md`, `books/lantern-keeper/summaries/ch-${pad(i, 2)}.md`]) if (fs.existsSync(path.join(dir, f))) fs.rmSync(path.join(dir, f));
     // The bible as the bible-keeper would have left it after chapter N; contracts verified and done.
     const yaml = require(path.join(ROOT, 'kit', 'lib', 'yaml'));
     const st = JSON.parse(fs.readFileSync(path.join(FIX, 'chapters', 'state.json'), 'utf8'));
-    fs.writeFileSync(path.join(dir, 'book/bible/timeline.yaml'), yaml.stringify({ events: st.timeline.filter((e) => e.chapter <= n) }));
-    const th = yaml.parse(fs.readFileSync(path.join(dir, 'book/bible/threads.yaml'), 'utf8'));
+    fs.writeFileSync(path.join(dir, 'books/lantern-keeper/bible/timeline.yaml'), yaml.stringify({ events: st.timeline.filter((e) => e.chapter <= n) }));
+    const th = yaml.parse(fs.readFileSync(path.join(dir, 'books/lantern-keeper/bible/threads.yaml'), 'utf8'));
     for (const t of th.threads) if (st.paid[t.id] != null && st.paid[t.id] <= n) t.paid = st.paid[t.id];
-    fs.writeFileSync(path.join(dir, 'book/bible/threads.yaml'), yaml.stringify(th));
+    fs.writeFileSync(path.join(dir, 'books/lantern-keeper/bible/threads.yaml'), yaml.stringify(th));
     for (let i = 1; i <= n; i++) {
       const id = `CH-${pad(i, 3)}`;
       const f = path.join(dir, 'work', 'tasks', `${id}.md`);

@@ -1,4 +1,6 @@
-# Style guide
+# Book style — The Lantern Keeper
+
+What this book adds to the author's style (`author/style.md`).
 
 ## Voice
 - Spare, concrete, sensory; short paragraphs.
@@ -9,7 +11,4 @@
 - Third person limited to Mara; past tense.
 
 ## Banned
-- suddenly
-- a shiver ran down
-- let out a breath she didn't know she was holding
-- couldn't help but
+- _none_

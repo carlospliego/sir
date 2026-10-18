@@ -10,13 +10,20 @@ const { mkRepo, cli, git } = require(path.join(CORE, 'test', 'helpers'));
 const policy = require(path.join(CORE, 'lib', 'policy'));
 const KIT = path.join(__dirname, '..', 'kit');
 
+const { spawnSync } = require('child_process');
+const B = 'books/salt-road';
+
+// An author repo with one book (salt-road), created the way /sir-book:init-book does.
 function bookRepo() {
-  const dir = mkRepo({ 'README.md': '# My novel\n' }, { name: 'salt-road' });
+  const dir = mkRepo({ 'README.md': '# Ana Reyes\n' }, { name: 'ana-reyes' });
   assert.equal(cli(dir, ['kit', 'add', KIT]).json.added, 'book');
   const r = cli(dir, ['init', 'apply', '--kit', 'book', '--json', '{}']);
   assert.equal(r.code, 0, r.stdout);
+  assert.equal(bookCli(dir, 'new', '--title', 'Salt Road').book, 'salt-road');
   return dir;
 }
+
+function bookCli(dir, ...a) { return JSON.parse(spawnSync(process.execPath, [path.join(dir, '.sir/kits/book/bin/book.js'), ...a], { cwd: dir, encoding: 'utf8' }).stdout); }
 
 test('init with the book kit: config, prefix, checks, scaffold, lessons, env.json', () => {
   const dir = bookRepo();
@@ -24,56 +31,62 @@ test('init with the book kit: config, prefix, checks, scaffold, lessons, env.jso
   assert.equal(cfg.kit, 'book');
   assert.equal(cfg.project.prefix, 'CH');
   assert.match(cfg.checks.chapter, /book-check\.js chapter \{task\}/);
-  for (const f of ['book/spec.md', 'book/outline.yaml', 'book/bible/characters.yaml', 'book/bible/threads.yaml', 'book/bible/style.md', 'book/summaries/.gitkeep', 'manuscript/.gitkeep', 'CLAUDE.md', 'work/todo.md']) {
+  for (const f of ['author/author.md', 'author/style.md', 'author/panel.yaml', 'author/personas/.gitkeep', 'CLAUDE.md', 'work/todo.md',
+    `${B}/spec.draft.md`, `${B}/outline.yaml`, `${B}/bible/characters.yaml`, `${B}/bible/threads.yaml`, `${B}/bible/style.md`, `${B}/summaries/.gitkeep`, `${B}/manuscript/.gitkeep`, `${B}/feedback/.gitkeep`]) {
     assert.ok(fs.existsSync(path.join(dir, f)), f);
   }
-  assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /^# salt-road/);
-  assert.match(fs.readFileSync(path.join(dir, '.sir/lessons.md'), 'utf8'), /## manuscript\/\*\*/);
+  assert.match(fs.readFileSync(path.join(dir, `${B}/spec.draft.md`), 'utf8'), /^title: "Salt Road"$/m);
+  assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /^# ana-reyes/);
+  assert.match(fs.readFileSync(path.join(dir, '.sir/lessons.md'), 'utf8'), /## books\/\*\*/);
   assert.ok(fs.existsSync(path.join(dir, '.sir/runs/env.json')));
   assert.equal(cli(dir, ['init', 'verify']).code, 0);
-  assert.deepEqual(cli(dir, ['review', 'profiles']).json.profiles, ['act', 'chapter', 'continuity', 'manuscript', 'outline', 'spec']);
+  assert.deepEqual(cli(dir, ['review', 'profiles']).json.profiles, ['act', 'chapter', 'continuity', 'manuscript', 'outline', 'panel', 'spec']);
   const spine = cli(dir, ['spine']).stdout;
   assert.match(spine, /kit book/);
   assert.match(spine, /\/sir-book:write/);
   // Re-running init keeps everything (never overwrites).
-  fs.writeFileSync(path.join(dir, 'book/spec.md'), '# mine\n');
+  fs.writeFileSync(path.join(dir, 'author/author.md'), '# mine\n');
   cli(dir, ['init', 'apply', '--kit', 'book', '--json', '{}']);
-  assert.equal(fs.readFileSync(path.join(dir, 'book/spec.md'), 'utf8'), '# mine\n');
+  assert.equal(fs.readFileSync(path.join(dir, 'author/author.md'), 'utf8'), '# mine\n');
+  assert.match(bookCli(dir, 'new', '--title', 'Salt Road').error, /already exists/);
 });
 
 test('policy: the spec is the author\'s; the drafter writes only its own chapter; continuity reader is read-only', () => {
   const dir = bookRepo();
   const ev = (toolName, rel, agentType) => policy.evaluate({ toolName, toolInput: { file_path: path.join(dir, rel) }, cwd: dir, agentType });
-  assert.equal(ev('Edit', 'book/spec.md').decision, 'deny');
-  assert.equal(ev('Write', 'book/spec.md', 'sir-book:drafter').decision, 'deny');
-  assert.equal(ev('Read', 'book/spec.md', 'sir-book:drafter').decision, 'none', 'everyone may read the spec');
-  assert.equal(ev('Write', 'book/spec.draft.md').decision, 'none', 'the spec skill drafts beside it');
+  assert.equal(ev('Edit', `${B}/spec.md`).decision, 'deny');
+  assert.equal(ev('Write', `${B}/spec.md`, 'sir-book:drafter').decision, 'deny');
+  assert.equal(ev('Read', `${B}/spec.md`, 'sir-book:drafter').decision, 'none', 'everyone may read the spec');
+  assert.equal(ev('Write', `${B}/spec.draft.md`).decision, 'none', 'the spec skill drafts beside it');
+  assert.equal(ev('Write', 'author/style.md').decision, 'deny', 'the author context is the author\'s');
+  assert.equal(ev('Read', 'author/style.md', 'sir-book:drafter').decision, 'none');
   // Outline with two chapters → two contracts; the drafter is scoped to the active one.
-  fs.writeFileSync(path.join(dir, 'book/outline.yaml'), 'title: T\nchapters:\n  - { n: 1, task: CH-001, title: One, words: [100, 200], beats: [a] }\n  - { n: 2, task: CH-002, title: Two, words: [100, 200], beats: [b] }\n');
+  fs.writeFileSync(path.join(dir, `${B}/outline.yaml`), 'title: T\nchapters:\n  - { n: 1, task: CH-001, title: One, words: [100, 200], beats: [a] }\n  - { n: 2, task: CH-002, title: Two, words: [100, 200], beats: [b] }\n');
   for (const t of ['Chapter 1: One', 'Chapter 2: Two']) cli(dir, ['task', 'add', '--title', t]);
   cli(dir, ['task', 'active', 'CH-002']);
-  assert.deepEqual(cli(dir, ['kit', 'scope', 'CH-002']).json.writes, ['manuscript/ch-02.md']);
-  assert.equal(ev('Write', 'manuscript/ch-02.md', 'sir-book:drafter').decision, 'none');
-  const other = ev('Write', 'manuscript/ch-01.md', 'sir-book:drafter');
+  assert.deepEqual(cli(dir, ['kit', 'scope', 'CH-002']).json.writes, [`${B}/manuscript/ch-02.md`]);
+  assert.equal(ev('Write', `${B}/manuscript/ch-02.md`, 'sir-book:drafter').decision, 'none');
+  const other = ev('Write', `${B}/manuscript/ch-01.md`, 'sir-book:drafter');
   assert.equal(other.decision, 'deny');
-  assert.match(other.reason, /may only write manuscript\/ch-02\.md/);
-  assert.equal(ev('Write', 'book/bible/characters.yaml', 'sir-book:drafter').decision, 'deny');
-  assert.equal(ev('Edit', 'book/bible/characters.yaml', 'sir-book:bible-keeper').decision, 'none');
-  assert.equal(ev('Edit', 'manuscript/ch-02.md', 'sir-book:bible-keeper').decision, 'deny');
-  assert.equal(ev('Write', 'book/summaries/ch-02.md', 'sir-book:summarizer').decision, 'none');
-  assert.equal(ev('Write', 'book/summaries/ch-02.md', 'sir-book:continuity-reader').decision, 'deny');
+  assert.match(other.reason, /may only write books\/salt-road\/manuscript\/ch-02\.md/);
+  assert.equal(ev('Write', `${B}/bible/characters.yaml`, 'sir-book:drafter').decision, 'deny');
+  assert.equal(ev('Edit', `${B}/bible/characters.yaml`, 'sir-book:bible-keeper').decision, 'none');
+  assert.equal(ev('Edit', 'series/tides/bible/characters.yaml', 'sir-book:bible-keeper').decision, 'none');
+  assert.equal(ev('Edit', `${B}/manuscript/ch-02.md`, 'sir-book:bible-keeper').decision, 'deny');
+  assert.equal(ev('Write', `${B}/summaries/ch-02.md`, 'sir-book:summarizer').decision, 'none');
+  assert.equal(ev('Write', `${B}/summaries/ch-02.md`, 'sir-book:continuity-reader').decision, 'deny');
 });
 
 test('checks run the kit\'s chapter check with the task id; verify judges by quote; branch isolation + checkpoint', () => {
   const dir = bookRepo();
-  fs.writeFileSync(path.join(dir, 'book/outline.yaml'), 'title: T\nchapters:\n  - { n: 1, task: CH-001, title: One, words: [3, 50], beats: [a] }\n');
+  fs.writeFileSync(path.join(dir, `${B}/outline.yaml`), 'title: T\nchapters:\n  - { n: 1, task: CH-001, title: One, words: [3, 50], beats: [a] }\n');
   cli(dir, ['task', 'add', '--title', 'Chapter 1: One']);
-  fs.writeFileSync(path.join(dir, 'manuscript/ch-01.md'), '# Chapter 1\n\nThe tide came in over the salt road at dusk.\n');
+  fs.writeFileSync(path.join(dir, `${B}/manuscript/ch-01.md`), '# Chapter 1\n\nThe tide came in over the salt road at dusk.\n');
   const r = cli(dir, ['checks', 'run', 'all', '--task', 'CH-001']).json;
   assert.deepEqual(r.results.map((x) => [x.name, x.result]), [['chapter', 'pass']]);
   assert.equal(cli(dir, ['kit', 'gate', 'final']).json.review.join(','), 'manuscript,continuity');
   assert.equal(cli(dir, ['kit', 'show']).json.verify.judge, 'quote');
-  assert.equal(cli(dir, ['git', 'work-branch']).json.branch, 'book/draft');
+  assert.equal(cli(dir, ['git', 'work-branch', '--name', 'book/salt-road']).json.branch, 'book/salt-road');
   assert.equal(cli(dir, ['git', 'checkpoint', 'CH-001', '--message', 'Chapter 1 drafted']).json.committed, true);
   assert.match(git(dir, 'log', '-1', '--format=%s'), /^checkpoint\(CH-001\): Chapter 1 drafted$/);
 });
@@ -81,9 +94,8 @@ test('checks run the kit\'s chapter check with the task id; verify judges by quo
 test('task import + book contracts: every chapter becomes a lint-clean contract chained to the previous one', () => {
   const dir = bookRepo();
   const { FILES } = require('./fixture');
-  for (const [rel, body] of Object.entries(FILES)) { if (rel.startsWith('book/')) { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), body.replace(/task: LK-00\d, /g, '')); } }
-  const { spawnSync } = require('child_process');
-  const book = (...a) => JSON.parse(spawnSync(process.execPath, [path.join(dir, '.sir/kits/book/bin/book.js'), ...a], { cwd: dir, encoding: 'utf8' }).stdout);
+  for (const [rel, body] of Object.entries(FILES)) { if (!rel.startsWith('manuscript/')) { const p = path.join(dir, B, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body.replace(/task: LK-00\d, /g, '')); } }
+  const book = (...a) => bookCli(dir, ...a);
   const { contracts } = book('contracts');
   const imp = cli(dir, ['task', 'import', '--json', JSON.stringify({ tasks: contracts })]).json;
   assert.equal(imp.ok, true, JSON.stringify(imp));
@@ -91,7 +103,7 @@ test('task import + book contracts: every chapter becomes a lint-clean contract 
   for (const id of ['CH-001', 'CH-002', 'CH-003']) assert.deepEqual(cli(dir, ['task', 'validate', id]).json.errors, [], id);
   assert.deepEqual(cli(dir, ['task', 'show', 'CH-002']).json.parsed.depends_on, ['CH-001']);
   const c3 = fs.readFileSync(path.join(dir, 'work/tasks/CH-003.md'), 'utf8');
-  assert.match(c3, /- enumerate: `node \.sir\/kits\/book\/bin\/book-check\.js chapter 3`/);
+  assert.match(c3, /- enumerate: `node \.sir\/kits\/book\/bin\/book-check\.js chapter 3 --book salt-road`/);
   book('set-tasks', '--json', JSON.stringify(imp.map));
   assert.equal(cli(dir, ['task', 'import', '--json', JSON.stringify({ tasks: contracts })]).json.existing.length, 3, 'idempotent by title');
   assert.deepEqual(book('contracts').contracts, []);
@@ -99,4 +111,78 @@ test('task import + book contracts: every chapter becomes a lint-clean contract 
   const next = cli(dir, ['task', 'next', '3']).json;
   assert.deepEqual(next.pick, ['CH-001']);
   assert.deepEqual(next.blocked.map((b) => b.id), ['CH-002', 'CH-003']);
+});
+
+test('two books in one author repo: tasks, checks, scope, policy and loop state resolve to the right book', () => {
+  const dir = bookRepo();
+  const { FILES } = require('./fixture');
+  const put = (slug, files) => { for (const [rel, body] of Object.entries(files)) { const p = path.join(dir, 'books', slug, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); } };
+  // Book 1 (salt-road) is the fixture with no task ids yet; book 2 is a second copy with its own name list.
+  put('salt-road', Object.fromEntries(Object.entries(FILES).map(([k, v]) => [k, v.replace(/task: LK-00\d, /g, '')])));
+  assert.equal(bookCli(dir, 'new', '--title', 'The Second Tide').book, 'the-second-tide');
+  put('the-second-tide', Object.fromEntries(Object.entries(FILES).map(([k, v]) => [k, v.replace(/task: LK-00\d, /g, '')])));
+  assert.equal(bookCli(dir, 'books').active, 'the-second-tide', 'a new book becomes active');
+  // Import both books' contracts: ids are global (CH-001..CH-006) and each outline records its own.
+  for (const slug of ['salt-road', 'the-second-tide']) {
+    const { contracts } = bookCli(dir, 'contracts', '--book', slug);
+    const imp = cli(dir, ['task', 'import', '--json', JSON.stringify({ tasks: contracts.map((c) => ({ ...c, title: `${slug}: ${c.title}` })) })]).json;
+    assert.equal(imp.ok, true, JSON.stringify(imp));
+    bookCli(dir, 'set-tasks', '--book', slug, '--json', JSON.stringify(imp.map));
+  }
+  assert.match(fs.readFileSync(path.join(dir, 'books/the-second-tide/outline.yaml'), 'utf8'), /task: CH-004/);
+  // A task id finds its own book whatever the active book is.
+  bookCli(dir, 'use', 'salt-road');
+  assert.deepEqual(cli(dir, ['kit', 'scope', 'CH-005']).json.writes, ['books/the-second-tide/manuscript/ch-02.md']);
+  assert.deepEqual(cli(dir, ['kit', 'scope', 'CH-002']).json.writes, ['books/salt-road/manuscript/ch-02.md']);
+  // A defect in book 2 fails only book 2's chapter check.
+  const ch = path.join(dir, 'books/the-second-tide/manuscript/ch-02.md');
+  fs.writeFileSync(ch, fs.readFileSync(ch, 'utf8').replace('stood beside Mara at', 'stood beside Marra at'));
+  const checks = (t) => cli(dir, ['checks', 'run', 'chapter', '--task', t]).json.results[0].result;
+  assert.equal(checks('CH-002'), 'pass');
+  assert.equal(checks('CH-005'), 'fail');
+  // The drafter of book 2's chapter may not touch book 1.
+  cli(dir, ['task', 'active', 'CH-005']);
+  const ev = (rel) => policy.evaluate({ toolName: 'Write', toolInput: { file_path: path.join(dir, rel) }, cwd: dir, agentType: 'sir-book:drafter' }).decision;
+  assert.equal(ev('books/the-second-tide/manuscript/ch-02.md'), 'none');
+  assert.equal(ev('books/salt-road/manuscript/ch-02.md'), 'deny');
+  assert.equal(ev('books/salt-road/spec.md'), 'deny');
+  // Several books and no active one: commands ask which.
+  fs.rmSync(path.join(dir, '.sir/runs/book/active.json'));
+  assert.match(bookCli(dir, 'receipt').error, /several books.*--book/);
+  assert.equal(bookCli(dir, 'receipt', '--book', 'salt-road').book, 'salt-road');
+  // The loop is tagged with its book; starting the other book archives it and its gates do not leak.
+  bookCli(dir, 'loop', 'set', '--book', 'salt-road', '--json', JSON.stringify({ book: 'salt-road', step: 'chapter', gates: { 'act-1': 'passed' } }));
+  assert.deepEqual(bookCli(dir, 'acts-pending', '--book', 'salt-road').pending.map((a) => a.act), [2]);
+  assert.deepEqual(bookCli(dir, 'acts-pending', '--book', 'the-second-tide').pending.map((a) => a.act), [1, 2]);
+  bookCli(dir, 'loop', 'set', '--json', JSON.stringify({ book: 'the-second-tide', step: 'start' }));
+  assert.deepEqual(bookCli(dir, 'loop', 'get').gates, {});
+  assert.ok(fs.readdirSync(path.join(dir, '.sir/runs/book')).some((f) => /^loop-salt-road-\d+\.json$/.test(f)));
+});
+
+test('the author style applies to every book; a book adds its own banned phrases', () => {
+  const book = require('../kit/lib/book');
+  const { makeBook } = require('./fixture');
+  const dir = makeBook({ 'author/style.md': '# Author style\n\n## Banned\n- in the blink of an eye\n', 'bible/style.md': '# Book\n\n## Banned\n- suddenly\n' });
+  const b = book.load(dir);
+  assert.deepEqual(book.bannedPhrases(b.style), ['in the blink of an eye', 'suddenly']);
+  const ch = path.join(dir, 'books/lantern-keeper/manuscript/ch-02.md');
+  fs.writeFileSync(ch, fs.readFileSync(ch, 'utf8').replace('Afterwards he walked her home.', 'In the blink of an eye he walked her home.'));
+  const f = book.runChapter(book.load(dir), 2, ['banned']);
+  assert.equal(f.length, 1);
+  assert.match(f[0].message, /in the blink of an eye/);
+});
+
+test('the core runs the book kit\'s reader panel: roster from author/, a model per reviewer, the panel reader agent', () => {
+  const dir = bookRepo();
+  fs.writeFileSync(path.join(dir, 'author/personas/margaret.md'), '---\nid: margaret\nname: Margaret\nage: 58\nreads: [Strout]\n---\n# Margaret\n');
+  fs.writeFileSync(path.join(dir, `${B}/manuscript/ch-01.md`), '# Chapter 1\n\nThe tide came in over the salt road.\n');
+  const r = cli(dir, ['review', 'init', 'panel', '--paths', `${B}/manuscript`]).json;
+  assert.ok(r.run_id, JSON.stringify(r));
+  assert.deepEqual(r.specialists.map((s) => [s.id, s.model, s.agent]), [
+    ['developmental-editor', 'opus', 'sir-book:panel-reader'], ['line-editor', 'sonnet', 'sir-book:panel-reader'], ['copy-editor', 'haiku', 'sir-book:panel-reader'],
+    ['genre-specialist', 'opus', 'sir-book:panel-reader'], ['sensitivity-reader', 'opus', 'sir-book:panel-reader'], ['acquisitions-editor', 'sonnet', 'sir-book:panel-reader'],
+    ['reader-margaret', 'sonnet', 'sir-book:panel-reader']]);
+  assert.ok(r.specialists.every((s) => s.chunk_size === 6 && fs.existsSync(s.brief)));
+  const ev = (rel) => policy.evaluate({ toolName: 'Write', toolInput: { file_path: path.join(dir, rel) }, cwd: dir, agentType: 'sir-book:panel-reader' }).decision;
+  assert.equal(ev(`${B}/manuscript/ch-01.md`), 'deny', 'panel readers are read-only');
 });

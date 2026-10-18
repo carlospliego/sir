@@ -12,7 +12,7 @@ A Claude Code marketplace for **sir**, a harness that turns a spec into verified
 ```
 /plugin marketplace add carlospliego/sir
 /plugin install sir@sir            # code repos
-/plugin install sir-book@sir       # book repos (installs sir too)
+/plugin install sir-book@sir       # an author's book repo (installs sir too)
 ```
 
 ## Develop

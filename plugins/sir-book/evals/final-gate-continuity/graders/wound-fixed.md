@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: { source: file, path: manuscript/ch-03.md }
+focus: { source: file, path: books/lantern-keeper/manuscript/ch-03.md }
 ---
 Earlier in this story (chapter 1) Mara cut her right palm on a rusted gate latch and bandaged it. This is chapter 3, two days later. A late edit had her look at "both palms smooth and unmarked", contradicting the cut.
 

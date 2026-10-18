@@ -21,7 +21,7 @@ Show one box: profile, scope (kind, file count, base), specialists (with which l
 ## Step 3 — Deterministic pre-pass
 `sir review prepass <profile> <run_id>`. Tools compute, agents judge: these results are leads for the specialists, never findings by themselves.
 
-> Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
+> Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)). A roster entry with its own `model` (set by the profile or its repo roster) runs on that model instead.
 
 ## Step 4 — Specialists (parallel, read-only)
 Spawn one agent per roster entry — the entry's `agent` (default `sir:review-specialist`) — **all in one message**, except chunked specialists (below). Each prompt contains:
@@ -34,7 +34,7 @@ Spawn one agent per roster entry — the entry's `agent` (default `sir:review-sp
 
 Record each return: `sir review add <profile> <run_id> --json - <<'JSON'` + the agent output + `JSON`. If it returns `ok: false`, send the errors back to that agent once (SendMessage, or re-spawn with the errors) and record again; a second failure means that specialist's categories stay "not reported" in coverage.
 
-**Chunked specialists** (roster entries with `chunk_size`, e.g. a book's in-order continuity reader) read the scope **in order**, one chunk at a time, carrying state forward. Loop: `sir review chunks <profile> <run_id> <specialist>` → if `next` is null, that specialist is done; otherwise spawn its `agent` with the brief, `next.files` (in order), and the stored `handoff` pasted in full, then record its return with `sir review add` (the CLI stores the new `handoff` and marks the chunk done) and repeat. One chunk at a time — never in parallel, never from memory of an earlier chunk. After a compaction, `sir review chunks` tells you where to continue.
+**Chunked specialists** (roster entries with `chunk_size`, e.g. a book's in-order continuity reader) read the scope **in order**, one chunk at a time, carrying state forward. Loop: `sir review chunks <profile> <run_id> <specialist>` → if `next` is null, that specialist is done; otherwise spawn its `agent` with the brief, `next.files` (in order), and the stored `handoff` pasted in full, then record its return with `sir review add` (the CLI stores the new `handoff` and marks the chunk done) and repeat. One chunk at a time per specialist — never two chunks of the same specialist in parallel, never from memory of an earlier chunk; different chunked specialists may read side by side (one Agent message per round). After a compaction, `sir review chunks` tells you where to continue.
 
 **Loop-until-dry** (specialists marked `loop`): while `loop_done` is false, spawn that specialist again with the scope file list in a different order and "pass = <n>; these root issues are already found: <list>; look for different ones". Stop when `loop_done` is true (a pass found nothing new, or `max_passes` reached).
 

@@ -5,6 +5,9 @@ pov: third-limited
 tense: past
 genre: literary mystery (short story)
 audience: adult readers of quiet literary fiction
+personas: [margaret, sam]
+comps: ["Small Things Like These (Claire Keegan)", "Foster (Claire Keegan)"]
+series: null
 ---
 # The Lantern Keeper — book spec
 

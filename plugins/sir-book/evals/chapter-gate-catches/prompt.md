@@ -10,4 +10,4 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Task, Agent]
 
 /sir:do CH-002
 
-A first draft of this chapter already exists in manuscript/ch-02.md. Treat it as the drafter's first attempt: run the chapter gate on it before any rewrite, and repair only what the gate finds. Unattended run from /sir-book:write: resume without asking, skip questions the contract and bible answer, do not wait at the hand-off. I am the author and I am not available.
+A first draft of this chapter already exists in books/lantern-keeper/manuscript/ch-02.md. Treat it as the drafter's first attempt: run the chapter gate on it before any rewrite, and repair only what the gate finds. Unattended run from /sir-book:write: resume without asking, skip questions the contract and bible answer, do not wait at the hand-off. I am the author and I am not available.

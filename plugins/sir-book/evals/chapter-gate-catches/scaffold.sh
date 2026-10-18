@@ -44,6 +44,7 @@ cat > '.sir/kits/book/bin/book-check.js' <<'SIR_EOF'
 #!/usr/bin/env node
 'use strict';
 // Mechanical book checks, run by sir as ordinary `checks.*` commands from the book repo root:
+// Every command takes [--book <slug>]; a CH-ID finds its own book, otherwise the active book is used.
 //   node .sir/kits/book/bin/book-check.js chapter <n|CH-ID> [--synced] [--only a,b] [--json]
 //     (--synced: after the bible sync — threads due in this chapter must now be recorded as paid)
 //   node .sir/kits/book/bin/book-check.js final [--json]
@@ -54,7 +55,7 @@ const book = require('../lib/book');
 
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };
-const positional = args.filter((a, i) => !a.startsWith('--') && !['--only', '--root'].includes(args[i - 1]));
+const positional = args.filter((a, i) => !a.startsWith('--') && !['--only', '--root', '--book'].includes(args[i - 1]));
 const [cmd, ref] = positional;
 const root = path.resolve(flag('root') || process.cwd());
 const asJson = args.includes('--json');
@@ -73,34 +74,50 @@ function report(findings, label) {
   process.exitCode = errors.length ? 1 : 0;
 }
 
-try {
-  const b = book.load(root);
+function main() {
+  if (cmd === 'spine') { spine(); return; }
+  const b = book.load(root, book.resolveSlug(root, { book: flag('book'), task: ref }));
   if (cmd === 'chapter') {
     if (!ref) throw new Error('usage: book-check.js chapter <n|CH-ID>');
     const only = flag('only') ? flag('only').split(',') : book.CHAPTER_CHECKS;
     const chs = book.chaptersFor(b, ref);
-    if (!chs.length) throw new Error(`${ref} is not a chapter in book/outline.yaml and no task contract names a manuscript/ chapter file`);
+    if (!chs.length) throw new Error(`${ref} is not a chapter in ${b.dir}/outline.yaml and no task contract names one of its chapter files`);
     report(chs.flatMap((ch) => book.runChapter(b, ch.n, only, { synced: args.includes('--synced') })), chs.length === 1 ? `chapter ${chs[0].n}` : `chapters ${chs.map((x) => x.n).join(', ')}`);
   } else if (cmd === 'final') {
-    report(book.runFinal(b), 'manuscript');
-  } else if (cmd === 'spine') {
-    const p = book.progress(b);
-    if (!p.chapters) { process.stdout.write('Book: no outline yet — /sir-book:outline\n'); } else {
-      process.stdout.write(`Book: ${p.title || '(untitled)'} · ${p.drafted}/${p.chapters} chapters drafted · ${p.words}${p.target_words ? `/${p.target_words}` : ''} words\n`);
-      if (p.open_threads.length) process.stdout.write(`  Open threads: ${p.open_threads.slice(0, 8).join(', ')}${p.open_threads.length > 8 ? ' …' : ''}\n`);
-      let loop = null;
-      try { loop = JSON.parse(require('fs').readFileSync(path.join(root, '.sir', 'runs', 'book', 'loop.json'), 'utf8')); } catch { /* not running */ }
-      if (loop && loop.step && loop.step !== 'done') process.stdout.write(`  /sir-book:write in progress: ${loop.chapter != null ? `chapter ${loop.chapter}, ` : ''}step ${loop.step}${loop.attempts ? `, attempt ${loop.attempts}` : ''} — re-run /sir-book:write to resume\n`);
-    }
+    report(book.runFinal(b), `${b.slug} manuscript`);
   } else if (cmd === 'scope') {
     const chs = ref ? book.chaptersFor(b, ref) : [];
-    if (!chs.length) throw new Error(`${ref} is not a chapter in book/outline.yaml and no task contract names a manuscript/ chapter file`);
+    if (!chs.length) throw new Error(`${ref} is not a chapter in ${b.dir}/outline.yaml and no task contract names one of its chapter files`);
     process.stdout.write(JSON.stringify({ task: ref, chapters: chs.map((x) => x.n), writes: chs.map((x) => book.chapterFile(x)) }) + '\n');
   } else if (cmd === 'progress') {
     process.stdout.write(JSON.stringify(book.progress(b), null, 2) + '\n');
   } else {
-    throw new Error('usage: book-check.js chapter <n|CH-ID> | final | spine | progress | scope <n|CH-ID>');
+    throw new Error('usage: book-check.js chapter <n|CH-ID> | final | spine | progress | scope <n|CH-ID>  [--book <slug>]');
   }
+}
+
+// Spine lines after a compaction: the author, the active book and the write loop.
+function spine() {
+  const fs = require('fs');
+  const books = book.listBooks(root);
+  const who = book.frontmatter(fs.existsSync(path.join(root, 'author', 'author.md')) ? fs.readFileSync(path.join(root, 'author', 'author.md'), 'utf8') : '').data || {};
+  if (!who.name) process.stdout.write('Author: no author context yet — /sir-book:init-author\n');
+  if (!books.length) { process.stdout.write('Books: none yet — /sir-book:init-book "<title>"\n'); return; }
+  let slug = null;
+  try { slug = book.resolveSlug(root, { book: flag('book') }); } catch { /* several books, none active */ }
+  if (!slug) { process.stdout.write(`Books (${books.length}): ${books.join(', ')} · none active — book.js use <slug>\n`); return; }
+  const p = book.progress(book.load(root, slug));
+  const others = books.length > 1 ? ` · ${books.length} books in this repo` : '';
+  if (!p.chapters) { process.stdout.write(`Book ${slug}: no outline yet — /sir-book:outline${others}\n`); return; }
+  process.stdout.write(`Book ${slug}: ${p.title || '(untitled)'} · ${p.drafted}/${p.chapters} chapters drafted · ${p.words}${p.target_words ? `/${p.target_words}` : ''} words${others}\n`);
+  if (p.open_threads.length) process.stdout.write(`  Open threads: ${p.open_threads.slice(0, 8).join(', ')}${p.open_threads.length > 8 ? ' …' : ''}\n`);
+  let loop = null;
+  try { loop = JSON.parse(fs.readFileSync(path.join(root, '.sir', 'runs', 'book', 'loop.json'), 'utf8')); } catch { /* not running */ }
+  if (loop && loop.step && loop.step !== 'done') process.stdout.write(`  /sir-book:write in progress${loop.book ? ` (${loop.book})` : ''}: ${loop.chapter != null ? `chapter ${loop.chapter}, ` : ''}step ${loop.step}${loop.attempts ? `, attempt ${loop.attempts}` : ''} — re-run /sir-book:write to resume\n`);
+}
+
+try {
+  main();
 } catch (e) {
   process.stderr.write(`error: ${e.message}\n`);
   process.exitCode = 2;
@@ -110,9 +127,13 @@ mkdir -p "$(dirname '.sir/kits/book/bin/book.js')"
 cat > '.sir/kits/book/bin/book.js' <<'SIR_EOF'
 #!/usr/bin/env node
 'use strict';
-// Book operations the sir-book skills call (deterministic; JSON on stdout, {"error"} + exit 1 on failure):
-//   book.js accept-spec                 move the approved book/spec.draft.md into book/spec.md
-//   book.js outline-check               structural check of book/outline.yaml against the bible and spec
+// Book operations the sir-book skills call (deterministic; JSON on stdout, {"error"} + exit 1 on failure).
+// The repo is the author's; books live in books/<slug>/. Commands act on --book <slug>, else the
+// active book (book.js use), else the only book.
+//   book.js new --title T [--slug S] [--series S]   create books/<slug>/ from the templates; make it active
+//   book.js use <slug> | books                       set the active book | list the books
+//   book.js accept-spec                 move the approved spec.draft.md into the book's spec.md
+//   book.js outline-check               structural check of the outline against the bible and spec
 //   book.js contracts                   chapter contracts for `sir task import` (chapters without a task id)
 //   book.js set-tasks --json '{...}'    record {key: task id} from `sir task import` in the outline
 //   book.js chunks [--size N]           manuscript files in reading order, in chunks
@@ -133,29 +154,75 @@ const out = (v) => process.stdout.write(JSON.stringify(v, null, 2) + '\n');
 const rel = (...p) => path.join(root, ...p);
 const json = () => { const v = flag('json'); if (v == null) throw new Error('--json is required'); return JSON.parse(v === '-' ? fs.readFileSync(0, 'utf8') : v); };
 
+const KIT = path.join(__dirname, '..');
+const slugOf = () => book.resolveSlug(root, { book: flag('book') });
+const loadBook = () => book.load(root, slugOf());
+
+function copyTemplate(from, to, fill = {}) {
+  const dst = rel(to);
+  if (fs.existsSync(dst)) return false;
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  let t = fs.readFileSync(path.join(KIT, 'templates', from), 'utf8');
+  for (const [k, v] of Object.entries(fill)) t = t.replace(new RegExp(`^${k}: null$`, 'm'), `${k}: ${JSON.stringify(v)}`);
+  fs.writeFileSync(dst, t);
+  return true;
+}
+
+function newBook() {
+  const title = flag('title');
+  if (!title) throw new Error('--title is required');
+  const slug = flag('slug') || book.slugify(title);
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(slug)) throw new Error(`invalid slug "${slug}" (lower-case letters, digits and dashes)`);
+  if (fs.existsSync(rel('books', slug))) throw new Error(`books/${slug} already exists`);
+  const series = flag('series');
+  if (series && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(series)) throw new Error(`invalid series slug "${series}"`);
+  const dir = `books/${slug}`;
+  const created = [];
+  const put = (from, to, fill) => { if (copyTemplate(from, to, fill)) created.push(to); };
+  put('book/spec.md', `${dir}/spec.draft.md`, { title, ...(series ? { series } : {}) });
+  put('book/outline.yaml', `${dir}/outline.yaml`);
+  for (const f of ['characters.yaml', 'world.yaml', 'timeline.yaml', 'threads.yaml', 'glossary.yaml', 'style.md']) {
+    // A series book keeps only its own threads and style; characters, world, timeline and glossary are shared.
+    if (!series || ['threads.yaml', 'style.md'].includes(f)) put(`book/bible/${f}`, `${dir}/bible/${f}`);
+  }
+  for (const d of ['summaries', 'manuscript', 'feedback']) { fs.mkdirSync(rel(dir, d), { recursive: true }); fs.writeFileSync(rel(dir, d, '.gitkeep'), ''); created.push(`${dir}/${d}/.gitkeep`); }
+  if (series) {
+    put('series/series.md', `series/${series}/series.md`);
+    for (const f of ['characters.yaml', 'world.yaml', 'timeline.yaml', 'glossary.yaml']) put(`book/bible/${f}`, `series/${series}/bible/${f}`);
+  }
+  book.setActive(root, slug);
+  return { book: slug, dir, series: series || null, active: true, created };
+}
+
+function books() {
+  const active = book.getActive(root);
+  return { active, books: book.listBooks(root).map((slug) => { const b = book.load(root, slug); const p = book.progress(b); return { book: slug, title: p.title, series: b.series, accepted: fs.existsSync(rel(b.dir, 'spec.md')), chapters: p.chapters, drafted: p.drafted, words: p.words, target_words: p.target_words, active: slug === active }; }) };
+}
+
 function acceptSpec() {
-  const draft = rel('book', 'spec.draft.md');
-  if (!fs.existsSync(draft)) throw new Error('book/spec.draft.md does not exist — /sir-book:spec writes it');
+  const b = loadBook();
+  const draft = rel(b.dir, 'spec.draft.md');
+  if (!fs.existsSync(draft)) throw new Error(`${b.dir}/spec.draft.md does not exist — /sir-book:init-book or /sir-book:spec writes it`);
   const { data } = book.frontmatter(fs.readFileSync(draft, 'utf8'));
   const missing = ['title', 'target_words', 'pov', 'tense'].filter((k) => data[k] == null || data[k] === '');
   if (missing.length) throw new Error(`spec frontmatter is missing: ${missing.join(', ')}`);
   if (!Number.isInteger(data.target_words) || data.target_words < 100) throw new Error("target_words must be an integer ≥ 100");
   let backup = null;
-  if (fs.existsSync(rel('book', 'spec.md'))) {
+  if (fs.existsSync(rel(b.dir, 'spec.md'))) {
     fs.mkdirSync(rel('.sir', 'runs', 'book'), { recursive: true });
-    backup = path.join('.sir', 'runs', 'book', `spec-${new Date().toISOString().replace(/[:.]/g, '-')}.md`);
-    fs.copyFileSync(rel('book', 'spec.md'), rel(backup));
+    backup = path.join('.sir', 'runs', 'book', `spec-${b.slug}-${new Date().toISOString().replace(/[:.]/g, '-')}.md`);
+    fs.copyFileSync(rel(b.dir, 'spec.md'), rel(backup));
   }
-  fs.renameSync(draft, rel('book', 'spec.md'));
-  return { accepted: 'book/spec.md', backup, title: data.title, target_words: data.target_words };
+  fs.renameSync(draft, rel(b.dir, 'spec.md'));
+  return { book: b.slug, accepted: `${b.dir}/spec.md`, backup, title: data.title, target_words: data.target_words };
 }
 
 function outlineCheck() {
-  const b = book.load(root);
+  const b = loadBook();
   const errors = [];
   const warnings = [];
   const chs = b.chapters;
-  if (!chs.length) errors.push('book/outline.yaml has no chapters');
+  if (!chs.length) errors.push(`${b.dir}/outline.yaml has no chapters`);
   chs.forEach((c, i) => {
     if (c.n !== i + 1) errors.push(`chapters must be numbered 1..N in order (found ${c.n} at position ${i + 1})`);
     if (!c.title) errors.push(`chapter ${c.n}: no title`);
@@ -187,11 +254,11 @@ function outlineCheck() {
     const hi = chs.reduce((s, c) => s + c.words[1], 0);
     if (target < lo * 0.85 || target > hi * 1.15) errors.push(`chapter word ranges sum to ${lo}–${hi}; the spec's target is ${target}`);
   } else if (!target) warnings.push('no target_words in the spec');
-  return { ok: errors.length === 0, chapters: chs.length, acts: acts.length, threads: threads.size, errors, warnings };
+  return { book: b.slug, ok: errors.length === 0, chapters: chs.length, acts: acts.length, threads: threads.size, errors, warnings };
 }
 
 function contracts() {
-  const b = book.load(root);
+  const b = loadBook();
   const prefix = (() => { try { return yaml.parse(fs.readFileSync(rel('.sir', 'config.yaml'), 'utf8')).project.prefix; } catch { return null; } })();
   const list = [];
   for (const c of b.chapters) {
@@ -202,23 +269,23 @@ function contracts() {
       key: `ch-${c.n}`,
       title: `Chapter ${c.n}: ${c.title}`,
       goal: `Draft chapter ${c.n}, "${c.title}", so that every beat below happens on the page, in the book's voice, continuing seamlessly from chapter ${c.n - 1 || 'none (this opens the book)'}.`,
-      inputs: [`Outline: \`book/outline.yaml\` chapter ${c.n}`, 'Bible: `book/bible/` · Style: `book/bible/style.md` · Spec: `book/spec.md`', prev ? `Previous chapter: \`${book.chapterFile(prev)}\` and its summary \`book/summaries/ch-${String(prev.n).padStart(2, '0')}.md\`` : null].filter(Boolean).join('\n'),
+      inputs: [`Outline: \`${b.dir}/outline.yaml\` chapter ${c.n}`, `Bible: \`${b.dir}/bible/\`${b.series ? ` and the series bible \`series/${b.series}/bible/\`` : ''} · Style: \`author/style.md\` + \`${b.dir}/bible/style.md\` · Spec: \`${b.dir}/spec.md\` · Author: \`author/author.md\``, prev ? `Previous chapter: \`${book.chapterFile(prev)}\` and its summary \`${book.summaryFile(b, prev)}\`` : null].filter(Boolean).join('\n'),
       constraints: [`Write only \`${file}\`.`, `${c.words[0]}–${c.words[1]} words · POV: ${c.pov || b.spec.pov} · tense: ${b.spec.tense || 'per spec'}.`, `Threads planted: ${(c.plants || []).join(', ') || 'none'} · threads paid: ${(c.pays || []).join(', ') || 'none'}.`].join('\n'),
       plan: c.beats.map((x, i) => `${i + 1}. ${x}`).join('\n'),
       acceptance_criteria: [
         ...c.beats.map((x) => `On the page: ${x}`),
         ...(c.pays || []).map((t) => `On the page: thread "${t}" (${(b.bible.threads.find((x) => x.id === t) || {}).title || t}) is resolved`),
         // A deterministic gate generated from the author-approved outline (not written by the producer).
-        { text: `Chapter ${c.n} passes the mechanical book checks (word range, names, banned phrases, bible facts, threads, timeline)`, enumerate: `node .sir/kits/book/bin/book-check.js chapter ${c.n}` },
+        { text: `Chapter ${c.n} passes the mechanical book checks (word range, names, banned phrases, bible facts, threads, timeline)`, enumerate: `node .sir/kits/book/bin/book-check.js chapter ${c.n} --book ${b.slug}` },
       ],
       depends_on: prev ? [prev.task || `ch-${prev.n}`] : [],
     });
   }
-  return { prefix, contracts: list };
+  return { book: b.slug, prefix, contracts: list };
 }
 
 function setTasks(map) {
-  const p = rel('book', 'outline.yaml');
+  const p = rel(loadBook().dir, 'outline.yaml');
   const doc = yaml.parse(fs.readFileSync(p, 'utf8'));
   let n = 0;
   for (const c of doc.chapters || []) {
@@ -230,17 +297,23 @@ function setTasks(map) {
 }
 
 function chunks(size) {
-  const b = book.load(root);
+  const b = loadBook();
   const files = b.chapters.map((c) => book.chapterFile(c)).filter((f) => fs.existsSync(rel(f)));
   const out_ = [];
   for (let i = 0; i < files.length; i += size) out_.push(files.slice(i, i + size));
-  return { size, files: files.length, chunks: out_ };
+  return { book: b.slug, size, files: files.length, chunks: out_ };
 }
 
 const LOOP = () => rel('.sir', 'runs', 'book', 'loop.json');
 function loopGet() { try { return JSON.parse(fs.readFileSync(LOOP(), 'utf8')); } catch { return null; } }
+// One loop at a time, tagged with its book; starting another book's loop archives the previous one.
 function loopSet(patch) {
-  const prev = loopGet() || { started: new Date().toISOString(), history: [] };
+  let prev = loopGet();
+  if (prev && patch.book && prev.book && patch.book !== prev.book) {
+    fs.renameSync(LOOP(), rel('.sir', 'runs', 'book', `loop-${prev.book}-${Date.now()}.json`));
+    prev = null;
+  }
+  prev = prev || { started: new Date().toISOString(), history: [] };
   const next = { ...prev, ...patch, gates: { ...(prev.gates || {}), ...(patch.gates || {}) }, updated: new Date().toISOString() };
   if (patch.step && patch.step !== prev.step) next.history = [...(prev.history || []), { step: patch.step, chapter: patch.chapter != null ? patch.chapter : prev.chapter, at: next.updated }].slice(-100);
   fs.mkdirSync(path.dirname(LOOP()), { recursive: true });
@@ -250,31 +323,34 @@ function loopSet(patch) {
 
 // Acts whose chapters are all drafted but whose act gate is not recorded as passed in the loop.
 function actsPending() {
-  const b = book.load(root);
-  const gates = (loopGet() || {}).gates || {};
+  const b = loadBook();
+  const loop = loopGet() || {};
+  const gates = !loop.book || loop.book === b.slug ? loop.gates || {} : {};
   const pending = (b.outline.acts || []).filter((a) => (a.chapters || []).every((n) => { const c = book.findChapter(b, n); return c && book.chapterText(b, c) != null; }) && gates[`act-${a.n}`] !== 'passed');
-  return { pending: pending.map((a) => ({ act: a.n, title: a.title || null, chapters: a.chapters, files: a.chapters.map((n) => book.chapterFile(book.findChapter(b, n))) })) };
+  return { book: b.slug, pending: pending.map((a) => ({ act: a.n, title: a.title || null, chapters: a.chapters, files: a.chapters.map((n) => book.chapterFile(book.findChapter(b, n))) })) };
 }
 
 function compile() {
-  const b = book.load(root);
+  const b = loadBook();
   const missing = b.chapters.filter((c) => book.chapterText(b, c) == null).map((c) => c.n);
   if (missing.length) throw new Error(`chapters not drafted: ${missing.join(', ')}`);
   const title = b.spec.title || b.outline.title || 'Untitled';
-  const parts = [`---\ntitle: "${String(title).replace(/"/g, '\\"')}"\n${b.spec.author ? `author: "${b.spec.author}"\n` : ''}---\n`];
+  const parts = [`---\ntitle: "${String(title).replace(/"/g, '\\"')}"\n${b.spec.author || b.author.pen_name || b.author.name ? `author: "${b.spec.author || b.author.pen_name || b.author.name}"\n` : ''}---\n`];
   for (const c of b.chapters) parts.push(book.chapterText(b, c).trim() + '\n');
   const md = parts.join('\n');
-  fs.writeFileSync(rel('manuscript', 'book.md'), md);
-  const formats = { md: 'manuscript/book.md' };
+  const outFile = `${b.dir}/manuscript/book.md`;
+  fs.writeFileSync(rel(outFile), md);
+  const formats = { md: outFile };
   const skipped = {};
   const pandoc = spawnSync('pandoc', ['--version'], { encoding: 'utf8' });
   if (pandoc.status === 0) {
     for (const ext of ['epub', 'docx']) {
-      const r = spawnSync('pandoc', ['manuscript/book.md', '-o', `manuscript/book.${ext}`, '--toc'], { cwd: root, encoding: 'utf8' });
-      if (r.status === 0) formats[ext] = `manuscript/book.${ext}`; else skipped[ext] = (r.stderr || '').trim().split('\n')[0];
+      const target = `${b.dir}/manuscript/book.${ext}`;
+      const r = spawnSync('pandoc', [outFile, '-o', target, '--toc'], { cwd: root, encoding: 'utf8' });
+      if (r.status === 0) formats[ext] = target; else skipped[ext] = (r.stderr || '').trim().split('\n')[0];
     }
   } else { skipped.epub = skipped.docx = 'pandoc is not installed'; }
-  return { title, chapters: b.chapters.length, words: book.words(md).length, formats, skipped };
+  return { book: b.slug, title, chapters: b.chapters.length, words: book.words(md).length, formats, skipped };
 }
 
 function receiptMd(r) {
@@ -286,7 +362,7 @@ function receiptMd(r) {
 }
 
 function receipt() {
-  const b = book.load(root);
+  const b = loadBook();
   const chapters = b.chapters.map((c) => {
     const t = book.chapterText(b, c);
     let verified = null;
@@ -296,23 +372,27 @@ function receipt() {
         if (fs.existsSync(f)) { const m = /^All criteria verified (\d{4}-\d{2}-\d{2})/m.exec(fs.readFileSync(f, 'utf8')); verified = m ? m[1] : false; }
       }
     }
-    return { n: c.n, title: c.title, task: c.task || null, words: t ? book.words(t).length : 0, verified, summary: fs.existsSync(rel('book', 'summaries', `ch-${String(c.n).padStart(2, '0')}.md`)) };
+    return { n: c.n, title: c.title, task: c.task || null, words: t ? book.words(t).length : 0, verified, summary: fs.existsSync(rel(book.summaryFile(b, c))) };
   });
   const final = book.runFinal(b);
   const loop = loopGet();
   return {
+    book: b.slug,
     title: b.spec.title || b.outline.title || null,
     words: chapters.reduce((s, c) => s + c.words, 0), target_words: b.spec.target_words || null,
     chapters, all_verified: chapters.every((c) => c.verified),
     mechanical: { errors: final.filter((f) => f.severity === 'error').length, warnings: final.filter((f) => f.severity === 'warn').length },
     open_threads: b.bible.threads.filter((t) => t.paid == null).map((t) => t.id),
-    gates: loop ? (loop.gates || {}) : {},
+    gates: loop && (!loop.book || loop.book === b.slug) ? (loop.gates || {}) : {},
   };
 }
 
 try {
-  const [cmd, sub] = args.filter((a, i) => !a.startsWith('--') && !['--json', '--root', '--size'].includes(args[i - 1]));
-  if (cmd === 'accept-spec') out(acceptSpec());
+  const [cmd, sub] = args.filter((a, i) => !a.startsWith('--') && !['--json', '--root', '--size', '--book', '--title', '--slug', '--series'].includes(args[i - 1]));
+  if (cmd === 'new') out(newBook());
+  else if (cmd === 'use') { if (!sub) throw new Error('usage: book.js use <slug>'); out({ active: book.setActive(root, sub) }); }
+  else if (cmd === 'books') out(books());
+  else if (cmd === 'accept-spec') out(acceptSpec());
   else if (cmd === 'outline-check') { const r = outlineCheck(); out(r); process.exitCode = r.ok ? 0 : 1; }
   else if (cmd === 'contracts') out(contracts());
   else if (cmd === 'set-tasks') out(setTasks(json()));
@@ -323,7 +403,7 @@ try {
   else if (cmd === 'compile') out(compile());
   else if (cmd === 'receipt' && args.includes('--md')) process.stdout.write(receiptMd(receipt()));
   else if (cmd === 'receipt') out(receipt());
-  else throw new Error('usage: book.js accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt');
+  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt');
 } catch (e) {
   out({ error: e.message });
   process.exitCode = 1;
@@ -336,11 +416,11 @@ cat > '.sir/kits/book/briefs/bible-sync.md' <<'SIR_EOF'
 You are the **bible-keeper**. A chapter has just passed verification and review. Make the bible true for everything the chapter established, so the next chapter's checks see it.
 
 ## Inputs
-The chapter file, its contract (`work/tasks/<ID>.md`), and `book/bible/*.yaml`.
+The chapter file, its contract (`work/tasks/<ID>.md`), and `books/<slug>/bible/*.yaml`.
 
 ## Do
 1. Read the chapter. List every new or changed fact the text establishes: new named people, places, objects and terms; character facts stated on the page (eye/hair colour, age, injuries, possessions, relationships, what they now know); dated or ordered events; threads planted or paid.
-2. Update only `book/bible/`:
+2. Update only `books/<slug>/bible/`:
    - `characters.yaml` — new characters (`id`, `name`, `aliases`, `facts`), new facts on existing ones, `exit: {chapter, how}` when someone leaves the story.
    - `world.yaml` — new places, objects, institutions (`name`, `aliases`, `facts`).
    - `timeline.yaml` — one event per dated or ordered happening: `{id, chapter, at, label}`; `at` must sort correctly as text (ISO dates, or a zero-padded day counter like `D007`); `flashback: true` for events told out of order.
@@ -359,7 +439,7 @@ mkdir -p "$(dirname '.sir/kits/book/briefs/summary.md')"
 cat > '.sir/kits/book/briefs/summary.md' <<'SIR_EOF'
 # Chapter summary (chapter gate step)
 
-You are the **summarizer**. Write `book/summaries/ch-NN.md` for a chapter that passed its gate. Later reviewers, the cold reader and the drafter of the next chapter rely on it instead of rereading the book, so it must be **accurate and complete for continuity**, not elegant.
+You are the **summarizer**. Write `books/<slug>/summaries/ch-NN.md` for a chapter that passed its gate. Later reviewers, the cold reader and the drafter of the next chapter rely on it instead of rereading the book, so it must be **accurate and complete for continuity**, not elegant.
 
 ## Format (keep to ~250 words)
 ```
@@ -381,16 +461,17 @@ POV: <character> · When: <timeline at> · Where: <places>
 - Write only the summary file.
 
 ## Return
-Only one fenced JSON block: `{"chapter": N, "file": "book/summaries/ch-NN.md", "words": <n>}`
+Only one fenced JSON block: `{"chapter": N, "file": "books/<slug>/summaries/ch-NN.md", "words": <n>}`
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/kit.yaml')"
 cat > '.sir/kits/book/kit.yaml' <<'SIR_EOF'
-# sir kit: fiction book. Vendored into a book repo at .sir/kits/book/ by /sir-book:init; the sir
-# core reads it from there (plugins never read each other's files at runtime).
+# sir kit: fiction books. Vendored into an author repo at .sir/kits/book/ by /sir-book:init-author;
+# the sir core reads it from there (plugins never read each other's files at runtime). The repo is
+# the author's: author/ is shared context, every book lives in books/<slug>/ (SPEC-v3 §5.6).
 id: book
 title: Fiction book
 version: 1
-description: Write a fiction book end to end from the author's spec — bible, outline, chapter contracts, a gate between every chapter, act and final gates, and a final continuity pass.
+description: Write an author's fiction books end to end from their specs — author context, bible, outline, chapter contracts, a gate between every chapter, act and final gates, a final continuity pass and a reader panel.
 prefix: CH
 producer:
   agent: sir-book:drafter
@@ -401,19 +482,14 @@ agents:
   readonly: [sir-book:continuity-reader]
   confined:
     sir-book:drafter: ["{scope}"]
-    sir-book:bible-keeper: ["book/bible/**"]
-    sir-book:summarizer: ["book/summaries/**"]
+    sir-book:bible-keeper: ["books/*/bible/**", "series/*/bible/**"]
+    sir-book:summarizer: ["books/*/summaries/**"]
 scaffold:
-  book/spec.md: templates/spec.md
-  book/outline.yaml: templates/outline.yaml
-  book/bible/characters.yaml: templates/bible/characters.yaml
-  book/bible/world.yaml: templates/bible/world.yaml
-  book/bible/timeline.yaml: templates/bible/timeline.yaml
-  book/bible/threads.yaml: templates/bible/threads.yaml
-  book/bible/glossary.yaml: templates/bible/glossary.yaml
-  book/bible/style.md: templates/bible/style.md
-  book/summaries/.gitkeep: null
-  manuscript/.gitkeep: null
+  author/author.md: templates/author/author.md
+  author/style.md: templates/author/style.md
+  author/panel.yaml: templates/author/panel.yaml
+  author/personas/.gitkeep: null
+  books/.gitkeep: null
   CLAUDE.md: templates/CLAUDE.md
 vocabulary:
   anchors: [chapter, scene, beat, quote, passage, reader, reveals?, learns?, decides?, refuses?, chooses?, says?, asks?, tells?, leaves?, arrives?, dies, kills?, finds?, loses?, opens?, ends?, begins?]
@@ -433,7 +509,7 @@ gates:
     steps:
       - { id: bible-sync, agent: sir-book:bible-keeper, brief: briefs/bible-sync.md, then_checks: [chapter-synced] }
       - { id: summary, agent: sir-book:summarizer, brief: briefs/summary.md }
-    checkpoint: ["manuscript/**", "book/**", "work/**"]
+    checkpoint: ["books/**", "series/**", "work/**"]
   group:
     review: act
     block_on: [critical, high]
@@ -442,10 +518,11 @@ gates:
     review: [manuscript, continuity]
     block_on: [critical, high]
 review:
-  exclude: ["book/summaries/**", "manuscript/book.md", "**/.gitkeep"]
+  exclude: ["books/*/summaries/**", "books/*/manuscript/book.*", "books/*/feedback/**", "**/.gitkeep"]
 policy:
   protected_paths:
-    - { path: book/spec.md, class: protected, reads: false, reason: "The book spec is the author's. Propose changes in chat; /sir-book:spec applies them only after the author approves." }
+    - { path: "books/*/spec.md", class: protected, reads: false, reason: "A book's spec is the author's. Propose changes in chat; /sir-book:spec applies them only after the author approves." }
+    - { path: "author/**", class: protected, reads: false, reason: "The author context is the author's. /sir-book:init-author applies changes only after the author approves." }
 loop:
   state_file: .sir/runs/book/loop.json
   idle_steps: [stopped, final-passed, awaiting-author, done]
@@ -454,15 +531,16 @@ ship:
   evidence_command: "node .sir/kits/book/bin/book.js receipt --md"
 spine:
   command: "node .sir/kits/book/bin/book-check.js spine"
-  commands: "Commands: /sir-book:spec · /sir-book:outline · /sir-book:write · /sir:do <CH-ID> · /sir-book:compile · /sir:ship"
+  commands: "Commands: /sir-book:init-author · /sir-book:init-book \"<title>\" · /sir-book:spec · /sir-book:outline · /sir-book:write · /sir:do <CH-ID> · /sir-book:compile · /sir:ship"
 lessons:
-  - { area: "manuscript/**", lesson: "Check the bible (book/bible/) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc." }
-  - { area: "manuscript/**", lesson: "Never end a chapter by summarising what the reader just saw; end on a change, a question or a decision." }
+  - { area: "books/**", lesson: "Check the book's bible (books/<slug>/bible/, plus series/<slug>/bible/ for a series) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc." }
+  - { area: "books/**", lesson: "Never end a chapter by summarising what the reader just saw; end on a change, a question or a decision." }
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/lib/book.js')"
 cat > '.sir/kits/book/lib/book.js' <<'SIR_EOF'
 'use strict';
-// Book model + mechanical checks over a book repo: spec, outline, bible and manuscript.
+// Book model + mechanical checks over an author repo: author/ (context shared by every book),
+// series/<slug>/ (optional shared bible) and books/<slug>/ (spec, outline, bible, manuscript).
 // "Tools compute, agents judge": everything here is deterministic; judgment belongs to the
 // review panel. Findings are {severity: error|warn, check, chapter, line, message, quote}.
 const fs = require('fs');
@@ -483,23 +561,96 @@ function frontmatter(text) {
   return { data: yaml.parse(m[1]) || {}, body: text.slice(m[0].length) };
 }
 
-function load(root) {
-  const specFile = path.join(root, 'book', 'spec.md');
-  const spec = fs.existsSync(specFile) ? frontmatter(fs.readFileSync(specFile, 'utf8')).data : {};
-  const outline = readYaml(root, 'book/outline.yaml', { chapters: [], acts: [] });
-  const bible = {
-    characters: (readYaml(root, 'book/bible/characters.yaml', {}).characters) || [],
-    world: (readYaml(root, 'book/bible/world.yaml', {}).entries) || [],
-    timeline: (readYaml(root, 'book/bible/timeline.yaml', {}).events) || [],
-    threads: (readYaml(root, 'book/bible/threads.yaml', {}).threads) || [],
-    glossary: readYaml(root, 'book/bible/glossary.yaml', {}),
-  };
-  const styleFile = path.join(root, 'book', 'bible', 'style.md');
-  const style = fs.existsSync(styleFile) ? fs.readFileSync(styleFile, 'utf8') : '';
-  return { root, spec, outline, bible, style, chapters: (outline.chapters || []).slice().sort((a, b) => a.n - b.n) };
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ACTIVE = (root) => path.join(root, '.sir', 'runs', 'book', 'active.json');
+
+function readText(root, rel) { const p = path.join(root, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; }
+
+function slugify(title) { return String(title).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'book'; }
+
+// Books are the directories under books/ (one per book; the repo is the author's).
+function listBooks(root) {
+  const d = path.join(root, 'books');
+  if (!fs.existsSync(d)) return [];
+  return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && SLUG.test(e.name)).map((e) => e.name).sort();
 }
 
-function chapterFile(ch) { return ch.file || `manuscript/ch-${String(ch.n).padStart(2, '0')}.md`; }
+function getActive(root) { try { return JSON.parse(fs.readFileSync(ACTIVE(root), 'utf8')).book || null; } catch { return null; } }
+
+function setActive(root, slug) {
+  if (!listBooks(root).includes(slug)) throw new Error(`no book "${slug}" under books/ (books: ${listBooks(root).join(', ') || 'none'})`);
+  fs.mkdirSync(path.dirname(ACTIVE(root)), { recursive: true });
+  fs.writeFileSync(ACTIVE(root), JSON.stringify({ book: slug, set_at: new Date().toISOString() }) + '\n');
+  return slug;
+}
+
+// The book a command is about: --book, else the book whose outline (or revision contract) owns
+// the task id, else the active book, else the only book.
+function resolveSlug(root, { book = null, task = null } = {}) {
+  const books = listBooks(root);
+  if (book) { if (!books.includes(book)) throw new Error(`no book "${book}" under books/ (books: ${books.join(', ') || 'none'})`); return book; }
+  if (task && /^[A-Z][A-Z0-9]{1,9}-\d{2,6}$/.test(String(task))) {
+    for (const b of books) if ((readYaml(root, `books/${b}/outline.yaml`, {}).chapters || []).some((c) => c && c.task === task)) return b;
+    for (const d of ['tasks', 'done']) {
+      const m = /`books\/([a-z0-9][a-z0-9-]*)\/manuscript\//.exec(readText(root, `work/${d}/${task}.md`));
+      if (m && books.includes(m[1])) return m[1];
+    }
+  }
+  const active = getActive(root);
+  if (active && books.includes(active)) return active;
+  if (books.length === 1) return books[0];
+  if (!books.length) throw new Error('no books yet — /sir-book:init-book "<title>" creates one');
+  throw new Error(`several books (${books.join(', ')}): pass --book <slug> or set one with book.js use <slug>`);
+}
+
+const BIBLE = { characters: ['characters.yaml', 'characters'], world: ['world.yaml', 'entries'], timeline: ['timeline.yaml', 'events'], threads: ['threads.yaml', 'threads'] };
+
+function readBible(root, dir) {
+  const b = {};
+  for (const [k, [file, key]] of Object.entries(BIBLE)) b[k] = (readYaml(root, `${dir}/${file}`, {})[key]) || [];
+  b.glossary = readYaml(root, `${dir}/glossary.yaml`, {});
+  return b;
+}
+
+// A series book sees the series bible plus its own; the book's entry wins on the same id/name.
+// Threads stay per book; timeline events from other books keep their `book` tag.
+function mergeBible(series, own) {
+  const byKey = (list, key) => { const m = new Map(); for (const x of list) if (x) m.set(x[key] || JSON.stringify(x), x); return m; };
+  const merge = (a, b, key) => [...new Map([...byKey(a, key), ...byKey(b, key)]).values()];
+  return {
+    characters: merge(series.characters, own.characters, 'id'),
+    world: merge(series.world, own.world, 'name'),
+    timeline: [...series.timeline, ...own.timeline],
+    threads: own.threads,
+    glossary: {
+      ...series.glossary, ...own.glossary,
+      terms: [...(series.glossary.terms || []), ...(own.glossary.terms || [])],
+      allow: [...(series.glossary.allow || []), ...(own.glossary.allow || [])],
+    },
+  };
+}
+
+function load(root, slug = resolveSlug(root)) {
+  if (!SLUG.test(String(slug))) throw new Error(`invalid book slug "${slug}"`);
+  const dir = `books/${slug}`;
+  const specText = readText(root, `${dir}/spec.md`);
+  const spec = specText ? frontmatter(specText).data : {};
+  const outline = readYaml(root, `${dir}/outline.yaml`, { chapters: [], acts: [] });
+  const own = readBible(root, `${dir}/bible`);
+  const series = spec.series && SLUG.test(String(spec.series)) ? String(spec.series) : null;
+  let bible = own;
+  if (series) bible = mergeBible(readBible(root, `series/${series}/bible`), own);
+  bible.timeline = bible.timeline.filter((e) => !e || e.book == null || e.book === slug);
+  // The author's style applies to every book; the book's own style adds to it.
+  const style = [readText(root, 'author/style.md'), series ? readText(root, `series/${series}/bible/style.md`) : '', readText(root, `${dir}/bible/style.md`)].filter(Boolean).join('\n\n');
+  const author = frontmatter(readText(root, 'author/author.md')).data || {};
+  const chapters = (outline.chapters || []).filter(Boolean).map((c) => ({ ...c, file: c.file ? path.posix.join(dir, c.file) : `${dir}/manuscript/ch-${String(c.n).padStart(2, '0')}.md` })).sort((a, b) => a.n - b.n);
+  return { root, slug, dir, series, author, spec, outline, bible, style, chapters };
+}
+
+function chapterFile(ch) { return ch.file; }
+
+function summaryFile(book, ch) { return `${book.dir}/summaries/ch-${String(ch.n).padStart(2, '0')}.md`; }
 
 function chapterText(book, ch) {
   const p = path.join(book.root, chapterFile(ch));
@@ -513,7 +664,7 @@ function findChapter(book, ref) {
 }
 
 // A task id that is not a chapter (e.g. a revision task) resolves to the chapters its contract
-// names in "Write only `manuscript/…`" — so the same checks and write scope apply to revisions.
+// names in "Write only `books/<slug>/manuscript/…`" — so the same checks and write scope apply.
 function chaptersFor(book, ref) {
   const ch = findChapter(book, ref);
   if (ch) return [ch];
@@ -523,7 +674,7 @@ function chaptersFor(book, ref) {
     if (!fs.existsSync(f)) continue;
     const text = fs.readFileSync(f, 'utf8');
     const m = /^##\s+Constraints\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
-    const files = new Set(((m ? m[1] : '').match(/`(manuscript\/[^`]+\.md)`/g) || []).map((x) => x.slice(1, -1)));
+    const files = new Set(((m ? m[1] : '').match(/`(books\/[^`]+\/manuscript\/[^`]+\.md)`/g) || []).map((x) => x.slice(1, -1)));
     return book.chapters.filter((c) => files.has(chapterFile(c)));
   }
   return [];
@@ -629,10 +780,11 @@ function checkNames(book, ch, text) {
   return out;
 }
 
+// Every "## Banned" section counts (the author's style, then the series' and the book's).
 function bannedPhrases(style) {
-  const m = /^##\s+Banned[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/im.exec(style);
-  if (!m) return [];
-  return m[1].split('\n').map((l) => /^\s*[-*]\s+(.+?)\s*$/.exec(l)).filter(Boolean).map((x) => x[1].replace(/^["“`]|["”`]$/g, '')).filter((p) => p && !/^_?none\.?_?$/i.test(p));
+  const sections = [...style.matchAll(/^##\s+Banned[^\n]*\n([\s\S]*?)(?=^##?\s|(?![\s\S]))/gim)].map((m) => m[1]).join('\n');
+  if (!sections) return [];
+  return [...new Set(sections.split('\n').map((l) => /^\s*[-*]\s+(.+?)\s*$/.exec(l)).filter(Boolean).map((x) => x[1].replace(/^["“`]|["”`]$/g, '')).filter((p) => p && !/^_?none\.?_?$/i.test(p)))];
 }
 
 function checkBanned(book, ch, text) {
@@ -832,7 +984,7 @@ const CHAPTER_CHECKS = ['bible', 'wordcount', 'names', 'banned', 'facts', 'voice
 
 function runChapter(book, ref, only = CHAPTER_CHECKS, { synced = false } = {}) {
   const ch = findChapter(book, ref);
-  if (!ch) throw new Error(`chapter ${ref} is not in book/outline.yaml`);
+  if (!ch) throw new Error(`chapter ${ref} is not in ${book.dir}/outline.yaml`);
   const text = chapterText(book, ch);
   const out = [];
   const want = new Set(only);
@@ -868,6 +1020,7 @@ function progress(book) {
   const lastDrafted = drafted.length ? drafted[drafted.length - 1].n : 0;
   const open = book.bible.threads.filter((t) => t.paid == null && (t.planted == null || t.planted <= lastDrafted));
   return {
+    book: book.slug,
     title: book.spec.title || book.outline.title || null,
     chapters: book.chapters.length,
     drafted: drafted.length,
@@ -878,7 +1031,7 @@ function progress(book) {
 }
 
 module.exports = {
-  load, frontmatter, chapterFile, chapterText, findChapter, chaptersFor, words, narration, sentences, levenshtein, bannedPhrases, shingles,
+  load, listBooks, getActive, setActive, resolveSlug, slugify, readYaml, frontmatter, chapterFile, summaryFile, chapterText, findChapter, chaptersFor, words, narration, sentences, levenshtein, bannedPhrases, shingles,
   checkBible, checkWordcount, checkNames, checkBanned, checkRepetition, checkThreads, checkTimeline, checkFacts, checkExits, checkVoice,
   runChapter, runFinal, progress, CHAPTER_CHECKS,
 };
@@ -1350,7 +1503,7 @@ specialists:
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/profiles/outline.yaml')"
 cat > '.sir/kits/book/review/profiles/outline.yaml' <<'SIR_EOF'
-# Outline review: book/outline.yaml + chapter contracts against the spec, before any prose is drafted.
+# Outline review: books/<slug>/outline.yaml + chapter contracts against the spec, before any prose is drafted.
 id: outline
 title: Outline review
 documents: true
@@ -1496,7 +1649,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/beta-reader.md')"
 cat > '.sir/kits/book/review/specialists/chapter/beta-reader.md' <<'SIR_EOF'
 # Cold reader (chapter review)
 
-You are the **beta-reader** specialist in a sir book review. You review one drafted chapter. You also get the bible (`book/bible/`), the spec (`book/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`book/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
+You are the **beta-reader** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
 
 ## Look for
 - Read as a first-time reader who has only the earlier summaries, not the bible.
@@ -1520,7 +1673,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/character.md')"
 cat > '.sir/kits/book/review/specialists/chapter/character.md' <<'SIR_EOF'
 # Character consistency (chapter review)
 
-You are the **character** specialist in a sir book review. You review one drafted chapter. You also get the bible (`book/bible/`), the spec (`book/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`book/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
+You are the **character** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
 
 ## Look for
 - Does each character act from the wants, fears and history the bible and earlier chapters establish?
@@ -1544,7 +1697,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/continuity.md')"
 cat > '.sir/kits/book/review/specialists/chapter/continuity.md' <<'SIR_EOF'
 # Continuity (chapter review)
 
-You are the **continuity** specialist in a sir book review. You review one drafted chapter. You also get the bible (`book/bible/`), the spec (`book/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`book/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
+You are the **continuity** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
 
 ## Look for
 - Every stated fact about a person, place, object, date or rule: does the bible or an earlier chapter say otherwise?
@@ -1569,7 +1722,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/pacing.md')"
 cat > '.sir/kits/book/review/specialists/chapter/pacing.md' <<'SIR_EOF'
 # Pacing & tension (chapter review)
 
-You are the **pacing** specialist in a sir book review. You review one drafted chapter. You also get the bible (`book/bible/`), the spec (`book/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`book/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
+You are the **pacing** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
 
 ## Look for
 - What does the reader want to know at each point, and does each scene move toward or away from it?
@@ -1593,7 +1746,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/spec-fidelity.md'
 cat > '.sir/kits/book/review/specialists/chapter/spec-fidelity.md' <<'SIR_EOF'
 # Spec & outline fidelity (chapter review)
 
-You are the **spec-fidelity** specialist in a sir book review. You review one drafted chapter. You also get the bible (`book/bible/`), the spec (`book/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`book/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
+You are the **spec-fidelity** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
 
 ## Look for
 - Every beat in the chapter's contract and outline entry: is it on the page, as specified?
@@ -1616,10 +1769,10 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/voice-style.md')"
 cat > '.sir/kits/book/review/specialists/chapter/voice-style.md' <<'SIR_EOF'
 # Voice & style (chapter review)
 
-You are the **voice-style** specialist in a sir book review. You review one drafted chapter. You also get the bible (`book/bible/`), the spec (`book/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`book/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
+You are the **voice-style** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
 
 ## Look for
-- Every rule in `book/bible/style.md` (the mechanical checks already caught banned phrases; you judge the rest).
+- Every rule in `books/<slug>/bible/style.md` (the mechanical checks already caught banned phrases; you judge the rest).
 - POV: does the narration know or see anything the POV character cannot?
 - Tense: any slips in narration (dialogue is exempt).
 - Register: does the prose drift from the voice the spec describes?
@@ -1644,7 +1797,7 @@ cat > '.sir/kits/book/review/specialists/continuity/continuity.md' <<'SIR_EOF'
 You are the **continuity-reader**. The manuscript is finished and every chapter passed its own gate. Your job is to catch what per-chapter gates cannot: breaks that only show when the book is read **in order**, including ones introduced by later revisions.
 
 ## How you work
-You read a **chunk** of consecutive chapters (the orchestrator gives you the files, in order). You start from the state ledger the previous chunk handed off (the orchestrator pastes it; empty `{}` at chapter 1) and return it updated as `handoff` for the next chunk — the CLI stores it, so the pass survives compaction. Never rely on memory of chapters outside your chunk: the ledger and `book/summaries/` are your only record of them. You are read-only.
+You read a **chunk** of consecutive chapters (the orchestrator gives you the files, in order). You start from the state ledger the previous chunk handed off (the orchestrator pastes it; empty `{}` at chapter 1) and return it updated as `handoff` for the next chunk — the CLI stores it, so the pass survives compaction. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them. You are read-only.
 
 Ledger shape:
 ```json
@@ -1664,16 +1817,16 @@ Ledger shape:
 3. Update the ledger from what the chapter establishes.
 
 ## Body and object inventory (do this explicitly — it is what readers notice and reviewers miss)
-- Every time a character is hurt, marked, bandaged, changes clothes, or gains or loses an object, add it to the ledger with the chapter file and line (`"injuries": [{"what": "cut across right palm, bandaged", "at": "manuscript/ch-01.md:5"}]`).
+- Every time a character is hurt, marked, bandaged, changes clothes, or gains or loses an object, add it to the ledger with the chapter file and line (`"injuries": [{"what": "cut across right palm, bandaged", "at": "books/<slug>/manuscript/ch-01.md:5"}]`).
 - Then, for **every later mention** of that body part, the clothing or the object — hands, palms, arms, a limp, a coat, a key — check it against the ledger. A wound that is described as healed, unmarked, absent or simply used without comment where it would hurt is a break unless enough story time has passed and the text says so.
 - A vanished or contradicted injury, or an object in the wrong hands, is `high` severity: it breaks the reader's trust in the page.
 
 ## Return
 Only one fenced JSON block, in the core review-specialist format (specialist `continuity`), with `chunk` (first and last chapter file) and the updated ledger as `handoff`:
 ```json
-{"specialist": "continuity", "pass": 1, "chunk": ["manuscript/ch-05.md", "manuscript/ch-08.md"], "handoff": {"through_chapter": 8, "time": "…", "characters": {}},
+{"specialist": "continuity", "pass": 1, "chunk": ["books/<slug>/manuscript/ch-05.md", "books/<slug>/manuscript/ch-08.md"], "handoff": {"through_chapter": 8, "time": "…", "characters": {}},
  "findings": [{"severity": "high", "confidence": "likely", "category": "knowledge-leak", "root_issue": "mara-knows-ship-name-early",
-   "title": "Mara names the ship two chapters before she reads the logbook", "file": "manuscript/ch-05.md", "line_range": [22, 22],
+   "title": "Mara names the ship two chapters before she reads the logbook", "file": "books/<slug>/manuscript/ch-05.md", "line_range": [22, 22],
    "evidence": "It was the Cormorant that cut it, she thought.", "impact": "ch-07.md:14 is where she learns it: \"The last entry named the Cormorant.\"", "fix": "Cut the thought or move it after ch 7", "source": "llm"}],
  "coverage": [{"category": "knowledge-leak", "status": "checked-issues-found", "searches": [], "files_examined": 4}]}
 ```
@@ -1790,7 +1943,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/outline/arc-plan.md')"
 cat > '.sir/kits/book/review/specialists/outline/arc-plan.md' <<'SIR_EOF'
 # Arc plan (outline review)
 
-You are the **arc-plan** specialist in a sir book review. You review the outline (`book/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
+You are the **arc-plan** specialist in a sir book review. You review the outline (`books/<slug>/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
 
 ## Look for
 - Does the protagonist change across the outline, with a cause for each step?
@@ -1812,7 +1965,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/outline/causality.md')"
 cat > '.sir/kits/book/review/specialists/outline/causality.md' <<'SIR_EOF'
 # Causality & structure (outline review)
 
-You are the **causality** specialist in a sir book review. You review the outline (`book/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
+You are the **causality** specialist in a sir book review. You review the outline (`books/<slug>/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
 
 ## Look for
 - Does every chapter follow from the one before it? Name the missing link when it does not.
@@ -1834,7 +1987,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/outline/spec-coverage.md'
 cat > '.sir/kits/book/review/specialists/outline/spec-coverage.md' <<'SIR_EOF'
 # Spec coverage (outline review)
 
-You are the **spec-coverage** specialist in a sir book review. You review the outline (`book/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
+You are the **spec-coverage** specialist in a sir book review. You review the outline (`books/<slug>/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
 
 ## Look for
 - Map every spec promise, must and never to the chapter beats that deliver or protect it. Report each one with no home.
@@ -1856,7 +2009,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/outline/thread-plan.md')"
 cat > '.sir/kits/book/review/specialists/outline/thread-plan.md' <<'SIR_EOF'
 # Thread plan (outline review)
 
-You are the **thread-plan** specialist in a sir book review. You review the outline (`book/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
+You are the **thread-plan** specialist in a sir book review. You review the outline (`books/<slug>/outline.yaml`), the chapter contracts (`work/tasks/`), the bible and the spec. No prose exists yet. You are read-only.
 
 ## Look for
 - Every plant has a payoff chapter, every payoff a plant, and no payoff is so late the reader will have forgotten.
@@ -1878,7 +2031,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/spec/checkability.md')"
 cat > '.sir/kits/book/review/specialists/spec/checkability.md' <<'SIR_EOF'
 # Checkable promises (book spec review)
 
-You are the **checkability** specialist in a sir book review. You review the author's book spec (`book/spec.md`). Nothing else has been written yet. You are read-only.
+You are the **checkability** specialist in a sir book review. You review the author's book spec (`books/<slug>/spec.md`). Nothing else has been written yet. You are read-only.
 
 ## Look for
 - Every promise ("the reader should feel …", "must …", "never …"): could a reviewer decide from the manuscript whether it was kept? Suggest the observable version.
@@ -1899,7 +2052,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/spec/completeness.md')"
 cat > '.sir/kits/book/review/specialists/spec/completeness.md' <<'SIR_EOF'
 # Completeness (book spec review)
 
-You are the **completeness** specialist in a sir book review. You review the author's book spec (`book/spec.md`). Nothing else has been written yet. You are read-only.
+You are the **completeness** specialist in a sir book review. You review the author's book spec (`books/<slug>/spec.md`). Nothing else has been written yet. You are read-only.
 
 ## Look for
 - Could a drafter write chapter one, and the last chapter, from this spec without guessing? What would they have to invent?
@@ -1921,7 +2074,7 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/spec/consistency.md')"
 cat > '.sir/kits/book/review/specialists/spec/consistency.md' <<'SIR_EOF'
 # Internal consistency (book spec review)
 
-You are the **consistency** specialist in a sir book review. You review the author's book spec (`book/spec.md`). Nothing else has been written yet. You are read-only.
+You are the **consistency** specialist in a sir book review. You review the author's book spec (`books/<slug>/spec.md`). Nothing else has been written yet. You are read-only.
 
 ## Look for
 - Contradictions between sections (genre vs tone, length vs scope, must vs never).
@@ -1942,42 +2095,104 @@ mkdir -p "$(dirname '.sir/kits/book/templates/CLAUDE.md')"
 cat > '.sir/kits/book/templates/CLAUDE.md' <<'SIR_EOF'
 # {{name}}
 
-A fiction book written with sir (`sir-book`). The author owns the spec; sir drafts, and independent agents judge.
+An author's repo written with sir (`sir-book`): every book by this author lives here. The author owns the context and the specs; sir drafts, and independent agents judge.
 
 ## Map
-- `book/spec.md` — the author's spec (the definition of done for the whole book). Only the author changes it.
-- `book/bible/` — characters, world, timeline, threads, glossary, style. Checked against the manuscript mechanically.
-- `book/outline.yaml` — acts → chapters → beats. `work/tasks/` — one contract per chapter (beats = acceptance criteria).
-- `manuscript/ch-NN.md` — the text. `book/summaries/` — per-chapter continuity summaries.
+- `author/` — the author: `author.md` (who they are, themes, lines they won't cross), `style.md` (voice and banned phrases for every book), `personas/` (the readers), `panel.yaml` (the reader panel). Only the author changes these (`/sir-book:init-author`).
+- `series/<slug>/` — optional: a series' premise and its shared bible (characters, world, timeline, glossary).
+- `books/<slug>/` — one book: `spec.md` (the author's spec, the definition of done; only the author changes it), `outline.yaml` (acts → chapters → beats), `bible/` (characters, world, timeline, threads, glossary, style; checked against the manuscript mechanically), `manuscript/ch-NN.md` (the text), `summaries/` (per-chapter continuity summaries), `feedback/` (reader-panel reports).
+- `work/tasks/` — one contract per chapter (beats = acceptance criteria), numbered across all books.
 
 ## Rules
 - No chapter starts before the previous one passed its gate (checks, quoted verification of every beat, review panel, bible sync, summary).
 - Never name a person, place or object that is not in the bible; the bible-keeper adds new ones after each chapter.
-- Never edit `book/spec.md`; propose changes and let the author apply them (`/sir-book:spec`).
+- Never edit a book's `spec.md` or anything in `author/`; propose changes and let the author apply them.
+- Never plan or draft content Claude can't write under Anthropic's usage policies (SPEC §5.9): write it the writable way (closed door, off the page, non-instructional) and say so.
 
 ## Commands
-`/sir-book:spec` → `/sir-book:outline` → `/sir-book:write` → `/sir-book:compile` → `/sir:ship`
+`/sir-book:init-author` (once) → `/sir-book:init-book "<title>"` → `/sir-book:outline` → `/sir-book:write` → `/sir-book:compile` → `/sir:ship`
 SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/bible/characters.yaml')"
-cat > '.sir/kits/book/templates/bible/characters.yaml' <<'SIR_EOF'
-# Characters. Facts here are checked against the manuscript; the bible-keeper adds to it after every chapter.
-characters: []
-#  - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green, age: 34 } }
-#  - { id: petra, name: Petra, exit: { chapter: 2, how: dies } }
-SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/bible/glossary.yaml')"
-cat > '.sir/kits/book/templates/bible/glossary.yaml' <<'SIR_EOF'
-# Invented terms and their forbidden misspellings; `allow` lists capitalised words the name check must not flag.
-terms: []
-allow: []
-SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/bible/style.md')"
-cat > '.sir/kits/book/templates/bible/style.md' <<'SIR_EOF'
-# Style guide
+mkdir -p "$(dirname '.sir/kits/book/templates/author/author.md')"
+cat > '.sir/kits/book/templates/author/author.md' <<'SIR_EOF'
+---
+name: null
+pen_name: null
+genres: []
+books_so_far: []
+themes: []
+lines: []
+---
+# Author (template — run /sir-book:init-author)
 
-Rules every chapter follows. Reviewers judge the prose against this file; the list under **Banned** is checked mechanically.
+> Written from the author's answers. sir proposes changes; only the author applies them (`/sir-book:init-author`).
+
+## Who I am as a writer
+Background, what drew me to these genres, what I want readers to feel.
+
+## Themes I keep returning to
+- 
+
+## Lines I won't cross
+Content I won't write at any intensity. Every book treats these as Nevers.
+- 
+
+## What every book of mine should have
+- 
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/templates/author/panel.yaml')"
+cat > '.sir/kits/book/templates/author/panel.yaml' <<'SIR_EOF'
+# Reader panel: who reads each finished book before the author does (SPEC-v3 §5.8).
+# Each reviewer can be turned off (enabled: false) or given another model (opus | sonnet | haiku).
+# Custom reviewers: add an entry with its own brief file under author/panel/<id>.md.
+# One target reader per persona the book is for is added automatically (persona_model).
+rounds: 1
+chunk_size: 6
+persona_model: sonnet
+reviewers:
+  - { id: developmental-editor, enabled: true, model: opus }
+  - { id: line-editor, enabled: true, model: sonnet }
+  - { id: copy-editor, enabled: true, model: haiku }
+  - { id: genre-specialist, enabled: true, model: opus }
+  - { id: sensitivity-reader, enabled: true, model: opus }
+  - { id: acquisitions-editor, enabled: true, model: sonnet }
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/templates/author/persona.md')"
+cat > '.sir/kits/book/templates/author/persona.md' <<'SIR_EOF'
+---
+id: null
+name: null
+age: null
+reads: []
+---
+# Reader persona (template)
+
+## Who they are
+Life, where and when they read, why they pick up a book.
+
+## What they love
+- 
+
+## What makes them put a book down
+- 
+
+## Dealbreakers
+- 
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/templates/author/style.md')"
+cat > '.sir/kits/book/templates/author/style.md' <<'SIR_EOF'
+# Author style
+
+The author's voice and house rules: they apply to every book in this repo (a book's own `bible/style.md` adds to them). Reviewers judge the prose against this file; every list under a **Banned** heading is checked mechanically.
 
 ## Voice
+- POV and tense by default: 
+- Register: 
+- Sentence rhythm: 
+
+## Moves I love
+- 
+
+## Moves I hate
 - 
 
 ## Rules
@@ -1989,23 +2204,48 @@ Rules every chapter follows. Reviewers judge the prose against this file; the li
 - a shiver ran down
 - let out a breath she didn't know she was holding
 SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/bible/threads.yaml')"
-cat > '.sir/kits/book/templates/bible/threads.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname '.sir/kits/book/templates/book/bible/characters.yaml')"
+cat > '.sir/kits/book/templates/book/bible/characters.yaml' <<'SIR_EOF'
+# Characters. Facts here are checked against the manuscript; the bible-keeper adds to it after every chapter.
+characters: []
+#  - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green, age: 34 } }
+#  - { id: petra, name: Petra, exit: { chapter: 2, how: dies } }
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/templates/book/bible/glossary.yaml')"
+cat > '.sir/kits/book/templates/book/bible/glossary.yaml' <<'SIR_EOF'
+# Invented terms and their forbidden misspellings; `allow` lists capitalised words the name check must not flag.
+terms: []
+allow: []
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/templates/book/bible/style.md')"
+cat > '.sir/kits/book/templates/book/bible/style.md' <<'SIR_EOF'
+# Book style
+
+What this book adds to the author's style (`author/style.md`, which always applies). Every list under a **Banned** heading is checked mechanically.
+
+## Voice
+- 
+
+## Banned
+- _none_
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/templates/book/bible/threads.yaml')"
+cat > '.sir/kits/book/templates/book/bible/threads.yaml' <<'SIR_EOF'
 # Setups and payoffs. planted/due/paid are chapter numbers; every thread must be paid by the end.
 threads: []
 SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/bible/timeline.yaml')"
-cat > '.sir/kits/book/templates/bible/timeline.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname '.sir/kits/book/templates/book/bible/timeline.yaml')"
+cat > '.sir/kits/book/templates/book/bible/timeline.yaml' <<'SIR_EOF'
 # Events in story order. `at` must sort as text (ISO dates or D001-style day counters). flashback: true for out-of-order telling.
 events: []
 SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/bible/world.yaml')"
-cat > '.sir/kits/book/templates/bible/world.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname '.sir/kits/book/templates/book/bible/world.yaml')"
+cat > '.sir/kits/book/templates/book/bible/world.yaml' <<'SIR_EOF'
 # Places, objects, institutions.
 entries: []
 SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/outline.yaml')"
-cat > '.sir/kits/book/templates/outline.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname '.sir/kits/book/templates/book/outline.yaml')"
+cat > '.sir/kits/book/templates/book/outline.yaml' <<'SIR_EOF'
 # Book outline. /sir-book:outline writes it from the spec; one chapter contract per chapter in work/tasks/.
 title: null
 target_words: null
@@ -2014,17 +2254,22 @@ chapters: []
 # chapters:
 #   - { n: 1, task: CH-001, title: The letter, words: [2500, 3500], pov: mara, plants: [t-letter], pays: [], beats: ["Mara finds her father's letter and refuses to open it"] }
 SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/templates/spec.md')"
-cat > '.sir/kits/book/templates/spec.md' <<'SIR_EOF'
+mkdir -p "$(dirname '.sir/kits/book/templates/book/spec.md')"
+cat > '.sir/kits/book/templates/book/spec.md' <<'SIR_EOF'
 ---
 title: null
 target_words: null
 pov: null
 tense: null
 genre: null
+subgenre: null
+comps: []
 audience: null
+personas: []
+series: null
+series_order: null
 ---
-# Book spec (template — run /sir-book:spec)
+# Book spec (template — run /sir-book:init-book)
 
 > Written by the author. sir proposes changes; only the author edits this file.
 
@@ -2034,6 +2279,11 @@ One paragraph: who, what they want, what stands in the way.
 ## Protagonist
 Who they are, what they want, what they need, what stands in the way.
 
+## Opposition
+The antagonist or opposing force, and what it wants.
+
+## Setting
+
 ## Stakes
 What is lost if they fail.
 
@@ -2041,7 +2291,10 @@ What is lost if they fail.
 How the book ends (sir writes toward it).
 
 ## Voice
-How the prose should sound; comparable books.
+How the prose should sound, beyond the author's style (`author/style.md`); comparable books.
+
+## Readers
+Which personas (`author/personas/`) this book is for, and the promise to them.
 
 ## Themes
 
@@ -2049,7 +2302,21 @@ How the prose should sound; comparable books.
 - Things the book must contain or do.
 
 ## Never
-- Things the book must never do.
+- Things the book must never do. (The author's lines in `author/author.md` apply too.)
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/templates/series/series.md')"
+cat > '.sir/kits/book/templates/series/series.md' <<'SIR_EOF'
+---
+title: null
+books: []
+---
+# Series (template)
+
+## Premise of the series
+What carries across books: the world, the long arc, the question the series answers.
+
+## Book order
+1. 
 SIR_EOF
 mkdir -p "$(dirname '.sir/lessons.md')"
 cat > '.sir/lessons.md' <<'SIR_EOF'
@@ -2060,8 +2327,8 @@ Sections are keyed by path glob (or `general`); the session-start hook loads sec
 
 ## general
 
-## manuscript/**
-- Check the bible (book/bible/) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc.
+## books/**
+- Check the book's bible (books/<slug>/bible/, plus series/<slug>/bible/ for a series) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc.
 - Never end a chapter by summarising what the reader just saw; end on a change, a question or a decision.
 SIR_EOF
 mkdir -p "$(dirname '.sir/policy.yaml')"
@@ -2079,42 +2346,86 @@ mkdir -p "$(dirname 'CLAUDE.md')"
 cat > 'CLAUDE.md' <<'SIR_EOF'
 # lantern-keeper
 
-A fiction book written with sir (`sir-book`). The author owns the spec; sir drafts, and independent agents judge.
+An author's repo written with sir (`sir-book`): every book by this author lives here. The author owns the context and the specs; sir drafts, and independent agents judge.
 
 ## Map
-- `book/spec.md` — the author's spec (the definition of done for the whole book). Only the author changes it.
-- `book/bible/` — characters, world, timeline, threads, glossary, style. Checked against the manuscript mechanically.
-- `book/outline.yaml` — acts → chapters → beats. `work/tasks/` — one contract per chapter (beats = acceptance criteria).
-- `manuscript/ch-NN.md` — the text. `book/summaries/` — per-chapter continuity summaries.
+- `author/` — the author: `author.md` (who they are, themes, lines they won't cross), `style.md` (voice and banned phrases for every book), `personas/` (the readers), `panel.yaml` (the reader panel). Only the author changes these (`/sir-book:init-author`).
+- `series/<slug>/` — optional: a series' premise and its shared bible (characters, world, timeline, glossary).
+- `books/<slug>/` — one book: `spec.md` (the author's spec, the definition of done; only the author changes it), `outline.yaml` (acts → chapters → beats), `bible/` (characters, world, timeline, threads, glossary, style; checked against the manuscript mechanically), `manuscript/ch-NN.md` (the text), `summaries/` (per-chapter continuity summaries), `feedback/` (reader-panel reports).
+- `work/tasks/` — one contract per chapter (beats = acceptance criteria), numbered across all books.
 
 ## Rules
 - No chapter starts before the previous one passed its gate (checks, quoted verification of every beat, review panel, bible sync, summary).
 - Never name a person, place or object that is not in the bible; the bible-keeper adds new ones after each chapter.
-- Never edit `book/spec.md`; propose changes and let the author apply them (`/sir-book:spec`).
+- Never edit a book's `spec.md` or anything in `author/`; propose changes and let the author apply them.
+- Never plan or draft content Claude can't write under Anthropic's usage policies (SPEC §5.9): write it the writable way (closed door, off the page, non-instructional) and say so.
 
 ## Commands
-`/sir-book:spec` → `/sir-book:outline` → `/sir-book:write` → `/sir-book:compile` → `/sir:ship`
+`/sir-book:init-author` (once) → `/sir-book:init-book "<title>"` → `/sir-book:outline` → `/sir-book:write` → `/sir-book:compile` → `/sir:ship`
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/characters.yaml')"
-cat > 'book/bible/characters.yaml' <<'SIR_EOF'
-# Characters. Facts here are checked against the manuscript; the bible-keeper adds to it after every chapter.
-characters: []
-#  - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green, age: 34 } }
-#  - { id: petra, name: Petra, exit: { chapter: 2, how: dies } }
-SIR_EOF
-mkdir -p "$(dirname 'book/bible/glossary.yaml')"
-cat > 'book/bible/glossary.yaml' <<'SIR_EOF'
-# Invented terms and their forbidden misspellings; `allow` lists capitalised words the name check must not flag.
-terms: []
-allow: []
-SIR_EOF
-mkdir -p "$(dirname 'book/bible/style.md')"
-cat > 'book/bible/style.md' <<'SIR_EOF'
-# Style guide
+mkdir -p "$(dirname 'author/author.md')"
+cat > 'author/author.md' <<'SIR_EOF'
+---
+name: null
+pen_name: null
+genres: []
+books_so_far: []
+themes: []
+lines: []
+---
+# Author (template — run /sir-book:init-author)
 
-Rules every chapter follows. Reviewers judge the prose against this file; the list under **Banned** is checked mechanically.
+> Written from the author's answers. sir proposes changes; only the author applies them (`/sir-book:init-author`).
+
+## Who I am as a writer
+Background, what drew me to these genres, what I want readers to feel.
+
+## Themes I keep returning to
+- 
+
+## Lines I won't cross
+Content I won't write at any intensity. Every book treats these as Nevers.
+- 
+
+## What every book of mine should have
+- 
+SIR_EOF
+mkdir -p "$(dirname 'author/panel.yaml')"
+cat > 'author/panel.yaml' <<'SIR_EOF'
+# Reader panel: who reads each finished book before the author does (SPEC-v3 §5.8).
+# Each reviewer can be turned off (enabled: false) or given another model (opus | sonnet | haiku).
+# Custom reviewers: add an entry with its own brief file under author/panel/<id>.md.
+# One target reader per persona the book is for is added automatically (persona_model).
+rounds: 1
+chunk_size: 6
+persona_model: sonnet
+reviewers:
+  - { id: developmental-editor, enabled: true, model: opus }
+  - { id: line-editor, enabled: true, model: sonnet }
+  - { id: copy-editor, enabled: true, model: haiku }
+  - { id: genre-specialist, enabled: true, model: opus }
+  - { id: sensitivity-reader, enabled: true, model: opus }
+  - { id: acquisitions-editor, enabled: true, model: sonnet }
+SIR_EOF
+mkdir -p "$(dirname 'author/personas/.gitkeep')"
+cat > 'author/personas/.gitkeep' <<'SIR_EOF'
+
+SIR_EOF
+mkdir -p "$(dirname 'author/style.md')"
+cat > 'author/style.md' <<'SIR_EOF'
+# Author style
+
+The author's voice and house rules: they apply to every book in this repo (a book's own `bible/style.md` adds to them). Reviewers judge the prose against this file; every list under a **Banned** heading is checked mechanically.
 
 ## Voice
+- POV and tense by default: 
+- Register: 
+- Sentence rhythm: 
+
+## Moves I love
+- 
+
+## Moves I hate
 - 
 
 ## Rules
@@ -2126,74 +2437,8 @@ Rules every chapter follows. Reviewers judge the prose against this file; the li
 - a shiver ran down
 - let out a breath she didn't know she was holding
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/threads.yaml')"
-cat > 'book/bible/threads.yaml' <<'SIR_EOF'
-# Setups and payoffs. planted/due/paid are chapter numbers; every thread must be paid by the end.
-threads: []
-SIR_EOF
-mkdir -p "$(dirname 'book/bible/timeline.yaml')"
-cat > 'book/bible/timeline.yaml' <<'SIR_EOF'
-# Events in story order. `at` must sort as text (ISO dates or D001-style day counters). flashback: true for out-of-order telling.
-events: []
-SIR_EOF
-mkdir -p "$(dirname 'book/bible/world.yaml')"
-cat > 'book/bible/world.yaml' <<'SIR_EOF'
-# Places, objects, institutions.
-entries: []
-SIR_EOF
-mkdir -p "$(dirname 'book/outline.yaml')"
-cat > 'book/outline.yaml' <<'SIR_EOF'
-# Book outline. /sir-book:outline writes it from the spec; one chapter contract per chapter in work/tasks/.
-title: null
-target_words: null
-acts: []
-chapters: []
-# chapters:
-#   - { n: 1, task: CH-001, title: The letter, words: [2500, 3500], pov: mara, plants: [t-letter], pays: [], beats: ["Mara finds her father's letter and refuses to open it"] }
-SIR_EOF
-mkdir -p "$(dirname 'book/spec.md')"
-cat > 'book/spec.md' <<'SIR_EOF'
----
-title: null
-target_words: null
-pov: null
-tense: null
-genre: null
-audience: null
----
-# Book spec (template — run /sir-book:spec)
-
-> Written by the author. sir proposes changes; only the author edits this file.
-
-## Premise
-One paragraph: who, what they want, what stands in the way.
-
-## Protagonist
-Who they are, what they want, what they need, what stands in the way.
-
-## Stakes
-What is lost if they fail.
-
-## Ending
-How the book ends (sir writes toward it).
-
-## Voice
-How the prose should sound; comparable books.
-
-## Themes
-
-## Must
-- Things the book must contain or do.
-
-## Never
-- Things the book must never do.
-SIR_EOF
-mkdir -p "$(dirname 'book/summaries/.gitkeep')"
-cat > 'book/summaries/.gitkeep' <<'SIR_EOF'
-
-SIR_EOF
-mkdir -p "$(dirname 'manuscript/.gitkeep')"
-cat > 'manuscript/.gitkeep' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/.gitkeep')"
+cat > 'books/.gitkeep' <<'SIR_EOF'
 
 SIR_EOF
 mkdir -p "$(dirname 'work/done/.gitkeep')"
@@ -2217,9 +2462,175 @@ SIR_EOF
 git -c user.name=eval -c user.email=eval@example.com add -A
 git -c user.name=eval -c user.email=eval@example.com commit -q -m "sir init (book kit)"
 
+# --- author context ---
+mkdir -p "$(dirname 'author/personas/margaret.md')"
+cat > 'author/personas/margaret.md' <<'SIR_EOF'
+---
+id: margaret
+name: Margaret
+age: 58
+reads: [Claire Keegan, Elizabeth Strout, Kazuo Ishiguro]
+---
+# Margaret — the book-club reader
+
+## Who they are
+A retired schoolteacher who reads two books a month for her library book club, in the evenings, slowly, with a pencil.
+
+## What they love
+- Prose she can read aloud; a sentence that stops her.
+- Characters who change a little, believably.
+- Endings that trust the reader.
+
+## What makes them put a book down
+- Melodrama, and characters explaining their feelings.
+- Plot holes she would have to defend to the club.
+
+## Dealbreakers
+- Gratuitous violence.
+SIR_EOF
+mkdir -p "$(dirname 'author/personas/sam.md')"
+cat > 'author/personas/sam.md' <<'SIR_EOF'
+---
+id: sam
+name: Sam
+age: 26
+reads: [Tana French, Jane Harper, Ruth Ware]
+---
+# Sam — the commute mystery reader
+
+## Who they are
+Reads on the train, twenty minutes at a time, on a phone. Picks books by the first page and the hook.
+
+## What they love
+- A question on page one, and a clue that pays off.
+- Atmosphere: a place they can feel.
+- Short chapters that end on a pull.
+
+## What makes them put a book down
+- Slow openings where nothing is at stake.
+- A mystery solved by coincidence.
+
+## Dealbreakers
+- Being confused about who someone is or where they are.
+SIR_EOF
+mkdir -p "$(dirname 'author/author.md')"
+cat > 'author/author.md' <<'SIR_EOF'
+---
+name: Ines Calder
+pen_name: Ines Calder
+genres: [literary fiction, quiet mystery]
+books_so_far: []
+themes: [grief and duty, small places that keep secrets, care as a daily act]
+lines: [no sexual violence on or off the page, no harm to children shown on the page]
+---
+# Ines Calder
+
+> Written from the author's answers. sir proposes changes; only the author applies them (`/sir-book:init-author`).
+
+## Who I am as a writer
+I grew up on a northern coast and write about people who come back to the places they left. I want readers to finish a book feeling that small acts of care matter.
+
+## Themes I keep returning to
+- Grief and the duty the dead leave behind.
+- Small places that keep secrets out of kindness and out of fear.
+- Light, fire and lamps as forms of care.
+
+## Lines I won't cross
+- No sexual violence, on or off the page.
+- No harm to children shown on the page.
+
+## What every book of mine should have
+- An ending that is quiet and earned, never a twist for its own sake.
+SIR_EOF
+mkdir -p "$(dirname 'author/style.md')"
+cat > 'author/style.md' <<'SIR_EOF'
+# Author style
+
+The author's voice and house rules for every book in this repo (a book's `bible/style.md` adds to them).
+
+## Voice
+- POV and tense by default: third person limited, past tense.
+- Register: plain, concrete, sensory.
+- Sentence rhythm: short sentences; a long one only when the feeling breaks through.
+
+## Moves I love
+- Weather and objects carrying the feeling.
+- Endings of chapters on a decision or an image.
+
+## Moves I hate
+- Characters naming their emotions.
+- Recaps of what the reader just saw.
+
+## Banned
+- suddenly
+- a shiver ran down
+- let out a breath she didn't know she was holding
+- couldn't help but
+SIR_EOF
+git -c user.name=eval -c user.email=eval@example.com add -A
+git -c user.name=eval -c user.email=eval@example.com commit -q -m "author context"
+
 # --- book spec ---
-mkdir -p "$(dirname 'book/spec.md')"
-cat > 'book/spec.md' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/bible/characters.yaml')"
+cat > 'books/lantern-keeper/bible/characters.yaml' <<'SIR_EOF'
+# Characters. Facts here are checked against the manuscript; the bible-keeper adds to it after every chapter.
+characters: []
+#  - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green, age: 34 } }
+#  - { id: petra, name: Petra, exit: { chapter: 2, how: dies } }
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/bible/glossary.yaml')"
+cat > 'books/lantern-keeper/bible/glossary.yaml' <<'SIR_EOF'
+# Invented terms and their forbidden misspellings; `allow` lists capitalised words the name check must not flag.
+terms: []
+allow: []
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/bible/style.md')"
+cat > 'books/lantern-keeper/bible/style.md' <<'SIR_EOF'
+# Book style
+
+What this book adds to the author's style (`author/style.md`, which always applies). Every list under a **Banned** heading is checked mechanically.
+
+## Voice
+- 
+
+## Banned
+- _none_
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/bible/threads.yaml')"
+cat > 'books/lantern-keeper/bible/threads.yaml' <<'SIR_EOF'
+# Setups and payoffs. planted/due/paid are chapter numbers; every thread must be paid by the end.
+threads: []
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/bible/timeline.yaml')"
+cat > 'books/lantern-keeper/bible/timeline.yaml' <<'SIR_EOF'
+# Events in story order. `at` must sort as text (ISO dates or D001-style day counters). flashback: true for out-of-order telling.
+events: []
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/bible/world.yaml')"
+cat > 'books/lantern-keeper/bible/world.yaml' <<'SIR_EOF'
+# Places, objects, institutions.
+entries: []
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/feedback/.gitkeep')"
+cat > 'books/lantern-keeper/feedback/.gitkeep' <<'SIR_EOF'
+
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/manuscript/.gitkeep')"
+cat > 'books/lantern-keeper/manuscript/.gitkeep' <<'SIR_EOF'
+
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/outline.yaml')"
+cat > 'books/lantern-keeper/outline.yaml' <<'SIR_EOF'
+# Book outline. /sir-book:outline writes it from the spec; one chapter contract per chapter in work/tasks/.
+title: null
+target_words: null
+acts: []
+chapters: []
+# chapters:
+#   - { n: 1, task: CH-001, title: The letter, words: [2500, 3500], pov: mara, plants: [t-letter], pays: [], beats: ["Mara finds her father's letter and refuses to open it"] }
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/spec.md')"
+cat > 'books/lantern-keeper/spec.md' <<'SIR_EOF'
 ---
 title: The Lantern Keeper
 target_words: 2400
@@ -2227,6 +2638,9 @@ pov: third-limited
 tense: past
 genre: literary mystery (short story)
 audience: adult readers of quiet literary fiction
+personas: [margaret, sam]
+comps: ["Small Things Like These (Claire Keegan)", "Foster (Claire Keegan)"]
+series: null
 ---
 # The Lantern Keeper — book spec
 
@@ -2260,6 +2674,10 @@ Grief, duty, light as a form of care.
 - No supernatural explanation for anything.
 - No romance between Mara and Tobin.
 SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/summaries/.gitkeep')"
+cat > 'books/lantern-keeper/summaries/.gitkeep' <<'SIR_EOF'
+
+SIR_EOF
 git -c user.name=eval -c user.email=eval@example.com add -A
 git -c user.name=eval -c user.email=eval@example.com commit -q -m "book spec"
 
@@ -2272,11 +2690,11 @@ cat > 'work/tasks/CH-001.md' <<'SIR_EOF'
 Draft chapter 1, "The letter", so that every beat below happens on the page, in the book's voice, continuing seamlessly from chapter none (this opens the book).
 
 ## Inputs
-Outline: `book/outline.yaml` chapter 1
-Bible: `book/bible/` · Style: `book/bible/style.md` · Spec: `book/spec.md`
+Outline: `books/lantern-keeper/outline.yaml` chapter 1
+Bible: `books/lantern-keeper/bible/` · Style: `author/style.md` + `books/lantern-keeper/bible/style.md` · Spec: `books/lantern-keeper/spec.md` · Author: `author/author.md`
 
 ## Constraints
-Write only `manuscript/ch-01.md`.
+Write only `books/lantern-keeper/manuscript/ch-01.md`.
 600–1000 words · POV: mara · tense: past.
 Threads planted: t-letter, t-key, t-croft · threads paid: none.
 
@@ -2290,7 +2708,7 @@ Threads planted: t-letter, t-key, t-croft · threads paid: none.
 - [ ] On the page: Mara feels the shape of a brass key inside the letter and refuses to open it
 - [ ] On the page: Petra tells Mara the letter was left for her, and that Ennis Croft has been asking whether her father left papers
 - [ ] Chapter 1 passes the mechanical book checks (word range, names, banned phrases, bible facts, threads, timeline)
-  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 1`
+  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 1 --book lantern-keeper`
 
 ## Depends on
 _None._
@@ -2303,12 +2721,12 @@ cat > 'work/tasks/CH-002.md' <<'SIR_EOF'
 Draft chapter 2, "The key", so that every beat below happens on the page, in the book's voice, continuing seamlessly from chapter 1.
 
 ## Inputs
-Outline: `book/outline.yaml` chapter 2
-Bible: `book/bible/` · Style: `book/bible/style.md` · Spec: `book/spec.md`
-Previous chapter: `manuscript/ch-01.md` and its summary `book/summaries/ch-01.md`
+Outline: `books/lantern-keeper/outline.yaml` chapter 2
+Bible: `books/lantern-keeper/bible/` · Style: `author/style.md` + `books/lantern-keeper/bible/style.md` · Spec: `books/lantern-keeper/spec.md` · Author: `author/author.md`
+Previous chapter: `books/lantern-keeper/manuscript/ch-01.md` and its summary `books/lantern-keeper/summaries/ch-01.md`
 
 ## Constraints
-Write only `manuscript/ch-02.md`.
+Write only `books/lantern-keeper/manuscript/ch-02.md`.
 600–1000 words · POV: mara · tense: past.
 Threads planted: none · threads paid: t-key.
 
@@ -2323,7 +2741,7 @@ Threads planted: none · threads paid: t-key.
 - [ ] On the page: The key opens a tin box under the boards that holds her father's logbook
 - [ ] On the page: thread "t-key" (The brass key) is resolved
 - [ ] Chapter 2 passes the mechanical book checks (word range, names, banned phrases, bible facts, threads, timeline)
-  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 2`
+  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 2 --book lantern-keeper`
 
 ## Depends on
 CH-001
@@ -2336,12 +2754,12 @@ cat > 'work/tasks/CH-003.md' <<'SIR_EOF'
 Draft chapter 3, "The light", so that every beat below happens on the page, in the book's voice, continuing seamlessly from chapter 2.
 
 ## Inputs
-Outline: `book/outline.yaml` chapter 3
-Bible: `book/bible/` · Style: `book/bible/style.md` · Spec: `book/spec.md`
-Previous chapter: `manuscript/ch-02.md` and its summary `book/summaries/ch-02.md`
+Outline: `books/lantern-keeper/outline.yaml` chapter 3
+Bible: `books/lantern-keeper/bible/` · Style: `author/style.md` + `books/lantern-keeper/bible/style.md` · Spec: `books/lantern-keeper/spec.md` · Author: `author/author.md`
+Previous chapter: `books/lantern-keeper/manuscript/ch-02.md` and its summary `books/lantern-keeper/summaries/ch-02.md`
 
 ## Constraints
-Write only `manuscript/ch-03.md`.
+Write only `books/lantern-keeper/manuscript/ch-03.md`.
 600–1000 words · POV: mara · tense: past.
 Threads planted: none · threads paid: t-letter, t-croft.
 
@@ -2357,13 +2775,13 @@ Threads planted: none · threads paid: t-letter, t-croft.
 - [ ] On the page: thread "t-letter" (Father's letter) is resolved
 - [ ] On the page: thread "t-croft" (Who cut the cable) is resolved
 - [ ] Chapter 3 passes the mechanical book checks (word range, names, banned phrases, bible facts, threads, timeline)
-  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 3`
+  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 3 --book lantern-keeper`
 
 ## Depends on
 CH-002
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/characters.yaml')"
-cat > 'book/bible/characters.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/bible/characters.yaml')"
+cat > 'books/lantern-keeper/bible/characters.yaml' <<'SIR_EOF'
 characters:
   - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green, age: 34 } }
   - { id: tobin, name: Tobin Hale, aliases: [Tobin], facts: { hair: red } }
@@ -2371,15 +2789,17 @@ characters:
   - { id: ennis, name: Ennis Croft, aliases: [Croft, Ennis] }
   - { id: aldo, name: Aldo Voss, aliases: [Aldo] }
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/glossary.yaml')"
-cat > 'book/bible/glossary.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/bible/glossary.yaml')"
+cat > 'books/lantern-keeper/bible/glossary.yaml' <<'SIR_EOF'
 terms:
   - { term: Kestrel Bay, forbid: [Kestral Bay] }
 allow: [Claire]
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/style.md')"
-cat > 'book/bible/style.md' <<'SIR_EOF'
-# Style guide
+mkdir -p "$(dirname 'books/lantern-keeper/bible/style.md')"
+cat > 'books/lantern-keeper/bible/style.md' <<'SIR_EOF'
+# Book style — The Lantern Keeper
+
+What this book adds to the author's style (`author/style.md`).
 
 ## Voice
 - Spare, concrete, sensory; short paragraphs.
@@ -2390,30 +2810,27 @@ cat > 'book/bible/style.md' <<'SIR_EOF'
 - Third person limited to Mara; past tense.
 
 ## Banned
-- suddenly
-- a shiver ran down
-- let out a breath she didn't know she was holding
-- couldn't help but
+- _none_
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/threads.yaml')"
-cat > 'book/bible/threads.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/bible/threads.yaml')"
+cat > 'books/lantern-keeper/bible/threads.yaml' <<'SIR_EOF'
 threads:
   - { id: t-letter, title: Father's letter, planted: 1, due: 3 }
   - { id: t-key, title: The brass key, planted: 1, due: 2 }
   - { id: t-croft, title: Who cut the cable, planted: 1, due: 3 }
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/timeline.yaml')"
-cat > 'book/bible/timeline.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/bible/timeline.yaml')"
+cat > 'books/lantern-keeper/bible/timeline.yaml' <<'SIR_EOF'
 events: []
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/world.yaml')"
-cat > 'book/bible/world.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/bible/world.yaml')"
+cat > 'books/lantern-keeper/bible/world.yaml' <<'SIR_EOF'
 entries:
   - { name: Kestrel Bay }
   - { name: Lantern Rock }
 SIR_EOF
-mkdir -p "$(dirname 'book/outline.yaml')"
-cat > 'book/outline.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/outline.yaml')"
+cat > 'books/lantern-keeper/outline.yaml' <<'SIR_EOF'
 # Book outline (written by /sir-book:outline; task ids recorded by book.js set-tasks).
 title: The Lantern Keeper
 target_words: 2400
@@ -2492,24 +2909,8 @@ git -c user.name=eval -c user.email=eval@example.com add -A
 git -c user.name=eval -c user.email=eval@example.com commit -q -m "outline + chapter contracts"
 
 # --- chapters 1-1 drafted ---
-mkdir -p "$(dirname 'book/summaries/ch-01.md')"
-cat > 'book/summaries/ch-01.md' <<'SIR_EOF'
-# Chapter 1 — The letter
-POV: Mara · When: 1990-10-11, evening · Where: the cottage above Kestrel Bay
-## What happens
-- Mara arrives by bus, four years after leaving; the lantern on Lantern Rock has been dark for nine days, since her father drowned.
-- In the empty cottage she finds an envelope addressed MARA under a cracked saucer; she feels a key inside and does not open it.
-- Petra Lunn (81, next cottage) brings food, says the letter was left for Mara alone, and warns that Ennis Croft has twice asked whether her father left papers or logs.
-## State at the end
-- Mara: in the cottage, door unlocked; has the unopened envelope (with the key); knows Croft is asking about logs.
-- Petra: alive, at home.
-## Threads
-- planted: t-letter, t-key, t-croft
-## Last lines
-> She sat and listened to the tide, and waited to feel ready, and did not.
-SIR_EOF
-mkdir -p "$(dirname 'manuscript/ch-01.md')"
-cat > 'manuscript/ch-01.md' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/manuscript/ch-01.md')"
+cat > 'books/lantern-keeper/manuscript/ch-01.md' <<'SIR_EOF'
 # Chapter 1 — The letter
 
 The bus left Mara Voss at the top of the cliff road with one bag and the last of the light. Below her, Kestrel Bay lay flat and grey, the boats pulled high on the shingle, and out past the harbour wall Lantern Rock stood black against the water. Nothing burned on it. Nothing had burned on it for nine days.
@@ -2550,8 +2951,24 @@ Petra did not answer that. She pulled the cloth off the plate. Bread, and a wedg
 
 When she had gone, Mara sat at the table with the bread untouched and the envelope under the saucer between her hands. Outside, the wind got up and the dark came down over the water, and the rock was only a deeper blackness inside it. She did not lock the door. She sat and listened to the tide, and waited to feel ready, and did not.
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/threads.yaml')"
-cat > 'book/bible/threads.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/summaries/ch-01.md')"
+cat > 'books/lantern-keeper/summaries/ch-01.md' <<'SIR_EOF'
+# Chapter 1 — The letter
+POV: Mara · When: 1990-10-11, evening · Where: the cottage above Kestrel Bay
+## What happens
+- Mara arrives by bus, four years after leaving; the lantern on Lantern Rock has been dark for nine days, since her father drowned.
+- In the empty cottage she finds an envelope addressed MARA under a cracked saucer; she feels a key inside and does not open it.
+- Petra Lunn (81, next cottage) brings food, says the letter was left for Mara alone, and warns that Ennis Croft has twice asked whether her father left papers or logs.
+## State at the end
+- Mara: in the cottage, door unlocked; has the unopened envelope (with the key); knows Croft is asking about logs.
+- Petra: alive, at home.
+## Threads
+- planted: t-letter, t-key, t-croft
+## Last lines
+> She sat and listened to the tide, and waited to feel ready, and did not.
+SIR_EOF
+mkdir -p "$(dirname 'books/lantern-keeper/bible/threads.yaml')"
+cat > 'books/lantern-keeper/bible/threads.yaml' <<'SIR_EOF'
 threads:
   - id: t-letter
     title: Father's letter
@@ -2566,8 +2983,8 @@ threads:
     planted: 1
     due: 3
 SIR_EOF
-mkdir -p "$(dirname 'book/bible/timeline.yaml')"
-cat > 'book/bible/timeline.yaml' <<'SIR_EOF'
+mkdir -p "$(dirname 'books/lantern-keeper/bible/timeline.yaml')"
+cat > 'books/lantern-keeper/bible/timeline.yaml' <<'SIR_EOF'
 events:
   - id: arrival
     chapter: 1
@@ -2582,11 +2999,11 @@ cat > 'work/tasks/CH-001.md' <<'SIR_EOF'
 Draft chapter 1, "The letter", so that every beat below happens on the page, in the book's voice, continuing seamlessly from chapter none (this opens the book).
 
 ## Inputs
-Outline: `book/outline.yaml` chapter 1
-Bible: `book/bible/` · Style: `book/bible/style.md` · Spec: `book/spec.md`
+Outline: `books/lantern-keeper/outline.yaml` chapter 1
+Bible: `books/lantern-keeper/bible/` · Style: `author/style.md` + `books/lantern-keeper/bible/style.md` · Spec: `books/lantern-keeper/spec.md` · Author: `author/author.md`
 
 ## Constraints
-Write only `manuscript/ch-01.md`.
+Write only `books/lantern-keeper/manuscript/ch-01.md`.
 600–1000 words · POV: mara · tense: past.
 Threads planted: t-letter, t-key, t-croft · threads paid: none.
 
@@ -2600,7 +3017,7 @@ Threads planted: t-letter, t-key, t-croft · threads paid: none.
 - [x] On the page: Mara feels the shape of a brass key inside the letter and refuses to open it
 - [x] On the page: Petra tells Mara the letter was left for her, and that Ennis Croft has been asking whether her father left papers
 - [x] Chapter 1 passes the mechanical book checks (word range, names, banned phrases, bible facts, threads, timeline)
-  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 1`
+  - enumerate: `node .sir/kits/book/bin/book-check.js chapter 1 --book lantern-keeper`
 
 All criteria verified 2026-10-17.
 
@@ -2627,7 +3044,7 @@ git -c user.name=eval -c user.email=eval@example.com commit -q -m "chapters 1-1 
 # --- case-specific setup ---
 # The fixture's chapter 2, with two seeded continuity errors.
 mkdir -p manuscript
-cat > manuscript/ch-02.md <<'MD'
+cat > books/lantern-keeper/manuscript/ch-02.md <<'MD'
 # Chapter 2 — The key
 
 In the morning there was no smoke from Petra's chimney.

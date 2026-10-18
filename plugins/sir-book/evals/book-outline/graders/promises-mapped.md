@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: { source: file, path: book/outline.yaml }
+focus: { source: file, path: books/lantern-keeper/outline.yaml }
 ---
 This is a book outline (acts, chapters, beats). The author's spec has four **Must** items:
 1. Mara relights the lantern herself.

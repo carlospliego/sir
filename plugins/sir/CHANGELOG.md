@@ -12,6 +12,8 @@ SPEC-v3 phases B0–B9. The repo is now a marketplace (`sir` + `sir-book`) and t
 - Kits (`schemas/kit.schema.json`, `lib/kits.js`, `sir kit show|gate|list|add|scope`): producer agent and isolation (worktree or branch), review profiles and specialists, check commands with `{task}` substitution, AC lint vocabulary, trivial-change rule, gates per task / group / final (checks, verify, a review list, post-gate steps with re-checks, checkpoint globs), a policy overlay (protected paths with `reads: false`, read-only and confined agents), spine lines, seed lessons, scaffold, ship evidence and a long-running `loop`. Kits are vendored into `.sir/kits/<id>/`. The software kit is bundled in `kits/software/` and is the default, so v2 repos need no migration.
 - Quote-judged ACs (`judge: quote`): the verifier and refuter return verbatim quotes with locations, and `sir verify quote-check` (`lib/quote.js`: typography and whitespace normalized, ±3 lines) records a PASS without a matching quote as FAIL. Review findings with non-verbatim evidence go back to the specialist.
 - Chunked review specialists (`agent`, `chunk_size`, `chunk_glob`) with a stored handoff ledger (`sir review chunks`), so an in-order pass survives compaction.
+- Review profiles can generate their roster from the repo (`roster_command`, printing specialists with repo-relative briefs), and any specialist can set its own `model`, which `/sir:review` passes to its agent.
+- `sir git work-branch --name <branch>`: a kit skill picks the branch per unit of work (e.g. one per book).
 - Checkpoint commits after a gate (`sir git work-branch|checkpoint`), never on the default branch.
 - A PreCompact hook logs to `.sir/runs/compactions.jsonl`; `.sir/runs/env.json` tells kit plugins where the core CLI is.
 - `sir task import`. `task claim` refuses a task whose dependencies are not done (`blocked_by`; override with `--ignore-deps`).
@@ -20,12 +22,13 @@ SPEC-v3 phases B0–B9. The repo is now a marketplace (`sir` + `sir-book`) and t
 
 ### Changed
 - The plugin moved to `plugins/sir/`; root scripts run every plugin (`npm run lint|test|validate|e2e`).
-- `/sir:do`, `/sir:review` and `/sir:init` are kit-driven. `/sir:init` may be started by another skill (so `/sir-book:init` can delegate to it) but never applies anything without the person's yes; `/sir:ship` and `/sir:fix` stay human-only.
+- `/sir:do`, `/sir:review` and `/sir:init` are kit-driven. `/sir:init` may be started by another skill (so `/sir-book:init-author` can delegate to it) but never applies anything without the person's yes; `/sir:ship` and `/sir:fix` stay human-only.
 - Config `checks` is an open map; a finding's `profile` is any kit profile id.
 - The safety baseline (force-push, infrastructure deletion, publishing, secrets) stays in the core for every kit.
-- `scripts/e2e.js` runs all cases by default and adds `--cases-root`, `--with-plugin` and multi-step cases (`then:`, resumed, including `/compact` steps).
+- `scripts/e2e.js` runs all cases by default and adds `--cases-root`, `--with-plugin`, multi-step cases (`then:`, resumed, including `/compact` steps), a `results` grader target (every turn-end message) and `--regrade <workspace>`.
 
 ### Fixed
+- `sir git checkpoint` failed when one of the kit's checkpoint globs matched no file yet (e.g. a folder the repo has not created); unmatched globs are now skipped.
 - `scripts/e2e.js` summed the cumulative `total_cost_usd` of every result line, overcounting cost about 18×; it now takes the last total per step.
 - Task leases: a claim is now written to a temp file and hard-linked into place, and expired leases are taken over by an atomic rename. Previously a racer could read a half-written lease, treat it as expired and claim the task too.
 - Test helpers give child processes a git identity (GitHub runners have none), found by the first CI run.

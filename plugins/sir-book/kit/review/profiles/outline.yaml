@@ -1,4 +1,4 @@
-# Outline review: book/outline.yaml + chapter contracts against the spec, before any prose is drafted.
+# Outline review: books/<slug>/outline.yaml + chapter contracts against the spec, before any prose is drafted.
 id: outline
 title: Outline review
 documents: true
@@ -25,3 +25,7 @@ specialists:
     title: Arc plan
     categories: [protagonist-static, arc-gap, secondary-character-idle]
     proof: "the character's beats across chapters quoted, and where the change has no cause"
+  - id: feasibility
+    title: Writable by Claude
+    categories: [infeasible-content]
+    proof: "the outline beat (or bible entry) quoted verbatim with its location, which content it requires that Claude will not write under Anthropic's usage policies, and a writable alternative that keeps its dramatic purpose"

@@ -49,7 +49,7 @@ gates:
     review: notes
     steps:
       - { id: index, agent: notes:indexer, brief: briefs/index.md }
-    checkpoint: ["notes/**", "work/**"]
+    checkpoint: ["notes/**", "work/**", "archive/**"]
 policy:
   protected_paths:
     - { path: "notes/charter.md", class: protected, reads: false, reason: "The charter is the owner's" }
@@ -232,4 +232,44 @@ test('done-gate: a kit loop mid-run blocks Stop; idle steps, stale state, stop_h
   fs.mkdirSync(path.join(plain, '.sir/runs/notes'), { recursive: true });
   fs.writeFileSync(path.join(plain, '.sir/runs/notes/loop.json'), JSON.stringify({ step: 'final-gate' }));
   assert.equal(doneGate.decide({ cwd: plain, session_id: 's1' }), null, 'software kit has no loop');
+});
+
+test('review roster_command: repo-generated specialists with their own model; bad rosters are refused', () => {
+  const review = require('../lib/review');
+  const dir = initRepo();
+  const k = notesKit(tmpdir());
+  fs.writeFileSync(path.join(k, 'review', 'profiles', 'panel.yaml'), 'id: panel\ntitle: Panel\ndocuments: true\nroster_command: "cat panel/roster.json"\n');
+  cli(dir, ['kit', 'add', k]);
+  setConfig(dir, 'kit', 'notes');
+  fs.mkdirSync(path.join(dir, 'panel'));
+  fs.writeFileSync(path.join(dir, 'panel', 'editor.md'), '# Editor\n');
+  const roster = (list) => fs.writeFileSync(path.join(dir, 'panel', 'roster.json'), JSON.stringify(list));
+  roster([{ id: 'editor', title: 'Editor', brief: 'panel/editor.md', model: 'opus', chunk_size: 2, agent: 'sir:review-specialist' }]);
+  const r = cli(dir, ['review', 'init', 'panel', '--paths', 'panel/']).json;
+  assert.equal(r.specialists.length, 1);
+  assert.equal(r.specialists[0].model, 'opus');
+  assert.equal(r.specialists[0].chunk_size, 2);
+  assert.ok(fs.existsSync(r.specialists[0].brief));
+  roster([{ id: 'editor', title: 'Editor', brief: 'panel/missing.md' }]);
+  assert.match(cli(dir, ['review', 'init', 'panel', '--paths', 'panel/']).json.error, /brief panel\/missing\.md not found/);
+  roster({ not: 'a list' });
+  assert.match(cli(dir, ['review', 'init', 'panel', '--paths', 'panel/']).json.error, /JSON array/);
+  roster([]);
+  assert.match(cli(dir, ['review', 'init', 'panel', '--paths', 'panel/']).json.error, /no specialists/);
+  const fixed = review.loadProfile('notes', require('../lib/work').context(dir).kit);
+  assert.equal(fixed.specialists[0].model, undefined, 'fixed profiles unchanged');
+});
+
+test('git work-branch --name: a named branch per unit of work, never the default branch', () => {
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir())]);
+  setConfig(dir, 'kit', 'notes');
+  assert.equal(cli(dir, ['git', 'work-branch', '--name', 'notes/alpha']).json.branch, 'notes/alpha');
+  const b = cli(dir, ['git', 'work-branch', '--name', 'notes/beta']).json;
+  assert.equal(b.branch, 'notes/beta');
+  assert.equal(b.created, true, 'moves from one work branch to another');
+  assert.equal(cli(dir, ['git', 'work-branch', '--name', 'notes/beta']).json.switched, false);
+  assert.equal(cli(dir, ['git', 'work-branch']).json.branch, 'notes/beta', 'no name: stays on the current work branch');
+  assert.match(cli(dir, ['git', 'work-branch', '--name', 'main']).json.error, /default branch/);
+  assert.match(cli(dir, ['git', 'work-branch', '--name', 'bad name;rm']).json.error, /invalid branch name/);
 });

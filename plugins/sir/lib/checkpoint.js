@@ -12,12 +12,15 @@ function run(cwd, args) {
   return r.stdout.trim();
 }
 
-function workBranch(ctx) {
+// `name` (a kit skill's choice, e.g. one branch per book) overrides the kit's branch and also moves
+// off another work branch; without it, any non-default branch is kept.
+function workBranch(ctx, { name: wanted = null } = {}) {
   const p = kits.producer(ctx.kit);
   const def = ctx.config.project.default_branch;
   const current = repo.currentBranch(ctx.root);
-  if (current && current !== def) return { branch: current, created: false, switched: false };
-  const name = p.branch || 'sir/work';
+  if (wanted && !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(wanted)) throw new Error(`invalid branch name "${wanted}"`);
+  if (current && (wanted ? current === wanted : current !== def)) return { branch: current, created: false, switched: false };
+  const name = wanted || p.branch || 'sir/work';
   if (name === def) throw new Error(`the kit's work branch "${name}" is the default branch`);
   const exists = spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], { cwd: ctx.root }).status === 0;
   run(ctx.root, exists ? ['switch', name] : ['switch', '-c', name]);
@@ -32,7 +35,11 @@ function checkpoint(ctx, id, { message = null, paths = null } = {}) {
   const g = kits.gate(ctx.kit, 'task');
   const globs = paths || (g && g.checkpoint) || null;
   if (!globs || !globs.length) throw new Error(`kit ${ctx.kit.id} defines no checkpoint paths for the task gate`);
-  run(ctx.root, ['add', '-A', '--', ...globs.map((x) => `:(glob)${x}`)]);
+  // A glob that matches nothing yet (e.g. a folder this repo has not created) is not an error.
+  for (const x of globs) {
+    const r = spawnSync('git', ['add', '-A', '--', `:(glob)${x}`], { cwd: ctx.root, encoding: 'utf8' });
+    if (r.status !== 0 && !/did not match any files/.test(r.stderr || '')) throw new Error(`git add ${x}: ${(r.stderr || '').trim()}`);
+  }
   const staged = run(ctx.root, ['diff', '--cached', '--name-only']).split('\n').filter(Boolean);
   if (!staged.length) return { committed: false, branch, files: [] };
   run(ctx.root, ['commit', '-q', '-m', `checkpoint(${id}): ${message || 'gate passed'}`]);

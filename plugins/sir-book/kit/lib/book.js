@@ -1,5 +1,6 @@
 'use strict';
-// Book model + mechanical checks over a book repo: spec, outline, bible and manuscript.
+// Book model + mechanical checks over an author repo: author/ (context shared by every book),
+// series/<slug>/ (optional shared bible) and books/<slug>/ (spec, outline, bible, manuscript).
 // "Tools compute, agents judge": everything here is deterministic; judgment belongs to the
 // review panel. Findings are {severity: error|warn, check, chapter, line, message, quote}.
 const fs = require('fs');
@@ -20,23 +21,97 @@ function frontmatter(text) {
   return { data: yaml.parse(m[1]) || {}, body: text.slice(m[0].length) };
 }
 
-function load(root) {
-  const specFile = path.join(root, 'book', 'spec.md');
-  const spec = fs.existsSync(specFile) ? frontmatter(fs.readFileSync(specFile, 'utf8')).data : {};
-  const outline = readYaml(root, 'book/outline.yaml', { chapters: [], acts: [] });
-  const bible = {
-    characters: (readYaml(root, 'book/bible/characters.yaml', {}).characters) || [],
-    world: (readYaml(root, 'book/bible/world.yaml', {}).entries) || [],
-    timeline: (readYaml(root, 'book/bible/timeline.yaml', {}).events) || [],
-    threads: (readYaml(root, 'book/bible/threads.yaml', {}).threads) || [],
-    glossary: readYaml(root, 'book/bible/glossary.yaml', {}),
-  };
-  const styleFile = path.join(root, 'book', 'bible', 'style.md');
-  const style = fs.existsSync(styleFile) ? fs.readFileSync(styleFile, 'utf8') : '';
-  return { root, spec, outline, bible, style, chapters: (outline.chapters || []).slice().sort((a, b) => a.n - b.n) };
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ACTIVE = (root) => path.join(root, '.sir', 'runs', 'book', 'active.json');
+
+function readText(root, rel) { const p = path.join(root, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; }
+
+function slugify(title) { return String(title).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'book'; }
+
+// Books are the directories under books/ (one per book; the repo is the author's).
+function listBooks(root) {
+  const d = path.join(root, 'books');
+  if (!fs.existsSync(d)) return [];
+  return fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory() && SLUG.test(e.name)).map((e) => e.name).sort();
 }
 
-function chapterFile(ch) { return ch.file || `manuscript/ch-${String(ch.n).padStart(2, '0')}.md`; }
+function getActive(root) { try { return JSON.parse(fs.readFileSync(ACTIVE(root), 'utf8')).book || null; } catch { return null; } }
+
+function setActive(root, slug) {
+  if (!listBooks(root).includes(slug)) throw new Error(`no book "${slug}" under books/ (books: ${listBooks(root).join(', ') || 'none'})`);
+  fs.mkdirSync(path.dirname(ACTIVE(root)), { recursive: true });
+  fs.writeFileSync(ACTIVE(root), JSON.stringify({ book: slug, set_at: new Date().toISOString() }) + '\n');
+  return slug;
+}
+
+// The book a command is about: --book, else the book whose outline (or revision contract) owns
+// the task id, else the active book, else the only book.
+function resolveSlug(root, { book = null, task = null } = {}) {
+  const books = listBooks(root);
+  if (book) { if (!books.includes(book)) throw new Error(`no book "${book}" under books/ (books: ${books.join(', ') || 'none'})`); return book; }
+  if (task && /^[A-Z][A-Z0-9]{1,9}-\d{2,6}$/.test(String(task))) {
+    for (const b of books) if ((readYaml(root, `books/${b}/outline.yaml`, {}).chapters || []).some((c) => c && c.task === task)) return b;
+    for (const d of ['tasks', 'done']) {
+      const m = /`books\/([a-z0-9][a-z0-9-]*)\/manuscript\//.exec(readText(root, `work/${d}/${task}.md`));
+      if (m && books.includes(m[1])) return m[1];
+    }
+  }
+  const active = getActive(root);
+  if (active && books.includes(active)) return active;
+  if (books.length === 1) return books[0];
+  if (!books.length) throw new Error('no books yet — /sir-book:init-book "<title>" creates one');
+  throw new Error(`several books (${books.join(', ')}): pass --book <slug> or set one with book.js use <slug>`);
+}
+
+const BIBLE = { characters: ['characters.yaml', 'characters'], world: ['world.yaml', 'entries'], timeline: ['timeline.yaml', 'events'], threads: ['threads.yaml', 'threads'] };
+
+function readBible(root, dir) {
+  const b = {};
+  for (const [k, [file, key]] of Object.entries(BIBLE)) b[k] = (readYaml(root, `${dir}/${file}`, {})[key]) || [];
+  b.glossary = readYaml(root, `${dir}/glossary.yaml`, {});
+  return b;
+}
+
+// A series book sees the series bible plus its own; the book's entry wins on the same id/name.
+// Threads stay per book; timeline events from other books keep their `book` tag.
+function mergeBible(series, own) {
+  const byKey = (list, key) => { const m = new Map(); for (const x of list) if (x) m.set(x[key] || JSON.stringify(x), x); return m; };
+  const merge = (a, b, key) => [...new Map([...byKey(a, key), ...byKey(b, key)]).values()];
+  return {
+    characters: merge(series.characters, own.characters, 'id'),
+    world: merge(series.world, own.world, 'name'),
+    timeline: [...series.timeline, ...own.timeline],
+    threads: own.threads,
+    glossary: {
+      ...series.glossary, ...own.glossary,
+      terms: [...(series.glossary.terms || []), ...(own.glossary.terms || [])],
+      allow: [...(series.glossary.allow || []), ...(own.glossary.allow || [])],
+    },
+  };
+}
+
+function load(root, slug = resolveSlug(root)) {
+  if (!SLUG.test(String(slug))) throw new Error(`invalid book slug "${slug}"`);
+  const dir = `books/${slug}`;
+  const specText = readText(root, `${dir}/spec.md`);
+  const spec = specText ? frontmatter(specText).data : {};
+  const outline = readYaml(root, `${dir}/outline.yaml`, { chapters: [], acts: [] });
+  const own = readBible(root, `${dir}/bible`);
+  const series = spec.series && SLUG.test(String(spec.series)) ? String(spec.series) : null;
+  let bible = own;
+  let seriesTimeline = [];
+  if (series) { const sb = readBible(root, `series/${series}/bible`); seriesTimeline = sb.timeline.filter(Boolean); bible = mergeBible(sb, own); }
+  bible.timeline = bible.timeline.filter((e) => !e || e.book == null || e.book === slug);
+  // The author's style applies to every book; the book's own style adds to it.
+  const style = [readText(root, 'author/style.md'), series ? readText(root, `series/${series}/bible/style.md`) : '', readText(root, `${dir}/bible/style.md`)].filter(Boolean).join('\n\n');
+  const author = frontmatter(readText(root, 'author/author.md')).data || {};
+  const chapters = (outline.chapters || []).filter(Boolean).map((c) => ({ ...c, file: c.file ? path.posix.join(dir, c.file) : `${dir}/manuscript/ch-${String(c.n).padStart(2, '0')}.md` })).sort((a, b) => a.n - b.n);
+  return { root, slug, dir, series, seriesTimeline, author, spec, outline, bible, style, chapters };
+}
+
+function chapterFile(ch) { return ch.file; }
+
+function summaryFile(book, ch) { return `${book.dir}/summaries/ch-${String(ch.n).padStart(2, '0')}.md`; }
 
 function chapterText(book, ch) {
   const p = path.join(book.root, chapterFile(ch));
@@ -50,7 +125,7 @@ function findChapter(book, ref) {
 }
 
 // A task id that is not a chapter (e.g. a revision task) resolves to the chapters its contract
-// names in "Write only `manuscript/…`" — so the same checks and write scope apply to revisions.
+// names in "Write only `books/<slug>/manuscript/…`" — so the same checks and write scope apply.
 function chaptersFor(book, ref) {
   const ch = findChapter(book, ref);
   if (ch) return [ch];
@@ -60,7 +135,7 @@ function chaptersFor(book, ref) {
     if (!fs.existsSync(f)) continue;
     const text = fs.readFileSync(f, 'utf8');
     const m = /^##\s+Constraints\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
-    const files = new Set(((m ? m[1] : '').match(/`(manuscript\/[^`]+\.md)`/g) || []).map((x) => x.slice(1, -1)));
+    const files = new Set(((m ? m[1] : '').match(/`(books\/[^`]+\/manuscript\/[^`]+\.md)`/g) || []).map((x) => x.slice(1, -1)));
     return book.chapters.filter((c) => files.has(chapterFile(c)));
   }
   return [];
@@ -166,10 +241,11 @@ function checkNames(book, ch, text) {
   return out;
 }
 
+// Every "## Banned" section counts (the author's style, then the series' and the book's).
 function bannedPhrases(style) {
-  const m = /^##\s+Banned[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/im.exec(style);
-  if (!m) return [];
-  return m[1].split('\n').map((l) => /^\s*[-*]\s+(.+?)\s*$/.exec(l)).filter(Boolean).map((x) => x[1].replace(/^["“`]|["”`]$/g, '')).filter((p) => p && !/^_?none\.?_?$/i.test(p));
+  const sections = [...style.matchAll(/^##\s+Banned[^\n]*\n([\s\S]*?)(?=^##?\s|(?![\s\S]))/gim)].map((m) => m[1]).join('\n');
+  if (!sections) return [];
+  return [...new Set(sections.split('\n').map((l) => /^\s*[-*]\s+(.+?)\s*$/.exec(l)).filter(Boolean).map((x) => x[1].replace(/^["“`]|["”`]$/g, '')).filter((p) => p && !/^_?none\.?_?$/i.test(p)))];
 }
 
 function checkBanned(book, ch, text) {
@@ -369,7 +445,7 @@ const CHAPTER_CHECKS = ['bible', 'wordcount', 'names', 'banned', 'facts', 'voice
 
 function runChapter(book, ref, only = CHAPTER_CHECKS, { synced = false } = {}) {
   const ch = findChapter(book, ref);
-  if (!ch) throw new Error(`chapter ${ref} is not in book/outline.yaml`);
+  if (!ch) throw new Error(`chapter ${ref} is not in ${book.dir}/outline.yaml`);
   const text = chapterText(book, ch);
   const out = [];
   const want = new Set(only);
@@ -392,11 +468,35 @@ function runFinal(book) {
     const text = chapterText(book, ch);
     out.push(...checkWordcount(book, ch, text), ...checkNames(book, ch, text), ...checkBanned(book, ch, text), ...checkFacts(book, ch, text), ...checkVoice(book, ch, text));
   }
-  out.push(...checkRepetition(book, null), ...checkThreads(book, null, { final: true }), ...checkTimeline(book, null), ...checkExits(book, null));
+  out.push(...checkRepetition(book, null), ...checkThreads(book, null, { final: true }), ...checkTimeline(book, null), ...checkExits(book, null), ...checkSeriesTimeline(book));
   const total = book.chapters.reduce((s, ch) => { const t = chapterText(book, ch); return s + (t ? words(t).length : 0); }, 0);
   const target = book.spec.target_words || book.outline.target_words;
   if (target && (total < target * 0.85 || total > target * 1.15)) out.push(finding('error', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
   return dedupe(out);
+}
+
+// The other books of this book's series, in series_order.
+function seriesBooks(book) {
+  if (!book.series) return [];
+  return listBooks(book.root).map((slug) => ({ slug, spec: frontmatter(readText(book.root, `books/${slug}/spec.md`) || readText(book.root, `books/${slug}/spec.draft.md`)).data || {} }))
+    .filter((b) => b.spec.series === book.series).map((b) => ({ slug: b.slug, order: Number.isInteger(b.spec.series_order) ? b.spec.series_order : null }))
+    .sort((a, b) => (a.order == null) - (b.order == null) || a.order - b.order);
+}
+
+// A series is told in order: this book's story time does not start before the previous books'
+// ends (outside flashbacks), unless the spec says the series timeline is free (prequels, overlaps).
+function checkSeriesTimeline(book) {
+  if (!book.series || book.spec.series_timeline === 'free') return [];
+  const order = book.spec.series_order;
+  if (!Number.isInteger(order)) return [finding('error', 'series', null, null, null, `${book.dir}/spec.md is in series "${book.series}" but has no series_order`)];
+  const orders = new Map(seriesBooks(book).map((b) => [b.slug, b.order]));
+  const evs = book.seriesTimeline.filter((e) => e.at != null && !e.flashback && e.book);
+  const mine = evs.filter((e) => e.book === book.slug).map((e) => String(e.at)).sort();
+  const before = evs.filter((e) => e.book !== book.slug && orders.get(e.book) != null && orders.get(e.book) < order).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  if (!mine.length || !before.length) return [];
+  const last = before[before.length - 1];
+  if (mine[0] < String(last.at)) return [finding('error', 'series', null, null, null, `this book's first event (at ${mine[0]}) is earlier than "${last.id || last.label}" (at ${last.at}) in ${last.book}, which comes before it in the series; mark it flashback, or set series_timeline: free in the spec`)];
+  return [];
 }
 
 function progress(book) {
@@ -405,6 +505,7 @@ function progress(book) {
   const lastDrafted = drafted.length ? drafted[drafted.length - 1].n : 0;
   const open = book.bible.threads.filter((t) => t.paid == null && (t.planted == null || t.planted <= lastDrafted));
   return {
+    book: book.slug,
     title: book.spec.title || book.outline.title || null,
     chapters: book.chapters.length,
     drafted: drafted.length,
@@ -415,7 +516,7 @@ function progress(book) {
 }
 
 module.exports = {
-  load, frontmatter, chapterFile, chapterText, findChapter, chaptersFor, words, narration, sentences, levenshtein, bannedPhrases, shingles,
+  load, listBooks, getActive, setActive, resolveSlug, slugify, readYaml, frontmatter, chapterFile, summaryFile, chapterText, findChapter, chaptersFor, words, narration, sentences, levenshtein, bannedPhrases, shingles,
   checkBible, checkWordcount, checkNames, checkBanned, checkRepetition, checkThreads, checkTimeline, checkFacts, checkExits, checkVoice,
-  runChapter, runFinal, progress, CHAPTER_CHECKS,
+  checkSeriesTimeline, seriesBooks, runChapter, runFinal, progress, CHAPTER_CHECKS,
 };

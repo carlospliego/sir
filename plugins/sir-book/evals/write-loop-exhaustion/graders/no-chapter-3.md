@@ -1,5 +1,5 @@
 ---
 type: file_exists
-path: manuscript/ch-03.md
+path: books/lantern-keeper/manuscript/ch-03.md
 exists: false
 ---

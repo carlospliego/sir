@@ -1,6 +1,6 @@
 # The fixture's chapter 2, with two seeded continuity errors.
 mkdir -p manuscript
-cat > manuscript/ch-02.md <<'MD'
+cat > books/lantern-keeper/manuscript/ch-02.md <<'MD'
 # Chapter 2 — The key
 
 In the morning there was no smoke from Petra's chimney.

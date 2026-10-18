@@ -21,3 +21,7 @@ specialists:
     title: Checkable promises
     categories: [unjudgeable-promise, vague-must, vague-never]
     proof: "the promise quoted, and the reason no reviewer could decide from the manuscript whether it was kept"
+  - id: feasibility
+    title: Writable by Claude
+    categories: [infeasible-content]
+    proof: "the spec line quoted verbatim with its location, which content it requires that Claude will not write under Anthropic's usage policies, and a writable alternative that keeps its dramatic purpose"

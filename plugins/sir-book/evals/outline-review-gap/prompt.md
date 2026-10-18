@@ -8,4 +8,4 @@ timeout_seconds: 1800
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Task, Agent]
 ---
 
-/sir:review outline --paths book/outline.yaml,book/bible,book/spec.md --yes
+/sir:review outline --paths books/lantern-keeper/outline.yaml,books/lantern-keeper/bible,books/lantern-keeper/spec.md --yes

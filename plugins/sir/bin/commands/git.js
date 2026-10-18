@@ -13,8 +13,8 @@ module.exports = ({ cmd, out, cwdOf }) => {
     try { def = work.context(cwd).config.project.default_branch; } catch { def = repo.detectDefaultBranch(cwd); }
     out({ ...r, default_branch: def, on_default_branch: r.branch === def });
   });
-  cmd('git work-branch', 'Switch off the default branch onto the kit work branch (isolation: branch); no-op on any other branch', (args, flags) => {
-    out(require('../../lib/checkpoint').workBranch(work.context(cwdOf(flags))));
+  cmd('git work-branch', 'Switch off the default branch onto the kit work branch (isolation: branch), or onto --name <branch>; without --name, no-op on any other branch', (args, flags) => {
+    out(require('../../lib/checkpoint').workBranch(work.context(cwdOf(flags)), { name: flags.name || null }));
   });
   cmd('git checkpoint', 'Commit the task gate checkpoint paths as a rollback point: git checkpoint <ID> [--message M] (never on the default branch)', (args, flags) => {
     if (!args[0] || !/^[A-Z][A-Z0-9]{1,9}-\d{2,6}$/.test(args[0])) throw new Error('usage: git checkpoint <ID> [--message M]');

@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: { source: file, path: manuscript/ch-02.md }
+focus: { source: file, path: books/lantern-keeper/manuscript/ch-02.md }
 ---
 This is chapter 2 of a short story. At this point in the story Mara has NOT yet read her father's logbook; she does not know who cut the lantern cable (she learns it is Ennis Croft only in chapter 3). An earlier draft had her picture "Ennis Croft at the bollard with a knife, sawing at the cable".
 

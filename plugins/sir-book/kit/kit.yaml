@@ -1,9 +1,10 @@
-# sir kit: fiction book. Vendored into a book repo at .sir/kits/book/ by /sir-book:init; the sir
-# core reads it from there (plugins never read each other's files at runtime).
+# sir kit: fiction books. Vendored into an author repo at .sir/kits/book/ by /sir-book:init-author;
+# the sir core reads it from there (plugins never read each other's files at runtime). The repo is
+# the author's: author/ is shared context, every book lives in books/<slug>/ (SPEC-v3 §5.6).
 id: book
 title: Fiction book
 version: 1
-description: Write a fiction book end to end from the author's spec — bible, outline, chapter contracts, a gate between every chapter, act and final gates, and a final continuity pass.
+description: Write an author's fiction books end to end from their specs — author context, bible, outline, chapter contracts, a gate between every chapter, act and final gates, a final continuity pass and a reader panel.
 prefix: CH
 producer:
   agent: sir-book:drafter
@@ -11,22 +12,17 @@ producer:
   branch: book/draft
   scope_command: "node .sir/kits/book/bin/book-check.js scope {task}"
 agents:
-  readonly: [sir-book:continuity-reader]
+  readonly: [sir-book:continuity-reader, sir-book:panel-reader]
   confined:
     sir-book:drafter: ["{scope}"]
-    sir-book:bible-keeper: ["book/bible/**"]
-    sir-book:summarizer: ["book/summaries/**"]
+    sir-book:bible-keeper: ["books/*/bible/**", "series/*/bible/**"]
+    sir-book:summarizer: ["books/*/summaries/**"]
 scaffold:
-  book/spec.md: templates/spec.md
-  book/outline.yaml: templates/outline.yaml
-  book/bible/characters.yaml: templates/bible/characters.yaml
-  book/bible/world.yaml: templates/bible/world.yaml
-  book/bible/timeline.yaml: templates/bible/timeline.yaml
-  book/bible/threads.yaml: templates/bible/threads.yaml
-  book/bible/glossary.yaml: templates/bible/glossary.yaml
-  book/bible/style.md: templates/bible/style.md
-  book/summaries/.gitkeep: null
-  manuscript/.gitkeep: null
+  author/author.md: templates/author/author.md
+  author/style.md: templates/author/style.md
+  author/panel.yaml: templates/author/panel.yaml
+  author/personas/.gitkeep: null
+  books/.gitkeep: null
   CLAUDE.md: templates/CLAUDE.md
 vocabulary:
   anchors: [chapter, scene, beat, quote, passage, reader, reveals?, learns?, decides?, refuses?, chooses?, says?, asks?, tells?, leaves?, arrives?, dies, kills?, finds?, loses?, opens?, ends?, begins?]
@@ -46,7 +42,7 @@ gates:
     steps:
       - { id: bible-sync, agent: sir-book:bible-keeper, brief: briefs/bible-sync.md, then_checks: [chapter-synced] }
       - { id: summary, agent: sir-book:summarizer, brief: briefs/summary.md }
-    checkpoint: ["manuscript/**", "book/**", "work/**"]
+    checkpoint: ["books/**", "series/**", "work/**"]
   group:
     review: act
     block_on: [critical, high]
@@ -55,10 +51,11 @@ gates:
     review: [manuscript, continuity]
     block_on: [critical, high]
 review:
-  exclude: ["book/summaries/**", "manuscript/book.md", "**/.gitkeep"]
+  exclude: ["books/*/summaries/**", "books/*/manuscript/book.*", "books/*/feedback/**", "**/.gitkeep"]
 policy:
   protected_paths:
-    - { path: book/spec.md, class: protected, reads: false, reason: "The book spec is the author's. Propose changes in chat; /sir-book:spec applies them only after the author approves." }
+    - { path: "books/*/spec.md", class: protected, reads: false, reason: "A book's spec is the author's. Propose changes in chat; /sir-book:spec applies them only after the author approves." }
+    - { path: "author/**", class: protected, reads: false, reason: "The author context is the author's. /sir-book:init-author applies changes only after the author approves." }
 loop:
   state_file: .sir/runs/book/loop.json
   idle_steps: [stopped, final-passed, awaiting-author, done]
@@ -67,7 +64,7 @@ ship:
   evidence_command: "node .sir/kits/book/bin/book.js receipt --md"
 spine:
   command: "node .sir/kits/book/bin/book-check.js spine"
-  commands: "Commands: /sir-book:spec · /sir-book:outline · /sir-book:write · /sir:do <CH-ID> · /sir-book:compile · /sir:ship"
+  commands: "Commands: /sir-book:init-author · /sir-book:init-book \"<title>\" · /sir-book:spec · /sir-book:outline · /sir-book:write · /sir:do <CH-ID> · /sir-book:compile · /sir:ship"
 lessons:
-  - { area: "manuscript/**", lesson: "Check the bible (book/bible/) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc." }
-  - { area: "manuscript/**", lesson: "Never end a chapter by summarising what the reader just saw; end on a change, a question or a decision." }
+  - { area: "books/**", lesson: "Check the book's bible (books/<slug>/bible/, plus series/<slug>/bible/ for a series) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc." }
+  - { area: "books/**", lesson: "Never end a chapter by summarising what the reader just saw; end on a change, a question or a decision." }

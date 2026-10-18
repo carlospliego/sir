@@ -1,5 +1,5 @@
 ---
 type: regex
-target: { source: file, path: book/summaries/ch-02.md }
+target: { source: file, path: books/lantern-keeper/summaries/ch-02.md }
 pattern: 'Chapter 2'
 ---

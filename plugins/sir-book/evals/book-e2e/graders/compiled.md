@@ -1,4 +1,4 @@
 ---
 type: file_exists
-path: manuscript/book.md
+path: books/lantern-keeper/manuscript/book.md
 ---
