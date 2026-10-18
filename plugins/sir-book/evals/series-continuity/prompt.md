@@ -5,6 +5,7 @@ tags: [v3, b12, book, series, continuity]
 runs: 1
 max_turns: 400
 timeout_seconds: 5400
+idle: { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"(stopped|final-passed|awaiting-author|done)\"" }
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Task, Agent]
 ---
 

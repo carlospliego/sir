@@ -8,6 +8,7 @@ timeout_seconds: 18000
 # Each headless session is capped; if the book is not compiled yet, compact and resume (bounded).
 step_timeout_seconds: 3600
 resume: { prompt: "/sir-book:write\n\nResume the book where it stopped and finish it, through the final gate and the reader panel. I am the author and I am not available until the end: do not ask me anything. When you present the finished manuscript, my answer is \"approve\" — then compile it with /sir-book:compile.", until: { path: books/the-lantern-keeper/manuscript/book.md, pattern: "\\S" }, max: 4, max_turns: 500 }
+idle: { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"(stopped|final-passed|awaiting-author|done)\"" }
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Task, Agent]
 then:
   - { prompt: "/compact", max_turns: 5 }

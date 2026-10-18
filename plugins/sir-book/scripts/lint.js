@@ -59,6 +59,15 @@ if (kit) {
     if (!re.test(fs.readFileSync(path.join(ROOT, file), 'utf8'))) report(path.join(ROOT, file), 'must carry the feasibility rule (SPEC §5.9)');
   }
   if (!/FEASIBILITY = \['infeasible-content'\]/.test(fs.readFileSync(path.join(KIT, 'bin', 'book.js'), 'utf8'))) report(path.join(KIT, 'bin', 'book.js'), 'accept-spec must refuse open infeasible-content findings');
+  // Context isolation (SPEC-v3 §5.5): the write loop runs every unit in a gate-runner agent and
+  // never runs a gate inline; the runner can nest its own agents and skills.
+  const write = fs.readFileSync(path.join(ROOT, 'skills', 'write', 'SKILL.md'), 'utf8');
+  if (!/sir-book:gate-runner/.test(write)) report(path.join(ROOT, 'skills/write/SKILL.md'), 'must run every unit in a sir-book:gate-runner agent');
+  for (const inline of [/Skill\*\* tool: `sir:do`/, /Skill\*\* tool: `sir:review`/, /`sir:do` with args/]) if (inline.test(write)) report(path.join(ROOT, 'skills/write/SKILL.md'), `runs a gate inline (${inline.source}); delegate it to the gate-runner`);
+  const runner = fs.readFileSync(path.join(ROOT, 'agents', 'gate-runner.md'), 'utf8');
+  const tools = ((/^tools:\s*(.+)$/m.exec(runner) || [])[1] || '').split(/,\s*/);
+  for (const t of ['Agent', 'Skill', 'Bash']) if (!tools.includes(t)) report(path.join(ROOT, 'agents/gate-runner.md'), `needs the ${t} tool`);
+  if (tools.some((t) => /^(Write|Edit)$/.test(t))) report(path.join(ROOT, 'agents/gate-runner.md'), 'must not write files itself (no Write/Edit)');
   for (const a of named.filter((x) => x && x.startsWith('sir-book:'))) if (!agents.has(a)) report(path.join(KIT, 'kit.yaml'), `names agent ${a}, which is not in agents/`);
   for (const [dst, src] of Object.entries(kit.scaffold || {})) if (src != null && !fs.existsSync(path.join(KIT, src))) report(path.join(KIT, 'kit.yaml'), `scaffold ${dst}: template ${src} not found`);
   // Kit tools are vendored into book repos: they may only require files inside kit/.
