@@ -47,7 +47,7 @@ Record all votes: `sir review validate <profile> <run_id> --json -` with the arr
 
 ## Step 7 — Report
 `sir review report <profile> <run_id>` writes `REVIEW-REPORT.md` and updates the ledger. Present:
-- **Recommendation** (`block` / `fix-before-merge` / `ok`), counts by severity, coverage %;
+- **Recommendation** (`block` / `fix-before-merge` / `ok`), counts by severity, coverage %, and the report's `blocking` list (the findings at this profile's `block_on` severities — what a gate must fix);
 - each validated finding in one line: `[SEVERITY] title — file:line (ID)`;
 - previously reported items still present;
 - what was not run (missing tools, skipped specialists, unreported categories).

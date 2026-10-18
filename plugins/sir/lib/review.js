@@ -394,6 +394,8 @@ function report({ runsRoot, profileId, id }) {
   writeJsonl(path.join(runsRoot, 'review', profileId, 'LATEST-upheld.jsonl'), upheld);
   return {
     report: out, recommendation, completeness_pct: completeness,
+    block_on: profile.block_on || [],
+    blocking: blocking.map((f) => ({ id: f.id, severity: f.severity, category: f.category, title: f.title, file: f.file, line_range: f.line_range, specialist: f.specialist })),
     counts: Object.fromEntries(SEV.slice().reverse().map((s) => [s, upheld.filter((f) => f.severity === s).length])),
     upheld: upheld.length, rejected: rejected.length, unvalidated: unvalidated.map((f) => f.id),
     carried_still_present: consolidated.carried.filter((c) => c.status === 'still-present').length,

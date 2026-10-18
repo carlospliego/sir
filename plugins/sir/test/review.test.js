@@ -110,6 +110,9 @@ test('consolidate → validate → report: only upheld findings, majority vote, 
   assert.equal(rep.rejected, 1);
   assert.equal(rep.unvalidated.length, 1, 'low finding with no votes is excluded, not listed');
   assert.equal(rep.recommendation, 'block');
+  // The findings that block, by this profile's own block_on — what a gate must fix before it passes.
+  assert.deepEqual(rep.block_on, ['critical', 'high']);
+  assert.deepEqual(rep.blocking.map((f) => [f.severity, f.title]), [['high', 'Search builds SQL from input']]);
   assert.ok(rep.completeness_pct < 50, 'unreported categories lower coverage');
   const md = fs.readFileSync(path.join(dir, rep.report), 'utf8');
   assert.match(md, /\[HIGH\] Search builds SQL from input/);
