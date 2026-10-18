@@ -19,6 +19,15 @@ SPEC-v3 phases B0–B9. The repo is now a marketplace (`sir` + `sir-book`) and t
 - `sir task import`. `task claim` refuses a task whose dependencies are not done (`blocked_by`; override with `--ignore-deps`).
 - The Stop gate blocks while a kit loop is mid-run (its `loop.state_file` is not at an idle step).
 - Neutral-literal lint: no stack vocabulary in core skills, agents or `lib/`.
+- Review reports carry a `blocking` list (the findings at or above the profile's own `block_on`), so gates block on exactly those; a review with unvalidated findings is not a result.
+- Chunk plans sized to the model's context window (`context.chunk_share`, default 0.25, and `context.chunk_max_files`), frozen in the handoff on first use so a resumed pass reads the same chunks.
+- The policy gate denies, under zsh and in every mode, a variable that the same command assigns a multi-word value when it is then used as the command (`B="node x.js"; $B …`). zsh does not split it, so the command cannot work; the reason gives the shell-function fix. This is the mechanical check for the conventions' "never a variable" rule.
+- `scripts/e2e.js`:
+  - `--parallel N`; per-session `step_timeout_seconds` with bounded `resume`.
+  - Forced interruptions at fixed points (`interrupt: {path, pattern, delay_seconds}`, via `scripts/e2e-interrupt.js`).
+  - A usage-limit stop is reported as interrupted, not failed; `--continue <workspace>` resumes it after the reset.
+  - `sessions` grader (early stops, `interrupted_min`) and `context` grader (main-session peak and growth per marker).
+  - LLM judges reason first and end with a `VERDICT` line (a verdict-first judge flipped its own first word). They take a `reference` target as ground truth, and run on sonnet by default (`--judge-model`).
 
 ### Changed
 - The plugin moved to `plugins/sir/`; root scripts run every plugin (`npm run lint|test|validate|e2e`).
