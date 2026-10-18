@@ -7,6 +7,7 @@
 //   book.js set-tasks --json '{...}'    record {key: task id} from `sir task import` in the outline
 //   book.js chunks [--size N]           manuscript files in reading order, in chunks
 //   book.js loop get | loop set --json '{...}'   /sir-book:write loop state (.sir/runs/book/loop.json)
+//   book.js acts-pending                acts fully drafted whose act gate has not passed yet
 //   book.js compile                     manuscript/book.md (+ epub/docx when pandoc is available)
 //   book.js receipt [--md]              book receipt: words, chapters, gates, open threads
 const fs = require('fs');
@@ -130,11 +131,19 @@ const LOOP = () => rel('.sir', 'runs', 'book', 'loop.json');
 function loopGet() { try { return JSON.parse(fs.readFileSync(LOOP(), 'utf8')); } catch { return null; } }
 function loopSet(patch) {
   const prev = loopGet() || { started: new Date().toISOString(), history: [] };
-  const next = { ...prev, ...patch, updated: new Date().toISOString() };
+  const next = { ...prev, ...patch, gates: { ...(prev.gates || {}), ...(patch.gates || {}) }, updated: new Date().toISOString() };
   if (patch.step && patch.step !== prev.step) next.history = [...(prev.history || []), { step: patch.step, chapter: patch.chapter != null ? patch.chapter : prev.chapter, at: next.updated }].slice(-100);
   fs.mkdirSync(path.dirname(LOOP()), { recursive: true });
   fs.writeFileSync(LOOP(), JSON.stringify(next, null, 2) + '\n');
   return next;
+}
+
+// Acts whose chapters are all drafted but whose act gate is not recorded as passed in the loop.
+function actsPending() {
+  const b = book.load(root);
+  const gates = (loopGet() || {}).gates || {};
+  const pending = (b.outline.acts || []).filter((a) => (a.chapters || []).every((n) => { const c = book.findChapter(b, n); return c && book.chapterText(b, c) != null; }) && gates[`act-${a.n}`] !== 'passed');
+  return { pending: pending.map((a) => ({ act: a.n, title: a.title || null, chapters: a.chapters, files: a.chapters.map((n) => book.chapterFile(book.findChapter(b, n))) })) };
 }
 
 function compile() {
@@ -200,10 +209,11 @@ try {
   else if (cmd === 'chunks') out(chunks(parseInt(flag('size') || '4', 10)));
   else if (cmd === 'loop' && sub === 'get') out(loopGet() || {});
   else if (cmd === 'loop' && sub === 'set') out(loopSet(json()));
+  else if (cmd === 'acts-pending') out(actsPending());
   else if (cmd === 'compile') out(compile());
   else if (cmd === 'receipt' && args.includes('--md')) process.stdout.write(receiptMd(receipt()));
   else if (cmd === 'receipt') out(receipt());
-  else throw new Error('usage: book.js accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | compile | receipt');
+  else throw new Error('usage: book.js accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt');
 } catch (e) {
   out({ error: e.message });
   process.exitCode = 1;

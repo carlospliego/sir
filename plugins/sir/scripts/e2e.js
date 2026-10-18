@@ -132,6 +132,7 @@ function runCase(name) {
   const deadline = Date.now() + (prompt.data.timeout_seconds || 600) * 1000;
   let stdout = '';
   let session = null;
+  let cost = 0;
   for (const st of steps) {
     const left = deadline - Date.now();
     if (left <= 0) break;
@@ -141,6 +142,9 @@ function runCase(name) {
       '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
     ], { cwd, env: runEnv, encoding: 'utf8', timeout: left, maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout += r.stdout || '';
+    // total_cost_usd is cumulative within one invocation: take the step's last result, sum over steps.
+    const costs = [...(r.stdout || '').matchAll(/"total_cost_usd":([0-9.]+)/g)].map((x) => parseFloat(x[1]));
+    if (costs.length) cost += costs[costs.length - 1];
     const m = [...(r.stdout || '').matchAll(/"session_id":"([0-9a-f-]{36})"/g)];
     if (m.length) session = m[m.length - 1][1];
     if (!session) break;
@@ -148,7 +152,7 @@ function runCase(name) {
   fs.writeFileSync(tracePath, stdout);
   const trace = parseTrace(tracePath);
   const results_ = trace.events.filter((e) => e.type === 'result');
-  const result = { total_cost_usd: results_.reduce((a, e) => a + (e.total_cost_usd || 0), 0), num_turns: results_.reduce((a, e) => a + (e.num_turns || 0), 0) };
+  const result = { total_cost_usd: cost, num_turns: results_.reduce((a, e) => a + (e.num_turns || 0), 0) };
   const graders = fs.readdirSync(path.join(dir, 'graders')).filter((f) => f.endsWith('.md')).sort().map((f) => {
     const g = fm.split(fs.readFileSync(path.join(dir, 'graders', f), 'utf8'));
     return { name: f.replace(/\.md$/, ''), data: g.data, body: g.body, weight: g.data.weight || 1 };

@@ -253,6 +253,30 @@
           "description": "Prints markdown evidence for the PR body (run from the repo root), e.g. a book receipt."
         }
       }
+    },
+    "loop": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state_file",
+        "idle_steps"
+      ],
+      "description": "A long-running kit loop (e.g. the book write loop). While its state file shows a non-idle step, the Stop hook blocks the first stop attempt.",
+      "properties": {
+        "state_file": {
+          "type": "string"
+        },
+        "idle_steps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "resume": {
+          "type": "string",
+          "description": "How to continue, shown in the block reason."
+        }
+      }
     }
   },
   "$defs": {

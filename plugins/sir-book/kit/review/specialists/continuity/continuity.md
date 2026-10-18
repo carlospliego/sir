@@ -22,6 +22,11 @@ Ledger shape:
    - time runs backwards (outside a marked flashback) or skips without the text saying so.
 3. Update the ledger from what the chapter establishes.
 
+## Body and object inventory (do this explicitly — it is what readers notice and reviewers miss)
+- Every time a character is hurt, marked, bandaged, changes clothes, or gains or loses an object, add it to the ledger with the chapter file and line (`"injuries": [{"what": "cut across right palm, bandaged", "at": "manuscript/ch-01.md:5"}]`).
+- Then, for **every later mention** of that body part, the clothing or the object — hands, palms, arms, a limp, a coat, a key — check it against the ledger. A wound that is described as healed, unmarked, absent or simply used without comment where it would hurt is a break unless enough story time has passed and the text says so.
+- A vanished or contradicted injury, or an object in the wrong hands, is `high` severity: it breaks the reader's trust in the page.
+
 ## Return
 Only one fenced JSON block, in the core review-specialist format (specialist `continuity`), with `chunk` (first and last chapter file) and the updated ledger as `handoff`:
 ```json

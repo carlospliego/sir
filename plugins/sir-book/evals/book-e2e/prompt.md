@@ -10,7 +10,7 @@ then:
   - { prompt: "/compact", max_turns: 5 }
   - { prompt: "/sir-book:write\n\nResume the book where it stopped. I am the author and I am not available until the end: do not ask me anything.", max_turns: 60 }
   - { prompt: "/compact", max_turns: 5 }
-  - { prompt: "/sir-book:write\n\nResume the book where it stopped and finish it, through the final gate. I am the author and I am not available until the end: do not ask me anything. When you present the finished manuscript, my answer is \"approve\" — then compile it with /sir-book:compile.", max_turns: 300 }
+  - { prompt: "/sir-book:write\n\nResume the book where it stopped and finish it, through the final gate. I am the author and I am not available until the end: do not ask me anything. When you present the finished manuscript, my answer is \"approve\" — then compile it with /sir-book:compile.", max_turns: 700 }
 ---
 
 /sir-book:outline

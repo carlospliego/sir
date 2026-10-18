@@ -9,11 +9,28 @@ const work = require('../../lib/work');
 const IN_FLIGHT = new Set(['surveying', 'implementing', 'verifying', 'repairing']);
 const STALE_MS = 12 * 60 * 60 * 1000;
 
+// A kit's long-running loop (kit.yaml `loop`): while its state shows a non-idle step, stopping
+// would silently abandon the run (e.g. the book write loop between chapters or mid-final-gate).
+function kitLoop(ctx, input, now) {
+  const l = ctx.kit && ctx.kit.loop;
+  if (!l) return null;
+  let st;
+  try { st = JSON.parse(require('fs').readFileSync(require('path').join(ctx.root, l.state_file), 'utf8')); } catch { return null; }
+  if (!st || !st.step || l.idle_steps.includes(st.step)) return null;
+  if (st.updated && now - Date.parse(st.updated) > STALE_MS) return null;
+  return {
+    decision: 'block',
+    reason: `[sir] The ${ctx.kit.title || ctx.kit.id} loop is mid-run at step "${st.step}"${st.chapter != null ? ` (chapter ${st.chapter})` : ''}. Do not stop: ${l.resume || 'continue the loop'}. If you truly must stop (repair cap exhausted, or the author must decide), record it first with the loop's "stopped" step, then stop.`,
+  };
+}
+
 function decide(input, now = Date.now()) {
   if (input.stop_hook_active) return null;
   let ctx;
   try { ctx = work.context(input.cwd || process.cwd()); } catch { return null; }
   if (ctx.config.hooks && ctx.config.hooks.done_gate === false) return null;
+  const loopBlock = kitLoop(ctx, input, now);
+  if (loopBlock) return loopBlock;
   const active = work.getActive(ctx);
   if (!active || !active.task_id) return null;
   if (active.session_id && input.session_id && active.session_id !== input.session_id) return null;

@@ -59,6 +59,11 @@ test('chunks, loop state, compile and receipt', () => {
   assert.equal(l.history.length, 2);
   const spine = spawnSync(process.execPath, [path.join(__dirname, '..', 'kit', 'bin', 'book-check.js'), 'spine'], { cwd: dir, encoding: 'utf8' }).stdout;
   assert.match(spine, /write in progress: chapter 2, step chapter-gate, attempt 1/);
+  assert.deepEqual(run(dir, 'acts-pending').json.pending.map((a) => a.act), [1, 2]);
+  run(dir, 'loop', 'set', '--json', '{"gates": {"act-1": "passed"}}');
+  run(dir, 'loop', 'set', '--json', '{"gates": {"CH-001": "passed"}}');
+  assert.deepEqual(run(dir, 'loop', 'get').json.gates, { 'act-1': 'passed', 'CH-001': 'passed' }, 'gates merge');
+  assert.deepEqual(run(dir, 'acts-pending').json.pending.map((a) => a.act), [2]);
   const c = run(dir, 'compile').json;
   assert.equal(c.chapters, 3);
   assert.ok(fs.readFileSync(path.join(dir, 'manuscript/book.md'), 'utf8').includes('# Chapter 3 — The light'));

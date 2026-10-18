@@ -27,21 +27,23 @@ Take chapters in outline order, starting from the first whose task is not done (
 
 ## Step 2 — Act gate
 `book loop set --json '{"step": "act-gate", "chapter": <n>}'`. Run the **Skill** tool: `sir:review` with args `act --paths <the act's chapter files>,book/summaries,book/bible,book/outline.yaml,book/spec.md --yes`.
-For each validated finding at a blocking severity (`sir kit gate group` → `block_on`): create a revision task — `sir task add --title "Revise: <finding title>"` then `sir task write <RID> --json -` with Goal (fix that finding), Constraints (`Write only \`<the chapter files it names>\``), ACs (the finding resolved, quoted on the page; plus the chapter checks exit 0), and **a regression**: the bible fact, glossary entry or banned phrase that would have caught it (written into the AC as "`book/bible/<file>` records …"). Do each with `sir:do` (unattended). Re-run the act review; at most `verify.repair_cap` rounds, then stop with an exhaustion report.
+For each validated finding at a blocking severity (`sir kit gate group` → `block_on`): create a revision task — `sir task add --title "Revise: <finding title>"` then `sir task write <RID> --json -` with Goal (fix that finding), Constraints (`Write only \`<the chapter files it names>\``), ACs (the finding resolved, quoted on the page; plus the chapter checks exit 0), and **a regression**: the bible fact, glossary entry or banned phrase that would have caught it (written into the AC as "`book/bible/<file>` records …"). Do each with `sir:do` (unattended). Re-run the act review; at most `verify.repair_cap` rounds, then stop with an exhaustion report. When it is clean: `book loop set --json '{"gates": {"act-<n>": "passed"}}'`.
 
 ## Step 3 — Final gate (after the last chapter)
-`book loop set --json '{"step": "final-gate"}'`. Everything here runs on the whole manuscript, after every revision:
+First `book acts-pending`: every act listed there (e.g. chapters drafted in an earlier run, or before a resume) gets its act gate now (Step 2) — the final gate never runs while an act gate is missing.
+Then `book loop set --json '{"step": "final-gate"}'`. Everything here runs on the whole manuscript, after every revision:
 1. `sir checks run final` — the mechanical pass over the whole book against the final bible (threads all paid, no out-of-order timeline, names, facts, exits, total length).
 2. **Manuscript review:** `sir:review` with args `manuscript --paths manuscript,book/summaries,book/bible,book/outline.yaml,book/spec.md --yes`.
 3. **Final continuity pass:** `sir:review` with args `continuity --paths manuscript --yes` — the continuity reader goes through the chapters **in order**, chunk by chunk, carrying the state ledger, and checks every chapter seam.
 4. Any error from 1 or validated blocking finding from 2–3 → revision tasks exactly as in Step 2 → `sir:do` each → **re-run the whole final gate** (1–3), because a fix can break another chapter. At most `verify.repair_cap` rounds; then stop with an exhaustion report.
-5. Clean → `book loop set --json '{"step": "final-passed"}'`.
+5. Clean → `book loop set --json '{"step": "final-passed", "gates": {"final": "passed", "continuity": "passed"}}'`.
 
 ## Step 4 — The author's approval
 `book receipt` → present: title, words vs target, chapters (verified ✓), gates passed (chapter / act / final / continuity), warnings still open (non-blocking review findings and check warnings), and what was revised along the way.
-Ask once: **"Approve the manuscript?"** — *approve* → suggest `/sir-book:compile` then `/sir:ship`; *changes* → turn each requested change into a revision task (Step 2 format) and re-run the final gate after them.
+`book loop set --json '{"step": "awaiting-author"}'`, then ask once: **"Approve the manuscript?"** — *approve* → suggest `/sir-book:compile` then `/sir:ship`; *changes* → turn each requested change into a revision task (Step 2 format) and re-run the final gate after them.
 
 ## Guardrails
+- **Never end your turn mid-loop** — not to wait for agents (their results arrive as notifications), not to "let the user resume". The only stops are: an exhaustion report (`step: stopped`), and the author's approval (`step: awaiting-author` after Step 4's question). The Stop hook blocks any other stop.
 - **Never skip a gate or start chapter N+1 before chapter N passed** — `/sir:do` refuses tasks whose dependency is not done; never work around it.
 - **Never write or edit prose, the bible, summaries or the spec yourself.** Drafter, bible-keeper and summarizer do; reviewers judge.
 - **Never exceed the repair cap.** Stopping with a clear report is a correct outcome.

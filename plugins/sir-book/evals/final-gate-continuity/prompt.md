@@ -3,7 +3,7 @@ name: final-gate-continuity
 description: All three chapters passed their own gates, but three flow breaks were introduced afterwards (a secret known before it is learned, a scene jump across a chapter seam, a wound that vanishes). /sir-book:write runs the final gate; the in-order continuity pass catches all three, revision tasks fix them, and the whole final gate re-runs clean.
 tags: [v3, b7, book, final-gate, continuity]
 runs: 1
-max_turns: 300
+max_turns: 600
 timeout_seconds: 5400
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Task, Agent]
 ---
