@@ -210,3 +210,26 @@ test('task claim refuses a task whose dependencies are not done', () => {
   cli(dir, ['task', 'done', 'DEMO-001']);
   assert.equal(cli(dir, ['task', 'claim', 'DEMO-002', '--session', 's1']).json.ok, true);
 });
+
+test('done-gate: a kit loop mid-run blocks Stop; idle steps, stale state, stop_hook_active and no loop do not', () => {
+  const doneGate = require('../hooks/bin/done-gate');
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir(), 'loop:\n  state_file: .sir/runs/notes/loop.json\n  idle_steps: [stopped, done]\n  resume: "run /notes:write"\n')]);
+  setConfig(dir, 'kit', 'notes');
+  const stateFile = path.join(dir, '.sir/runs/notes/loop.json');
+  const setLoop = (o) => { fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify(o)); };
+  assert.equal(doneGate.decide({ cwd: dir, session_id: 's1' }), null, 'no loop state yet');
+  setLoop({ step: 'final-gate', chapter: 3, updated: new Date().toISOString() });
+  const d = doneGate.decide({ cwd: dir, session_id: 's1' });
+  assert.equal(d.decision, 'block');
+  assert.match(d.reason, /mid-run at step "final-gate" \(chapter 3\)/);
+  assert.match(d.reason, /run \/notes:write/);
+  assert.equal(doneGate.decide({ cwd: dir, session_id: 's1', stop_hook_active: true }), null, 'blocks once');
+  assert.equal(doneGate.decide({ cwd: dir, session_id: 's1' }, Date.now() + 13 * 3600e3), null, 'stale loop');
+  setLoop({ step: 'stopped', updated: new Date().toISOString() });
+  assert.equal(doneGate.decide({ cwd: dir, session_id: 's1' }), null, 'idle step');
+  const plain = initRepo();
+  fs.mkdirSync(path.join(plain, '.sir/runs/notes'), { recursive: true });
+  fs.writeFileSync(path.join(plain, '.sir/runs/notes/loop.json'), JSON.stringify({ step: 'final-gate' }));
+  assert.equal(doneGate.decide({ cwd: plain, session_id: 's1' }), null, 'software kit has no loop');
+});

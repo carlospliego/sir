@@ -1,5 +1,5 @@
 ---
 type: regex
 target: { source: file, path: .sir/runs/compactions.jsonl }
-pattern: '"step":"(surveying|implementing|verifying|repairing|step:[a-z-]+)"'
+pattern: '"step":"(?!paused|done|verified|blocked|awaiting-user|shipped|stopped)[a-z:-]+"'
 ---

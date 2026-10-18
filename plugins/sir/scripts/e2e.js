@@ -9,7 +9,7 @@
 //
 //   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep]
 //
-// Grader support: regex (target last_message | trace | {source: file, path}), file_exists,
+// Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists,
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call).
 
 const fs = require('fs');
@@ -30,7 +30,10 @@ const jsonOut = flag('json', null);
 // (where evals/ lives) and --with-plugin <dir> (repeatable; loaded next to the core).
 const CASES_ROOT = path.resolve(flag('cases-root', ROOT));
 const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[i + 1])] : []));
-const cases = args.filter((a, i) => !a.startsWith('--') && !['--model', '--runs', '--json', '--cases-root', '--with-plugin'].includes(args[i - 1]));
+// --regrade <workspace>: re-run only the graders of the named case against a kept workspace and its
+// trace (after a grader change), with no new session.
+const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
+const cases = args.filter((a, i) => !a.startsWith('--') && !['--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade'].includes(args[i - 1]));
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -44,6 +47,7 @@ function parseTrace(file) {
   const events = fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   const toolUses = [];
   let last = '';
+  const results = [];
   for (const e of events) {
     if (e.type === 'assistant' && e.message) {
       for (const c of e.message.content || []) {
@@ -51,13 +55,15 @@ function parseTrace(file) {
         if (c.type === 'text' && c.text.trim()) last = c.text;
       }
     }
-    if (e.type === 'result' && typeof e.result === 'string' && e.result.trim()) last = e.result;
+    if (e.type === 'result' && typeof e.result === 'string' && e.result.trim()) { last = e.result; results.push(e.result); }
   }
-  return { events, toolUses, last, raw: fs.readFileSync(file, 'utf8') };
+  return { events, toolUses, last, results, raw: fs.readFileSync(file, 'utf8') };
 }
 
 function targetText(target, ctx) {
   if (!target || target === 'last_message') return ctx.trace.last;
+  // Every turn-end message: a late background wake-up can follow the message being graded.
+  if (target === 'results') return ctx.trace.results.map((r, i) => `--- turn end ${i + 1} ---\n${r}`).join('\n\n');
   if (target === 'trace') return ctx.trace.raw;
   if (target.source === 'file') {
     const p = path.join(ctx.cwd, target.path);
@@ -114,8 +120,8 @@ function grade(g, ctx) {
 function runCase(name) {
   const dir = [path.join(CASES_ROOT, 'evals', name), path.join(CASES_ROOT, 'evals-live', name)].find((d) => fs.existsSync(d)) || path.join(CASES_ROOT, 'evals', name);
   const prompt = fm.split(fs.readFileSync(path.join(dir, 'prompt.md'), 'utf8'));
-  const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `sir-e2e-${name}-`)));
-  if (fs.existsSync(path.join(dir, 'scaffold.sh'))) {
+  const cwd = REGRADE || fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `sir-e2e-${name}-`)));
+  if (!REGRADE && fs.existsSync(path.join(dir, 'scaffold.sh'))) {
     const s = spawnSync('bash', [path.join(dir, 'scaffold.sh')], { cwd, encoding: 'utf8' });
     if (s.status !== 0) return { name, score: 0, error: `scaffold failed: ${s.stderr}` };
   }
@@ -128,7 +134,7 @@ function runCase(name) {
   const runEnv = fs.existsSync(stubBin) ? { ...process.env, PATH: `${stubBin}:${process.env.PATH}` } : process.env;
   // A case may continue the same session with more prompts (`then:` in the frontmatter, each a
   // string or {prompt, max_turns}) — e.g. a turn-limited run, then "/compact", then a resume.
-  const steps = [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30 }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
+  const steps = REGRADE ? [] : [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30 }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
   const deadline = Date.now() + (prompt.data.timeout_seconds || 600) * 1000;
   let stdout = '';
   let session = null;
@@ -149,7 +155,8 @@ function runCase(name) {
     if (m.length) session = m[m.length - 1][1];
     if (!session) break;
   }
-  fs.writeFileSync(tracePath, stdout);
+  if (!REGRADE) fs.writeFileSync(tracePath, stdout);
+  else cost = [...fs.readFileSync(tracePath, 'utf8').matchAll(/"total_cost_usd":([0-9.]+)/g)].map((x) => parseFloat(x[1])).pop() || 0;
   const trace = parseTrace(tracePath);
   const results_ = trace.events.filter((e) => e.type === 'result');
   const result = { total_cost_usd: cost, num_turns: results_.reduce((a, e) => a + (e.num_turns || 0), 0) };
@@ -162,7 +169,7 @@ function runCase(name) {
   const total = results.reduce((s, x) => s + x.weight, 0);
   const score = results.reduce((s, x) => s + (x.passed ? x.weight : 0), 0) / total;
   const out = { name, score, cost_usd: result.total_cost_usd, seconds: Math.round((Date.now() - start) / 1000), turns: result.num_turns, results, cwd, trace: tracePath, last_message: trace.last.slice(0, 1500) };
-  if (!keep && score === 1) fs.rmSync(cwd, { recursive: true, force: true });
+  if (!keep && !REGRADE && score === 1) fs.rmSync(cwd, { recursive: true, force: true });
   return out;
 }
 
