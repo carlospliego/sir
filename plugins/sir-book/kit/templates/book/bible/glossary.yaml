@@ -1,0 +1,3 @@
+# Invented terms and their forbidden misspellings; `allow` lists capitalised words the name check must not flag.
+terms: []
+allow: []

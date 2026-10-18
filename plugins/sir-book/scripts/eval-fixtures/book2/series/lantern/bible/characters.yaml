@@ -1,0 +1,6 @@
+characters:
+  - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green, age: 34 } }
+  - { id: tobin, name: Tobin Hale, aliases: [Tobin], facts: { hair: red } }
+  - { id: petra, name: Petra Lunn, aliases: [Petra], facts: { age: 81 }, exit: { book: lantern-keeper, chapter: 2, how: dies } }
+  - { id: ennis, name: Ennis Croft, aliases: [Croft, Ennis] }
+  - { id: aldo, name: Aldo Voss, aliases: [Aldo] }

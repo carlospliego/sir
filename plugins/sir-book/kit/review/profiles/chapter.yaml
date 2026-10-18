@@ -1,0 +1,35 @@
+# Chapter review: one drafted chapter against the bible, the spec, the outline and the chapters before it.
+id: chapter
+title: Chapter review
+documents: true
+block_on: [critical, high]
+max_passes: 2
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+lite: [continuity, spec-fidelity, beta-reader]
+lite_auto_max_files: 0
+specialists:
+  - id: continuity
+    title: Continuity
+    categories: [fact-contradiction, knowledge-leak, location-jump, object-continuity, timeline-slip, relationship-drift]
+    proof: "the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line"
+    loop: true
+  - id: character
+    title: Character consistency
+    categories: [out-of-character, motivation-gap, dialogue-voice-drift, agency-loss]
+    proof: "the passage quoted with its line, and the bible entry or earlier passage that establishes who this character is, quoted with its location"
+  - id: voice-style
+    title: Voice & style
+    categories: [style-rule-violation, pov-break, tense-slip, register-drift, overwriting]
+    proof: "the passage quoted with its line, and the style-guide rule or spec voice line it breaks, quoted"
+  - id: pacing
+    title: Pacing & tension
+    categories: [sagging-scene, rushed-beat, missing-tension, info-dump, flat-ending]
+    proof: "the passage range quoted (first and last sentence with lines), what the reader is waiting for at that point, and why the passage stalls or skips it"
+  - id: spec-fidelity
+    title: Spec & outline fidelity
+    categories: [spec-must-missed, spec-never-broken, outline-beat-missing, outline-beat-changed, tone-mismatch]
+    proof: "the spec or outline line quoted with its location, and the chapter passage that breaks it (or the beat's absence stated with the chapter's line range)"
+  - id: beta-reader
+    title: Cold reader
+    categories: [confusion, unclear-referent, unearned-moment, lost-thread]
+    proof: "the passage quoted with its line, and the specific question a reader holding only the earlier chapter summaries would ask that the text does not answer"

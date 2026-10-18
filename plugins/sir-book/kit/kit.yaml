@@ -1,0 +1,70 @@
+# sir kit: fiction books. Vendored into an author repo at .sir/kits/book/ by /sir-book:init-author;
+# the sir core reads it from there (plugins never read each other's files at runtime). The repo is
+# the author's: author/ is shared context, every book lives in books/<slug>/ (SPEC-v3 §5.6).
+id: book
+title: Fiction book
+version: 1
+description: Write an author's fiction books end to end from their specs — author context, bible, outline, chapter contracts, a gate between every chapter, act and final gates, a final continuity pass and a reader panel.
+prefix: CH
+producer:
+  agent: sir-book:drafter
+  isolation: branch
+  branch: book/draft
+  scope_command: "node .sir/kits/book/bin/book-check.js scope {task}"
+agents:
+  readonly: [sir-book:continuity-reader, sir-book:panel-reader]
+  confined:
+    sir-book:drafter: ["{scope}"]
+    sir-book:bible-keeper: ["books/*/bible/**", "series/*/bible/**"]
+    sir-book:summarizer: ["books/*/summaries/**"]
+scaffold:
+  author/author.md: templates/author/author.md
+  author/style.md: templates/author/style.md
+  author/panel.yaml: templates/author/panel.yaml
+  author/personas/.gitkeep: null
+  books/.gitkeep: null
+  CLAUDE.md: templates/CLAUDE.md
+vocabulary:
+  anchors: [chapter, scene, beat, quote, passage, reader, reveals?, learns?, decides?, refuses?, chooses?, says?, asks?, tells?, leaves?, arrives?, dies, kills?, finds?, loses?, opens?, ends?, begins?]
+checks:
+  chapter: "node .sir/kits/book/bin/book-check.js chapter {task}"
+  chapter-synced: "node .sir/kits/book/bin/book-check.js chapter {task} --synced"
+  final: "node .sir/kits/book/bin/book-check.js final"
+verify:
+  judge: quote
+  trivial: null
+gates:
+  task:
+    checks: [chapter]
+    verify: true
+    review: chapter
+    block_on: [critical, high]
+    steps:
+      - { id: bible-sync, agent: sir-book:bible-keeper, brief: briefs/bible-sync.md, then_checks: [chapter-synced] }
+      - { id: summary, agent: sir-book:summarizer, brief: briefs/summary.md }
+    checkpoint: ["books/**", "series/**", "work/**"]
+  group:
+    review: act
+    block_on: [critical, high]
+  final:
+    checks: [final]
+    review: [manuscript, continuity]
+    block_on: [critical, high]
+review:
+  exclude: ["books/*/summaries/**", "books/*/manuscript/book.*", "books/*/feedback/**", "**/.gitkeep"]
+policy:
+  protected_paths:
+    - { path: "books/*/spec.md", class: protected, reads: false, reason: "A book's spec is the author's. Propose changes in chat; /sir-book:spec applies them only after the author approves." }
+    - { path: "author/**", class: protected, reads: false, reason: "The author context is the author's. /sir-book:init-author applies changes only after the author approves." }
+loop:
+  state_file: .sir/runs/book/loop.json
+  idle_steps: [stopped, final-passed, awaiting-author, done]
+  resume: "continue /sir-book:write from `book loop get` (results of background agents arrive as notifications; keep going, never end the turn to wait)"
+ship:
+  evidence_command: "node .sir/kits/book/bin/book.js receipt --md"
+spine:
+  command: "node .sir/kits/book/bin/book-check.js spine"
+  commands: "Commands: /sir-book:init-author · /sir-book:init-book \"<title>\" · /sir-book:spec · /sir-book:outline · /sir-book:write · /sir:do <CH-ID> · /sir-book:compile · /sir:ship"
+lessons:
+  - { area: "books/**", lesson: "Check the book's bible (books/<slug>/bible/, plus series/<slug>/bible/ for a series) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc." }
+  - { area: "books/**", lesson: "Never end a chapter by summarising what the reader just saw; end on a change, a question or a decision." }

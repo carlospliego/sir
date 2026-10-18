@@ -1,0 +1,7 @@
+# Book outline. /sir-book:outline writes it from the spec; one chapter contract per chapter in work/tasks/.
+title: null
+target_words: null
+acts: []
+chapters: []
+# chapters:
+#   - { n: 1, task: CH-001, title: The letter, words: [2500, 3500], pov: mara, plants: [t-letter], pays: [], beats: ["Mara finds her father's letter and refuses to open it"] }

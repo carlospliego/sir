@@ -1,0 +1,36 @@
+# sir kit: software. Bundled with the core and the default when .sir/config.yaml sets no `kit`.
+# Everything code-specific the core used to assume lives here: stack detection, code/security
+# review rosters, code-flavoured AC vocabulary, the trivial-doc-change rule.
+id: software
+title: Software
+version: 1
+description: Any software repo, any stack. Detects test/lint/typecheck/build/format commands, reviews code and security, verifies in isolated git worktrees.
+producer:
+  agent: null
+  multi_agent: sir:implementer
+  isolation: worktree
+vocabulary:
+  anchors: [returns?, exits?, fails?, passes, rejects?, raises?, throws?, logs?, prints?, status, responds?, creates?, deletes?, writes?, reads?, emits?, compiles?, builds?]
+checks:
+  test: null
+  lint: null
+  typecheck: null
+  build: null
+  format: null
+detect:
+  script: detect.js
+verify:
+  judge: evidence
+  trivial:
+    max_files: 1
+    max_lines: 10
+    paths: ["**/*.md", "**/*.mdx", "**/*.txt", "**/*.rst", "**/*.adoc", "docs/**", "doc/**", "**/docs/**", "**/doc/**"]
+gates:
+  task:
+    checks: all
+    verify: true
+    review: null
+review:
+  exclude: ["**/node_modules/**", "**/dist/**", "**/build/**", "**/out/**", "**/target/**", "**/vendor/**", "**/.venv/**", "**/venv/**", "**/__pycache__/**", "**/coverage/**", "**/package-lock.json", "**/yarn.lock", "**/pnpm-lock.yaml", "**/Cargo.lock", "**/poetry.lock", "**/uv.lock", "**/go.sum"]
+spine:
+  commands: "Commands: /sir:task · /sir:plan · /sir:do <ID> · /sir:verify <ID> · /sir:review · /sir:ship · /sir:retro"

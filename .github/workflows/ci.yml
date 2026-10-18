@@ -16,12 +16,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Lint and unit tests
-        run: npm run check
-      - name: Validate plugin manifest and components
+      - name: Lint and unit tests (every plugin)
+        run: npm run lint && npm test
+      - name: Validate marketplace and each plugin
         if: matrix.node == '22'
         run: |
           npm install -g @anthropic-ai/claude-code
-          claude plugin validate --strict .
+          npm run validate
       - name: Eval scaffolds are up to date
-        run: node scripts/build-eval-scaffolds.js && git diff --exit-code -- evals evals-live
+        run: |
+          for p in plugins/*/; do
+            if [ -f "$p/scripts/build-eval-scaffolds.js" ]; then node "$p/scripts/build-eval-scaffolds.js"; fi
+          done
+          git diff --exit-code -- plugins

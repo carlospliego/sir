@@ -1,22 +1,17 @@
 {
-  "name": "sir-plugin",
+  "name": "sir-marketplace",
   "private": true,
-  "version": "2.0.0",
-  "description": "Development tooling for the sir Claude Code plugin (no runtime dependencies).",
+  "version": "3.0.0",
+  "description": "Monorepo for the sir marketplace plugins (no runtime dependencies).",
   "license": "MIT",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "test": "node scripts/test.js",
-    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/checklist-audit.js --check",
-    "validate": "claude plugin validate --strict . && claude plugin validate --strict .claude-plugin/plugin.json",
-    "check": "npm run lint && npm test",
-    "inventory": "claude --plugin-dir . plugin details sir",
-    "eval:build": "node scripts/build-eval-scaffolds.js",
-    "eval": "node scripts/build-eval-scaffolds.js && claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit --model sonnet --ablation none --no-publish --trust-plugin --max-cost-usd 10",
-    "e2e": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js",
-    "docs": "node scripts/gen-policy-docs.js",
-    "bench": "node scripts/bench-hooks.js --max-pre 60 --max-post 50"
+    "check": "node scripts/each.js check",
+    "test": "node scripts/each.js test",
+    "lint": "node scripts/marketplace-lint.js && node scripts/each.js lint",
+    "validate": "node scripts/validate-all.js",
+    "e2e": "node scripts/each.js e2e"
   }
 }

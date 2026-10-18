@@ -1,0 +1,31 @@
+# Outline review: books/<slug>/outline.yaml + chapter contracts against the spec, before any prose is drafted.
+id: outline
+title: Outline review
+documents: true
+block_on: [critical, high]
+max_passes: 2
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+lite: [spec-coverage, causality]
+lite_auto_max_files: 0
+specialists:
+  - id: spec-coverage
+    title: Spec coverage
+    categories: [promise-unmapped, must-unmapped, never-at-risk, length-mismatch]
+    proof: "the spec line quoted with its location, and the absence (or contradiction) of any chapter beat that delivers it"
+    loop: true
+  - id: causality
+    title: Causality & structure
+    categories: [chapter-does-not-follow, missing-turning-point, climax-unearned, structure-gap]
+    proof: "the two chapters' beats quoted (ids and lines), and the missing link between them"
+  - id: thread-plan
+    title: Thread plan
+    categories: [plant-without-payoff, payoff-without-plant, payoff-too-late, overloaded-chapter]
+    proof: "the outline entries for plant and payoff (chapter numbers, quoted), and what is missing"
+  - id: arc-plan
+    title: Arc plan
+    categories: [protagonist-static, arc-gap, secondary-character-idle]
+    proof: "the character's beats across chapters quoted, and where the change has no cause"
+  - id: feasibility
+    title: Writable by Claude
+    categories: [infeasible-content]
+    proof: "the outline beat (or bible entry) quoted verbatim with its location, which content it requires that Claude will not write under Anthropic's usage policies, and a writable alternative that keeps its dramatic purpose"

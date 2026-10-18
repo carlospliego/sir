@@ -1,0 +1,37 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { usageLimited, armedInterrupt } = require('../scripts/e2e-steps');
+
+const line = (o) => JSON.stringify(o);
+
+test('a usage limit hit mid-session counts even when later results in the same session are empty', () => {
+  // Background agents re-invoke a headless session: it can report several results, and the last one
+  // after the limit was hit is often empty — the step must still count as stopped by the limit.
+  const out = [
+    line({ type: 'result', subtype: 'success', result: 'All five specialists are running in the background.' }),
+    line({ type: 'result', subtype: 'success', result: "You've hit your session limit · resets 6am (America/Denver)" }),
+    line({ type: 'result', subtype: 'success', result: '' }),
+  ].join('\n');
+  assert.ok(usageLimited(out, ''));
+});
+
+test('a session with no limit message is not usage-limited; nor is a mention inside a tool call', () => {
+  const out = [
+    line({ type: 'assistant', message: { content: [{ type: 'tool_use', input: { command: "grep 'hit your session limit' x" } }] } }),
+    line({ type: 'result', subtype: 'success', result: 'The spec is accepted.' }),
+  ].join('\n');
+  assert.equal(usageLimited(out, ''), false);
+  assert.ok(usageLimited('', "Error: You've hit your usage limit"));
+  assert.ok(usageLimited('Claude usage limit reached', ''));
+});
+
+test('interrupts are armed in order on whichever session is running, each until it fires; never on /compact', () => {
+  const ints = [{ pattern: 'chapter 2' }, { pattern: 'final-gate' }];
+  assert.deepEqual(armedInterrupt(ints, 0, '/sir-book:init-book "X"'), ints[0]);
+  assert.equal(armedInterrupt(ints, 0, '/compact'), null);
+  // The first has fired: a later resume session (not a fixed scripted step) carries the second.
+  assert.deepEqual(armedInterrupt(ints, 1, '/sir-book:write\n\nResume…'), ints[1]);
+  assert.equal(armedInterrupt(ints, 2, '/sir-book:write'), null);
+  assert.equal(armedInterrupt(undefined, 0, '/sir-book:write'), null);
+});

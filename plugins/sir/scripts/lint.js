@@ -1,0 +1,221 @@
+#!/usr/bin/env node
+'use strict';
+// Self-lint for the sir plugin. Every guardrail written in prose should have a check;
+// this is the check for the plugin's own files.
+//
+//   - skills/*/SKILL.md and agents/*.md frontmatter parses and uses known keys
+//   - skill names match their directory; descriptions are present and within limits
+//   - agents declare an explicit tools allowlist
+//   - hooks/hooks.json references scripts that exist
+//   - schemas/*.json parse and only use keywords lib/schema.js implements
+//   - policy/*.yaml validates against schemas/policy.schema.json
+//   - bundled kits validate against schemas/kit.schema.json; kit ids match their directory
+//   - neutrality: no stack or domain literals in core files outside kits/ (the software kit owns them)
+//   - hygiene: no absolute user paths, no dated model ids, no BSD-only `sed -i ''`,
+//     and every relative markdown link resolves
+
+const fs = require('fs');
+const path = require('path');
+const fm = require('../lib/frontmatter');
+const yaml = require('../lib/yaml');
+const schema = require('../lib/schema');
+
+// --plugin <dir>: lint another plugin of this marketplace with the shared rules (skills, agents,
+// hooks, hygiene) — the core-only rules (policy, packs, kits, neutrality) run only on the core.
+const pluginArg = process.argv.indexOf('--plugin');
+const ROOT = pluginArg > 0 ? path.resolve(process.argv[pluginArg + 1]) : path.resolve(__dirname, '..');
+const CORE = pluginArg < 0;
+const problems = [];
+const rel = (p) => path.relative(ROOT, p);
+const report = (file, msg) => problems.push(`${rel(file)}: ${msg}`);
+
+const SKILL_KEYS = new Set([
+  'name', 'description', 'when_to_use', 'argument-hint', 'arguments', 'disable-model-invocation',
+  'user-invocable', 'allowed-tools', 'disallowed-tools', 'model', 'effort', 'context', 'agent',
+  'background', 'hooks', 'paths', 'shell', 'metadata', 'license', 'compatibility',
+]);
+const AGENT_KEYS = new Set([
+  'name', 'description', 'tools', 'disallowedTools', 'model', 'maxTurns', 'effort', 'color',
+  'background', 'isolation', 'memory', 'skills', 'omitClaudeMd',
+]);
+const MODEL_ALIASES = new Set(['inherit', 'sonnet', 'opus', 'haiku', 'fable']);
+
+function walk(dir, pred = () => true) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (['node_modules', '.git', 'results', 'fixtures'].includes(e.name)) return [];
+      return walk(p, pred);
+    }
+    return pred(p) ? [p] : [];
+  });
+}
+
+function parseFrontmatter(file) {
+  try {
+    const r = fm.split(fs.readFileSync(file, 'utf8'));
+    if (!r.data) report(file, 'missing YAML frontmatter');
+    return r;
+  } catch (e) {
+    report(file, `frontmatter does not parse: ${e.message}`);
+    return { data: null, body: '' };
+  }
+}
+
+function lintSkills() {
+  const dir = path.join(ROOT, 'skills');
+  if (!fs.existsSync(dir)) return;
+  for (const name of fs.readdirSync(dir)) {
+    const sdir = path.join(dir, name);
+    if (!fs.statSync(sdir).isDirectory() || name.startsWith('_')) continue;
+    const file = path.join(sdir, 'SKILL.md');
+    if (!fs.existsSync(file)) { report(sdir, 'skill directory has no SKILL.md'); continue; }
+    const { data, body } = parseFrontmatter(file);
+    if (!data) continue;
+    for (const k of Object.keys(data)) if (!SKILL_KEYS.has(k)) report(file, `unknown frontmatter key "${k}"`);
+    if (data.name !== name) report(file, `name "${data.name}" must equal directory name "${name}"`);
+    if (typeof data.description !== 'string' || data.description.length < 40) report(file, 'description missing or shorter than 40 chars');
+    else if (data.description.length + (data.when_to_use || '').length > 1536) report(file, 'description + when_to_use exceed 1536 chars');
+    if (data.model && !MODEL_ALIASES.has(data.model)) report(file, `model must be an alias (${[...MODEL_ALIASES].join('|')})`);
+    const lines = body.split('\n').length;
+    if (lines > 400) report(file, `SKILL.md body is ${lines} lines; move detail into sibling files (limit 400)`);
+  }
+}
+
+function lintAgents() {
+  for (const file of walk(path.join(ROOT, 'agents'), (p) => p.endsWith('.md'))) {
+    const { data } = parseFrontmatter(file);
+    if (!data) continue;
+    for (const k of Object.keys(data)) if (!AGENT_KEYS.has(k)) report(file, `unknown frontmatter key "${k}"`);
+    const base = path.basename(file, '.md');
+    if (data.name !== base) report(file, `name "${data.name}" must equal file name "${base}"`);
+    if (String(data.name || '').includes(':')) report(file, 'agent names must not contain ":"');
+    if (!data.description) report(file, 'missing description');
+    if (!data.tools) report(file, 'agents must declare an explicit tools allowlist');
+    if (data.model && !MODEL_ALIASES.has(data.model)) report(file, `model must be an alias (${[...MODEL_ALIASES].join('|')})`);
+  }
+}
+
+function lintHooks() {
+  const file = path.join(ROOT, 'hooks', 'hooks.json');
+  if (!fs.existsSync(file)) return;
+  let cfg;
+  try { cfg = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { report(file, `invalid JSON: ${e.message}`); return; }
+  for (const [event, groups] of Object.entries(cfg.hooks || {})) {
+    for (const g of groups) {
+      for (const h of g.hooks || []) {
+        const m = /\$\{CLAUDE_PLUGIN_ROOT\}\/?([^"' ]+)/.exec(h.command || '');
+        if (!m) { report(file, `${event}: hook command does not reference \${CLAUDE_PLUGIN_ROOT}`); continue; }
+        const target = path.join(ROOT, m[1].replace(/^\//, ''));
+        if (!fs.existsSync(target)) report(file, `${event}: hook script ${m[1]} does not exist`);
+        if (!/"\$\{CLAUDE_PLUGIN_ROOT\}/.test(h.command)) report(file, `${event}: quote \${CLAUDE_PLUGIN_ROOT} in hook commands`);
+      }
+    }
+  }
+}
+
+function lintSchemas() {
+  for (const file of walk(schema.SCHEMA_DIR, (p) => p.endsWith('.json'))) {
+    try {
+      const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+      for (const p of schema.lintSchema(s)) report(file, p);
+    } catch (e) { report(file, `invalid JSON: ${e.message}`); }
+  }
+}
+
+function lintPolicy() {
+  for (const file of walk(path.join(ROOT, 'policy'), (p) => p.endsWith('.yaml'))) {
+    try {
+      const doc = yaml.parse(fs.readFileSync(file, 'utf8'));
+      for (const err of schema.check('policy', doc)) report(file, err);
+    } catch (e) { report(file, e.message); }
+  }
+}
+
+const SHIPPED = ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates', 'policy', 'schemas', 'docs', 'packs', 'kits', 'kit', 'README.md'];
+const SELF = path.join(ROOT, 'scripts', 'lint.js');
+
+function lintHygiene() {
+  const files = SHIPPED.flatMap((d) => {
+    const p = path.join(ROOT, d);
+    if (!fs.existsSync(p)) return [];
+    return fs.statSync(p).isDirectory() ? walk(p, (f) => /\.(md|js|json|yaml|yml|sh|txt)$/.test(f)) : [p];
+  });
+  for (const file of files) {
+    if (file === SELF) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    text.split('\n').forEach((line, i) => {
+      const at = `line ${i + 1}`;
+      if (/(^|[\s"'`(=])\/(Users|home)\/[a-z]/.test(line)) report(file, `${at}: absolute user path`);
+      if (/claude-(opus|sonnet|haiku|fable)-\d/.test(line)) report(file, `${at}: hardcoded model id; use an alias`);
+      if (/sed -i ''/.test(line)) report(file, `${at}: BSD-only "sed -i ''"; use node or a portable form`);
+    });
+    if (file.endsWith('.md')) {
+      const re = /\[[^\]]*\]\(([^)\s]+)\)/g;
+      let m;
+      const bodyNoCode = text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+      while ((m = re.exec(bodyNoCode))) {
+        const href = m[1];
+        if (/^(https?:|mailto:|#|\$\{)/.test(href)) continue;
+        const target = path.resolve(path.dirname(file), href.split('#')[0]);
+        if (!fs.existsSync(target)) report(file, `broken link ${href}`);
+      }
+    }
+  }
+}
+
+function lintPacks() {
+  const packs = require('../lib/packs');
+  for (const d of fs.existsSync(packs.BUILTIN) ? fs.readdirSync(packs.BUILTIN) : []) {
+    const dir = path.join(packs.BUILTIN, d);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    try {
+      const p = packs.readPack(dir);
+      if (p.id !== d) report(path.join(dir, 'pack.yaml'), `id "${p.id}" must equal directory name "${d}"`);
+    } catch (e) { report(path.join(dir, 'pack.yaml'), e.message); }
+  }
+}
+
+// The core is domain-neutral: stack literals live in kits/ (and packs/). Exceptions are safety
+// detectors (the policy engine recognises publish/global-install commands of every ecosystem).
+const STACK_LITERAL = /\b(npm|npx|pnpm|yarn|pytest|jest|cargo|eslint|ruff|mypy|tsc|pyproject\.toml|package\.json|go\.mod|Gemfile|pom\.xml|node_modules|unit tests?)\b/i;
+const NEUTRAL_EXEMPT = new Set(['lib/policy.js']);
+function lintNeutral() {
+  for (const d of ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates']) {
+    for (const file of walk(path.join(ROOT, d), (f) => /\.(md|js|json|yaml)$/.test(f))) {
+      if (NEUTRAL_EXEMPT.has(rel(file))) continue;
+      fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+        const m = STACK_LITERAL.exec(line);
+        if (m) report(file, `line ${i + 1}: stack literal "${m[1]}" in the core; move it into a kit (kits/software/) or a pack`);
+      });
+    }
+  }
+}
+
+function lintKits() {
+  const kits = require('../lib/kits');
+  for (const d of fs.existsSync(kits.BUILTIN) ? fs.readdirSync(kits.BUILTIN) : []) {
+    const dir = path.join(kits.BUILTIN, d);
+    if (!fs.statSync(dir).isDirectory()) continue;
+    try {
+      const k = kits.readKit(dir, 'builtin');
+      if (k.id !== d) report(path.join(dir, 'kit.yaml'), `id "${k.id}" must equal directory name "${d}"`);
+    } catch (e) { report(path.join(dir, 'kit.yaml'), e.message); }
+  }
+}
+
+lintSkills();
+if (CORE) { lintPacks(); lintKits(); lintNeutral(); }
+lintAgents();
+lintHooks();
+lintSchemas();
+lintPolicy();
+lintHygiene();
+
+if (problems.length) {
+  console.error(`sir lint: ${problems.length} problem(s)`);
+  for (const p of problems) console.error(`  - ${p}`);
+  process.exit(1);
+}
+console.log('sir lint: ok');

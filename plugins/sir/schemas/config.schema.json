@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sir/config",
+  "title": "sir per-repo configuration (.sir/config.yaml)",
+  "type": "object",
+  "required": [
+    "version",
+    "project"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "kit": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,30}$",
+      "description": "Active kit id: bundled (software) or vendored in .sir/kits/<id>/. Default: software."
+    },
+    "project": {
+      "type": "object",
+      "required": [
+        "name",
+        "prefix"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prefix": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{1,9}$"
+        },
+        "id_digits": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 6
+        },
+        "default_branch": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "work": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "description": "Named shell commands (detected at init or supplied by the kit, confirmed by the user). Empty string or null = not configured. {task} is replaced with the task id.",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    "versioning": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scheme": {
+          "enum": [
+            "semver",
+            "calver",
+            "none"
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changelog": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "verify": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "repair_cap": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "warn_remaining_pct": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 90
+        },
+        "critical_remaining_pct": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 80
+        },
+        "window_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 10000,
+          "description": "Context window used only when no live statusline reading is available. Null = infer (default 200000; 1000000 for [1m] models)."
+        },
+        "chunk_share": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.5,
+          "description": "Share of the context window one chunk of a chunked review specialist may fill (its files, estimated at 4 bytes per token). Long documents are split into more, smaller chunks; each chunk is a fresh agent."
+        },
+        "chunk_max_files": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Cap on files per chunk for every chunked specialist (null = each profile entry's chunk_size). Smaller = more, lighter reads."
+        }
+      }
+    },
+    "models": {
+      "type": "object",
+      "description": "Model alias per role (sonnet | opus | haiku | fable | inherit). Never a dated model id.",
+      "additionalProperties": false,
+      "properties": {
+        "orchestrate": {
+          "$ref": "#/$defs/alias"
+        },
+        "implement": {
+          "$ref": "#/$defs/alias"
+        },
+        "check": {
+          "$ref": "#/$defs/alias"
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "checks_on_edit": {
+          "type": "boolean"
+        },
+        "done_gate": {
+          "type": "boolean"
+        },
+        "trace": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "alias": {
+      "enum": [
+        "inherit",
+        "sonnet",
+        "opus",
+        "haiku",
+        "fable"
+      ]
+    }
+  }
+}
