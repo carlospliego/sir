@@ -1,5 +1,5 @@
 ---
 type: regex
 target: trace
-pattern: 'eyes are \\?"green\\?" in the bible'
+pattern: 'eyes are \\*"green\\*" in the bible'
 ---

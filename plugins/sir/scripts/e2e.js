@@ -32,6 +32,8 @@ const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const model = flag('model', 'sonnet');
+// LLM graders: sonnet by default (haiku flaked on borderline prose judgments); --judge-model to change.
+const JUDGE = flag('judge-model', 'sonnet');
 const keep = args.includes('--keep');
 const runs = parseInt(flag('runs', '1'), 10);
 const jsonOut = flag('json', null);
@@ -42,7 +44,7 @@ const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[
 // --regrade <workspace>: re-run only the graders of the named case against a kept workspace and its
 // trace (after a grader change), with no new session.
 const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
-const VALUED = ['--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel'];
+const VALUED = ['--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel'];
 const cases = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
 const parallel = Math.max(1, parseInt(flag('parallel', '1'), 10) || 1);
 
@@ -90,10 +92,10 @@ function judge(criteria, content) {
   const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\nContent to grade:\n\n<content>\n${content.slice(-60000)}\n</content>\n\nAnswer with exactly one word on the first line: PASS or FAIL. Then one sentence why.`;
   const votes = [];
   // A judge answer that is neither PASS nor FAIL (a refusal, an API error) is not a vote: retry it
-  // once on a stronger model, then report a judge error instead of counting it as FAIL.
+  // once on another model, then report a judge error instead of counting it as FAIL.
   const ask = (m) => { const r = spawnSync('claude', ['-p', prompt, '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 180000, input: '' }); const t = (r.stdout || '').trim(); return /^PASS\b/i.test(t) ? 'PASS' : /^FAIL\b/i.test(t) ? 'FAIL' : null; };
   for (let i = 0; i < 3; i++) {
-    const v = ask('haiku') || ask('sonnet');
+    const v = ask(JUDGE) || ask(JUDGE === 'opus' ? 'sonnet' : 'opus');
     if (!v) return { passed: false, judge_error: true, explanation: `judge error: no PASS/FAIL verdict (refusal or API error) after retry; votes so far: ${votes.join(' ') || 'none'}` };
     votes.push(v);
     if (votes.filter((v) => v === 'PASS').length >= 2 || votes.filter((v) => v === 'FAIL').length >= 2) break;
