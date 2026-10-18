@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **In progress** — B0–B8 built and validated live; B10–B14 (author repo, context inits, series, reader panel, feasibility) added 2026-10-17, then B9 end to end |
+| Status | **Done** (2026-10-18) — B0–B14 built and validated live. B9: book-e2e passes every gate through the reader panel with both forced interruptions (mid-gate in chapter 2, mid final gate), about 2.5k context growth per chapter; baselines committed for both plugins (core 19/19, book 15/15), no v2 regression |
 | Date | 2026-10-17 |
 | Builds on | [SPEC.md](SPEC.md) (v1), [SPEC-v2.md](SPEC-v2.md) (v2.0.0) |
 | Scope | Turn this repo into a marketplace: `sir` (core harness, domain-neutral) + `sir-book` (write a book end to end from the author's spec, with gates between chapters and over the whole manuscript). Other domains later. |
