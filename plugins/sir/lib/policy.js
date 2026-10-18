@@ -746,4 +746,25 @@ function describe(a) {
   return `${a.kind}: ${a.name}`;
 }
 
-module.exports = { evaluate, load, merge, SEVERITY, DETECTORS, READONLY_AGENTS, CONFINED_AGENTS, DEFAULT_POLICY, actionsFor, canon };
+// zsh does not word-split an unquoted parameter, so `B="node x.js"; $B loop` runs a command
+// literally named "node x.js" and fails (often unnoticed behind >/dev/null). The command cannot
+// work, so the gate denies it in every mode, with the fix. Only a variable this same command
+// assigns a multi-word value is certain to fail; anything else is left to the opaque-shell rule.
+const ASSIGNERS = new Set(['export', 'typeset', 'declare', 'local', 'readonly']);
+function unsplitVariable(command, shellPath) {
+  if (path.basename(String(shellPath || '')) !== 'zsh') return null;
+  const vals = {};
+  const note = (a) => { const i = a.indexOf('='); if (i > 0 && /^[A-Za-z_]\w*$/.test(a.slice(0, i))) vals[a.slice(0, i)] = a.slice(i + 1); };
+  const hit = (name) => (/\s/.test(vals[name] || '') ? `\$${name} holds "${vals[name]}", but zsh does not split a variable into a command and its arguments, so this runs a command literally named "${vals[name]}" and fails. Write the full command each time, or define a shell function: ${name.toLowerCase()}() { ${vals[name]} "$@"; }` : null);
+  for (const seg of shell.parse(command)) {
+    if (!seg.cmd) seg.assignments.forEach(note);
+    else if (ASSIGNERS.has(seg.cmd)) seg.argv.slice(1).forEach(note);
+    const m = seg.argv[0] && !seg.quotedCommand && /^\$\{?([A-Za-z_]\w*)\}?$/.exec(seg.argv[0]);
+    if (m && hit(m[1])) return hit(m[1]);
+  }
+  // ${B} as the command (the parser reads the braces as a group).
+  for (const m of command.matchAll(/(?:^|[;&|\n(]\s*)\$\{([A-Za-z_]\w*)\}(?=\s|$)/g)) if (hit(m[1])) return hit(m[1]);
+  return null;
+}
+
+module.exports = { evaluate, unsplitVariable, load, merge, SEVERITY, DETECTORS, READONLY_AGENTS, CONFINED_AGENTS, DEFAULT_POLICY, actionsFor, canon };

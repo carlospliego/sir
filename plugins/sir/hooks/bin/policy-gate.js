@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const { run } = require('./_io');
 const policy = require('../../lib/policy');
+const repo = require('../../lib/repo');
 
 const SECRET_PATTERNS = [
   [/(authorization:\s*(bearer|basic|token)\s+)\S+/gi, '$1***'],
@@ -39,6 +40,11 @@ function log(r, input) {
 function decide(input) {
   if (process.env.SIR_POLICY === 'off') return null;
   if (!input.tool_name) return null;
+  const unsplit = input.tool_name === 'Bash' && policy.unsplitVariable(String((input.tool_input || {}).command || ''), process.env.SHELL);
+  if (unsplit) {
+    log({ sir_root: repo.findSirRoot(input.cwd || process.cwd()), class: 'unparseable', rule: 'zsh-unsplit-variable', decision: 'deny', would_decision: 'deny', mode: 'any' }, input);
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Blocked by sir (this command cannot work): ${unsplit}` } };
+  }
   const r = policy.evaluate({
     toolName: input.tool_name, toolInput: input.tool_input || {}, cwd: input.cwd || process.cwd(),
     sessionId: input.session_id, agentType: input.agent_type,

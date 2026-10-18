@@ -194,3 +194,23 @@ test('MCP registry: every example is classified by its entry; repo entries tight
     assert.equal(policy.evaluate({ toolName: 'mcp__linear__get_issue', toolInput: {}, cwd: repoDir }).decision, 'ask', 'repo entry tightens a read');
   } finally { fs.writeFileSync(pfile, 'version: 1\nmode: warn\n'); }
 });
+
+test('zsh: a multi-word variable used as the command is denied in every mode (zsh does not split it); bash and single words pass', () => {
+  const v = policy.unsplitVariable;
+  assert.match(v('B="node .sir/kits/book/bin/book.js"; $B loop set --json x >/dev/null', '/bin/zsh'), /\$B/);
+  assert.match(v("export S='node /p/sir.js'\n$S task show X", '/usr/local/bin/zsh'), /\$S/);
+  assert.match(v('B="node x.js"; ${B} y', '/bin/zsh'), /B/);
+  assert.equal(v('B="node x.js"; $B y', '/bin/bash'), null, 'bash splits it');
+  assert.equal(v('T=node; $T --version', '/bin/zsh'), null, 'a single word works in zsh');
+  assert.equal(v('$EDITOR file', '/bin/zsh'), null, 'unknown value: left to the opaque-shell rule');
+  assert.equal(v('sir() { node "/p/sir.js" "$@"; }; sir task show X', '/bin/zsh'), null, 'a function is the supported form');
+  assert.equal(v('B="node x.js"; echo $B', '/bin/zsh'), null, 'only as the command');
+  const base = { hook_event_name: 'PreToolUse', cwd: repoDir, session_id: 'hook-z', tool_name: 'Bash', tool_input: { command: 'B="node x.js"; $B loop get' } };
+  let r = hook('policy-gate.js', base, { SHELL: '/bin/zsh' });
+  assert.equal(r.json.hookSpecificOutput.permissionDecision, 'deny', 'denied in warn mode too');
+  assert.match(r.json.hookSpecificOutput.permissionDecisionReason, /shell function/);
+  r = hook('policy-gate.js', base, { SHELL: '/bin/bash' });
+  assert.equal(r.stdout, '');
+  r = hook('policy-gate.js', base, { SHELL: '/bin/zsh', SIR_POLICY: 'off' });
+  assert.equal(r.stdout, '');
+});

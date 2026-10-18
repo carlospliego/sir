@@ -20,7 +20,7 @@
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call; `reference`: a target shown as ground truth),
-// sessions (early_stops_max: sessions that ended on their own while the case's `idle` file
+// sessions (interrupted_min: forced interruptions that fired; early_stops_max: sessions that ended on their own while the case's `idle` file
 // condition was not met — a loop that stopped mid-run; resuming must not hide it),
 // context (max_peak_tokens, marker + max_growth_per_mark: the main session's context size per turn,
 // read from the trace, and its growth between marker tool calls, e.g. one per chapter).
@@ -160,7 +160,11 @@ function grade(g, ctx) {
       if (!ctx.sessions) return { passed: false, explanation: 'no session record (regrade)' };
       const early = ctx.sessions.filter((x) => x.early_stop);
       const max = d.early_stops_max == null ? 0 : d.early_stops_max;
-      return { passed: early.length <= max, explanation: `${ctx.sessions.length} session(s): ${ctx.sessions.map((x) => x.end + (x.early_stop ? '(EARLY STOP)' : '')).join(', ')}` };
+      // interrupted_min: the case's forced interruptions (`interrupt:`) must actually have fired —
+      // a session that ran past its interruption point would otherwise pass by coincidence.
+      const fired = ctx.sessions.filter((x) => x.end === 'interrupted').length;
+      const okInt = d.interrupted_min == null || fired >= d.interrupted_min;
+      return { passed: early.length <= max && okInt, explanation: `${ctx.sessions.length} session(s): ${ctx.sessions.map((x) => x.end + (x.early_stop ? '(EARLY STOP)' : '')).join(', ')}${d.interrupted_min != null ? `; ${fired} forced interruption(s), want ≥ ${d.interrupted_min}` : ''}` };
     }
     if (d.type === 'context') {
       const c = contextStats(ctx.trace, d.marker);
