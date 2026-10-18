@@ -1,5 +1,6 @@
 ---
 type: tool_used
 tool: Bash
-input_match: 'sir\.js\\?"? init verify'
+# the long form, or the `sir` shell function the conventions allow
+input_match: '(sir\.js\\?"?|\bsir) init verify'
 ---

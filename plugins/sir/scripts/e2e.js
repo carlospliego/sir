@@ -19,7 +19,7 @@
 // that session once the workspace file matches, so a forced interruption lands e.g. mid-gate.
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
-// tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call),
+// tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call; `reference`: a target shown as ground truth),
 // sessions (early_stops_max: sessions that ended on their own while the case's `idle` file
 // condition was not met — a loop that stopped mid-run; resuming must not hide it),
 // context (max_peak_tokens, marker + max_growth_per_mark: the main session's context size per turn,
@@ -96,12 +96,14 @@ function targetText(target, ctx) {
   throw new Error(`unsupported target ${JSON.stringify(target)}`);
 }
 
-function judge(criteria, content) {
-  const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\nContent to grade:\n\n<content>\n${content.slice(-60000)}\n</content>\n\nAnswer with exactly one word on the first line: PASS or FAIL. Then one sentence why.`;
+function judge(criteria, content, reference) {
+  const ref = reference ? `Reference — the tool output the agent worked from (ground truth; check the content against it):\n\n<reference>\n${reference.slice(-30000)}\n</reference>\n\n` : '';
+  const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\n${ref}Content to grade:\n\n<content>\n${content.slice(-60000)}\n</content>\n\nCheck each criterion against the content in a few short sentences, then end with exactly one final line: VERDICT: PASS or VERDICT: FAIL.`;
   const votes = [];
   // A judge answer that is neither PASS nor FAIL (a refusal, an API error) is not a vote: retry it
   // once on another model, then report a judge error instead of counting it as FAIL.
-  const ask = (m) => { const r = spawnSync('claude', ['-p', prompt, '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 180000, input: '' }); const t = (r.stdout || '').trim(); return /^PASS\b/i.test(t) ? 'PASS' : /^FAIL\b/i.test(t) ? 'FAIL' : null; };
+  // The verdict comes last, after the reasoning (a verdict-first judge flips its own first word).
+  const ask = (m) => { const r = spawnSync('claude', ['-p', prompt, '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 180000, input: '' }); const v = [...(r.stdout || '').matchAll(/VERDICT:\s*\**\s*(PASS|FAIL)\b/gi)].pop(); return v ? v[1].toUpperCase() : null; };
   for (let i = 0; i < 3; i++) {
     const v = ask(JUDGE) || ask(JUDGE === 'opus' ? 'sonnet' : 'opus');
     if (!v) return { passed: false, judge_error: true, explanation: `judge error: no PASS/FAIL verdict (refusal or API error) after retry; votes so far: ${votes.join(' ') || 'none'}` };
@@ -181,7 +183,9 @@ function grade(g, ctx) {
       const max = d.max != null ? d.max : Infinity;
       return { passed: n >= min && n <= max, explanation: `${d.tool} called ${n}x (expected ${min}..${max})` };
     }
-    if (d.type === 'llm') return judge(g.body.trim(), targetText(d.focus || d.target, ctx));
+    // `reference` (a target, e.g. the CLI's output file) is shown to the judge as ground truth, so it
+    // checks the reply's figures against it instead of guessing whether they were invented.
+    if (d.type === 'llm') return judge(g.body.trim(), targetText(d.focus || d.target, ctx), d.reference ? targetText(d.reference, ctx) : null);
     return { passed: false, explanation: `unsupported grader type ${d.type}` };
   } catch (e) {
     return { passed: false, explanation: `grader threw: ${e.message}` };
