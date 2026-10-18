@@ -9,7 +9,7 @@
 //
 //   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep]
 //
-// Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists,
+// Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call).
 
 const fs = require('fs');
@@ -66,7 +66,9 @@ function targetText(target, ctx) {
   if (target === 'results') return ctx.trace.results.map((r, i) => `--- turn end ${i + 1} ---\n${r}`).join('\n\n');
   if (target === 'trace') return ctx.trace.raw;
   if (target.source === 'file') {
-    const p = path.join(ctx.cwd, target.path);
+    // A glob path (e.g. a dated report) grades the last matching file.
+    const rel = target.path.includes('*') ? walk(ctx.cwd).map((x) => path.relative(ctx.cwd, x)).filter((x) => glob.match(target.path, x)).sort().pop() || target.path : target.path;
+    const p = path.join(ctx.cwd, rel);
     if (!fs.existsSync(p)) throw new Error(`file ${target.path} does not exist`);
     return fs.readFileSync(p, 'utf8');
   }
@@ -101,7 +103,7 @@ function grade(g, ctx) {
       const files = walk(ctx.cwd).map((f) => path.relative(ctx.cwd, f));
       const hit = files.filter((f) => glob.match(d.path, f));
       const want = d.exists !== false;
-      return { passed: want ? hit.length > 0 : hit.length === 0, explanation: hit.length ? `found ${hit.slice(0, 3).join(', ')}` : 'none found' };
+      return { passed: want ? hit.length >= (d.min || 1) : hit.length === 0, explanation: hit.length ? `found ${hit.length}: ${hit.slice(0, 3).join(', ')}` : 'none found' };
     }
     if (d.type === 'tool_used') {
       const re = d.input_match ? new RegExp(d.input_match) : null;

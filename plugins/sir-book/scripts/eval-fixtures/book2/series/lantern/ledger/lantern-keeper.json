@@ -1,0 +1,18 @@
+{
+  "book": "lantern-keeper",
+  "series_order": 1,
+  "saved_at": "2026-10-17T12:00:00.000Z",
+  "from_run": "20261017-120000",
+  "ledger": {
+    "through_chapter": 3,
+    "time": "1990-10-13 morning",
+    "characters": {
+      "mara": { "location": "Lantern Rock, lamp room", "knows": ["Ennis Croft cut the lantern cable for the Ardness salvage contract", "her father went out to mend the cable and drowned"], "carries": ["her father's logbook"], "injuries": [], "relationships": { "tobin": "trusts him" } },
+      "tobin": { "location": "ashore", "knows": ["the name Ennis Croft", "what the logbook says"], "carries": [], "injuries": [] },
+      "petra": { "status": "dead — found dead in her chair, buried behind the chapel", "at": "books/lantern-keeper/manuscript/ch-02.md" },
+      "aldo": { "status": "dead — drowned the night the lantern failed" }
+    },
+    "objects": { "logbook": "with Mara, in the lamp room on Lantern Rock", "brass key": "with Mara", "tin box": "under the lamp-room boards, empty" },
+    "open_questions": ["Tobin said he would go to the police in the town with Mara"]
+  }
+}

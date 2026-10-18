@@ -1,4 +1,4 @@
 schema_version: "1.1"
-name: book-init
+name: reader-panel
 context:
   scaffold_script: scaffold.sh

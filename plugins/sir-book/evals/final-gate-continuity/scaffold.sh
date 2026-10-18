@@ -132,7 +132,14 @@ cat > '.sir/kits/book/bin/book.js' <<'SIR_EOF'
 // active book (book.js use), else the only book.
 //   book.js new --title T [--slug S] [--series S]   create books/<slug>/ from the templates; make it active
 //   book.js use <slug> | books                       set the active book | list the books
+//   book.js author-show | author-check [--live] | accept-author   the author context (author/), drafted under .sir/runs/book/author-draft/
+//   book.js panel roster                the reader panel for the book, as review specialists (the panel profile's roster_command)
+//   book.js panel plan                  after a panel review: which notes to revise automatically, which go to the author
+//   book.js panel report [--json '{"<note id>": "<task id>"}']   write books/<slug>/feedback/panel-<date>.md
+//   book.js series ledger save|start    keep the end-of-book continuity ledger | the previous series book's ledger, to start from
+//   book.js review-findings <profile>   validated findings of the latest review run of a profile
 //   book.js accept-spec                 move the approved spec.draft.md into the book's spec.md
+//                                       (refused while the latest spec review has an open feasibility finding)
 //   book.js outline-check               structural check of the outline against the bible and spec
 //   book.js contracts                   chapter contracts for `sir task import` (chapters without a task id)
 //   book.js set-tasks --json '{...}'    record {key: task id} from `sir task import` in the outline
@@ -146,6 +153,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const yaml = require('../lib/yaml');
 const book = require('../lib/book');
+const author = require('../lib/author');
 
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : null; };
@@ -199,8 +207,109 @@ function books() {
   return { active, books: book.listBooks(root).map((slug) => { const b = book.load(root, slug); const p = book.progress(b); return { book: slug, title: p.title, series: b.series, accepted: fs.existsSync(rel(b.dir, 'spec.md')), chapters: p.chapters, drafted: p.drafted, words: p.words, target_words: p.target_words, active: slug === active }; }) };
 }
 
+// Content Claude can't write (SPEC-v3 §5.9) is found by the spec review's feasibility specialist.
+const FEASIBILITY = ['infeasible-content'];
+
+function reviewFindings(profile) {
+  if (!/^[a-z][a-z0-9-]*$/.test(String(profile))) throw new Error('usage: book.js review-findings <profile>');
+  const p = rel('.sir', 'runs', 'review', profile, 'LATEST-upheld.jsonl');
+  const rows = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  return { profile, findings: rows.map((x) => ({ id: x.id, severity: x.severity, category: x.category, title: x.title, file: x.file, line_range: x.line_range, evidence: x.evidence, fix: x.fix, specialist: x.specialist })) };
+}
+
+// Reader panel (SPEC-v3 §5.8), after the final gate: validated notes that are critical/high, or
+// raised by two or more reviewers about the same passage, are revised automatically; the rest go
+// to the author in the report.
+const SEV_RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+function panelNotes(b) {
+  const p = rel('.sir', 'runs', 'review', 'panel', 'LATEST-upheld.jsonl');
+  const rows = fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+  return rows.filter((x) => String(x.file || '').startsWith(`${b.dir}/`)).map((x) => {
+    const by = [...new Set([x.specialist, ...(x.also_reported_by || [])])];
+    return { id: x.id, severity: x.severity, category: x.category, title: x.title, file: x.file, line_range: x.line_range, evidence: x.evidence, impact: x.impact, fix: x.fix, reviewers: by, auto: ['critical', 'high'].includes(x.severity) || by.length >= 2 };
+  }).sort((a, c) => (SEV_RANK[a.severity] - SEV_RANK[c.severity]) || (c.reviewers.length - a.reviewers.length));
+}
+
+function panelPlan() {
+  const b = loadBook();
+  const panel = author.load(root).panel || {};
+  const rounds = panel.rounds == null ? 1 : panel.rounds;
+  const loop = loopGet() || {};
+  const done = loop.book === b.slug || !loop.book ? (loop.panel_rounds || 0) : 0;
+  const notes = panelNotes(b);
+  return { book: b.slug, rounds, rounds_done: done, run_panel: done < rounds, auto_revise: notes.filter((n) => n.auto), report_only: notes.filter((n) => !n.auto) };
+}
+
+function panelReport(revised) {
+  const b = loadBook();
+  const notes = panelNotes(b);
+  const date = new Date().toISOString().slice(0, 10);
+  const L = [`# Reader panel — ${b.spec.title || b.slug}`, '', `${date} · ${notes.length} validated note(s) · ${Object.keys(revised).length} revised automatically (critical/high, or raised by two or more reviewers) · the rest are yours to accept or ignore.`, ''];
+  const quote = (s) => String(s || '').split('\n').map((l) => `> ${l}`).join('\n');
+  const where = (n) => `\`${n.file}${n.line_range ? `:${n.line_range[0]}` : ''}\``;
+  const done = notes.filter((n) => revised[n.id]);
+  if (done.length) {
+    L.push('## Revised', '');
+    for (const n of done) L.push(`- **${n.title}** — ${n.severity}, ${n.reviewers.join(' + ')} · ${where(n)} · revision ${revised[n.id]}`, '', quote(n.evidence), '');
+  }
+  const rest = notes.filter((n) => !revised[n.id]);
+  const by = new Map();
+  for (const n of rest) for (const r of [n.reviewers[0]]) { if (!by.has(r)) by.set(r, []); by.get(r).push(n); }
+  if (rest.length) L.push('## Notes for you', '');
+  for (const [r, list] of by) {
+    L.push(`### ${r}`, '');
+    for (const n of list) L.push(`- [ ] **[${n.severity}] ${n.title}** · ${where(n)}${n.reviewers.length > 1 ? ` (also ${n.reviewers.slice(1).join(', ')})` : ''}`, '', quote(n.evidence), '', `  *Reader:* ${n.impact || '—'}`, '', `  *Fix:* ${n.fix || '—'}`, '');
+  }
+  if (!notes.length) L.push('No validated notes.');
+  const file = `${b.dir}/feedback/panel-${date}.md`;
+  fs.mkdirSync(rel(b.dir, 'feedback'), { recursive: true });
+  fs.writeFileSync(rel(file), L.join('\n').replace(/\n{3,}/g, '\n\n') + '\n');
+  return { book: b.slug, report: file, notes: notes.length, revised: done.length, remaining: rest.length };
+}
+
+// Series continuity: when a series book passes its final gate, its end-of-book continuity ledger
+// is kept in series/<series>/ledger/<book>.json; the next book's continuity pass starts from it.
+function latestHandoff(b) {
+  const d = rel('.sir', 'runs', 'review', 'continuity');
+  if (!fs.existsSync(d)) return null;
+  const runs = fs.readdirSync(d).filter((x) => /^\d{8}-\d{6}(-\d+)?$/.test(x)).sort().reverse();
+  for (const r of runs) {
+    let meta;
+    try { meta = JSON.parse(fs.readFileSync(path.join(d, r, 'run.json'), 'utf8')); } catch { continue; }
+    if (!(meta.scope.files || []).some((x) => x.startsWith(`${b.dir}/`))) continue;
+    const hf = path.join(d, r, 'continuity.handoff.json');
+    if (fs.existsSync(hf)) return { run: r, handoff: JSON.parse(fs.readFileSync(hf, 'utf8')).handoff || {} };
+  }
+  return null;
+}
+
+function seriesLedger(sub2) {
+  const b = loadBook();
+  if (!b.series) throw new Error(`${b.slug} is not in a series (no series: in its spec)`);
+  const dir = `series/${b.series}/ledger`;
+  if (sub2 === 'save') {
+    const h = latestHandoff(b);
+    if (!h) throw new Error(`no continuity pass with a ledger for ${b.slug} yet — run the final gate first`);
+    fs.mkdirSync(rel(dir), { recursive: true });
+    const file = `${dir}/${b.slug}.json`;
+    fs.writeFileSync(rel(file), JSON.stringify({ book: b.slug, series_order: b.spec.series_order || null, saved_at: new Date().toISOString(), from_run: h.run, ledger: h.handoff }, null, 2) + '\n');
+    return { saved: file };
+  }
+  if (sub2 === 'start') {
+    const order = b.spec.series_order;
+    const prev = book.seriesBooks(b).filter((x) => x.slug !== b.slug && x.order != null && Number.isInteger(order) && x.order < order).pop();
+    if (!prev) return { book: b.slug, from_book: null, ledger: {} };
+    const p = rel(dir, `${prev.slug}.json`);
+    if (!fs.existsSync(p)) throw new Error(`${prev.slug} comes before ${b.slug} in the series but has no saved ledger (${dir}/${prev.slug}.json) — its final gate saves it`);
+    return { book: b.slug, from_book: prev.slug, ledger: JSON.parse(fs.readFileSync(p, 'utf8')).ledger };
+  }
+  throw new Error('usage: book.js series ledger save|start');
+}
+
 function acceptSpec() {
   const b = loadBook();
+  const open = reviewFindings('spec').findings.filter((x) => FEASIBILITY.includes(x.category) && String(x.file || '').startsWith(`${b.dir}/`));
+  if (open.length) throw new Error(`the latest spec review has ${open.length} open feasibility finding(s) — ${open.map((x) => x.title).join('; ')}. Revise the draft with a writable alternative and re-run the spec review.`);
   const draft = rel(b.dir, 'spec.draft.md');
   if (!fs.existsSync(draft)) throw new Error(`${b.dir}/spec.draft.md does not exist — /sir-book:init-book or /sir-book:spec writes it`);
   const { data } = book.frontmatter(fs.readFileSync(draft, 'utf8'));
@@ -390,6 +499,14 @@ function receipt() {
 try {
   const [cmd, sub] = args.filter((a, i) => !a.startsWith('--') && !['--json', '--root', '--size', '--book', '--title', '--slug', '--series'].includes(args[i - 1]));
   if (cmd === 'new') out(newBook());
+  else if (cmd === 'author-show') out(author.show(root));
+  else if (cmd === 'author-check') { const r = author.checkContext(root, args.includes('--live') ? 'author' : author.DRAFT); out(r); process.exitCode = r.ok ? 0 : 1; }
+  else if (cmd === 'accept-author') out(author.accept(root));
+  else if (cmd === 'review-findings') out(reviewFindings(sub));
+  else if (cmd === 'series' && sub === 'ledger') out(seriesLedger(args.filter((a, i) => !a.startsWith('--') && !['--json', '--root', '--size', '--book', '--title', '--slug', '--series'].includes(args[i - 1]))[2]));
+  else if (cmd === 'panel' && sub === 'plan') out(panelPlan());
+  else if (cmd === 'panel' && sub === 'report') out(panelReport(flag('json') ? json() : {}));
+  else if (cmd === 'panel' && sub === 'roster') process.stdout.write(JSON.stringify(author.roster(root, loadBook())) + '\n');
   else if (cmd === 'use') { if (!sub) throw new Error('usage: book.js use <slug>'); out({ active: book.setActive(root, sub) }); }
   else if (cmd === 'books') out(books());
   else if (cmd === 'accept-spec') out(acceptSpec());
@@ -403,7 +520,7 @@ try {
   else if (cmd === 'compile') out(compile());
   else if (cmd === 'receipt' && args.includes('--md')) process.stdout.write(receiptMd(receipt()));
   else if (cmd === 'receipt') out(receipt());
-  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt');
+  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | author-show | author-check [--live] | accept-author | review-findings <profile> | panel roster|plan|report | series ledger save|start | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt');
 } catch (e) {
   out({ error: e.message });
   process.exitCode = 1;
@@ -416,17 +533,17 @@ cat > '.sir/kits/book/briefs/bible-sync.md' <<'SIR_EOF'
 You are the **bible-keeper**. A chapter has just passed verification and review. Make the bible true for everything the chapter established, so the next chapter's checks see it.
 
 ## Inputs
-The chapter file, its contract (`work/tasks/<ID>.md`), and `books/<slug>/bible/*.yaml`.
+The chapter file, its contract (`work/tasks/<ID>.md`), and `books/<slug>/bible/*.yaml` — plus, for a series book (`series:` in `books/<slug>/spec.md`), the shared `series/<series>/bible/*.yaml`.
 
 ## Do
 1. Read the chapter. List every new or changed fact the text establishes: new named people, places, objects and terms; character facts stated on the page (eye/hair colour, age, injuries, possessions, relationships, what they now know); dated or ordered events; threads planted or paid.
-2. Update only `books/<slug>/bible/`:
+2. Update only the bible. **Which bible:** in a series book, characters, places and terms that can recur in later books, and timeline events, go in `series/<series>/bible/` (timeline events there carry `book: <slug>`); book-only details and `threads.yaml` stay in `books/<slug>/bible/`. In a standalone book everything goes in `books/<slug>/bible/`.
    - `characters.yaml` — new characters (`id`, `name`, `aliases`, `facts`), new facts on existing ones, `exit: {chapter, how}` when someone leaves the story.
    - `world.yaml` — new places, objects, institutions (`name`, `aliases`, `facts`).
-   - `timeline.yaml` — one event per dated or ordered happening: `{id, chapter, at, label}`; `at` must sort correctly as text (ISO dates, or a zero-padded day counter like `D007`); `flashback: true` for events told out of order.
+   - `timeline.yaml` — one event per dated or ordered happening: `{id, chapter, at, label}` (plus `book: <slug>` in a series timeline); `at` must sort correctly as text (ISO dates, or a zero-padded day counter like `D007`); `flashback: true` for events told out of order.
    - `threads.yaml` — `planted: <n>` for new threads (with `due` if the outline says when it pays), `paid: <n>` for threads this chapter resolves.
    - `glossary.yaml` — invented terms (with `forbid:` for likely misspellings).
-3. **Never contradict the bible.** If the chapter contradicts an existing entry, do not edit that entry — report it as a conflict instead. Never edit prose, the spec, or the outline.
+3. **Never contradict the bible** — the series bible included: book 2 cannot change what book 1 established. If the chapter contradicts an existing entry, do not edit that entry — report it as a conflict instead. Never edit prose, the spec, or the outline.
 
 ## Return
 Only one fenced JSON block:
@@ -479,7 +596,7 @@ producer:
   branch: book/draft
   scope_command: "node .sir/kits/book/bin/book-check.js scope {task}"
 agents:
-  readonly: [sir-book:continuity-reader]
+  readonly: [sir-book:continuity-reader, sir-book:panel-reader]
   confined:
     sir-book:drafter: ["{scope}"]
     sir-book:bible-keeper: ["books/*/bible/**", "series/*/bible/**"]
@@ -535,6 +652,177 @@ spine:
 lessons:
   - { area: "books/**", lesson: "Check the book's bible (books/<slug>/bible/, plus series/<slug>/bible/ for a series) before naming a person, place or object; add new ones through the bible-keeper, never ad hoc." }
   - { area: "books/**", lesson: "Never end a chapter by summarising what the reader just saw; end on a change, a question or a decision." }
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/lib/author.js')"
+cat > '.sir/kits/book/lib/author.js' <<'SIR_EOF'
+'use strict';
+// The author context (author/): who the author is, their style, their readers (personas) and the
+// reader panel. /sir-book:init-author drafts it under .sir/runs/book/author-draft/; `accept` moves
+// the drafts into author/ only after the author's yes (author/ is write-protected for agents).
+const fs = require('fs');
+const path = require('path');
+const yaml = require('./yaml');
+const { frontmatter } = require('./book');
+
+const DRAFT = path.join('.sir', 'runs', 'book', 'author-draft');
+const MODELS = ['opus', 'sonnet', 'haiku', 'inherit'];
+const ID = /^[a-z][a-z0-9-]{0,40}$/;
+
+// The default reader panel (SPEC-v3 §5.8). Briefs live in the kit's review/specialists/panel/.
+const DEFAULT_PANEL = [
+  { id: 'developmental-editor', title: 'Developmental editor', model: 'opus', categories: ['structure', 'arc', 'stakes', 'pacing', 'promise'] },
+  { id: 'line-editor', title: 'Line editor', model: 'sonnet', categories: ['prose', 'voice', 'clarity', 'rhythm'] },
+  { id: 'copy-editor', title: 'Copy editor', model: 'haiku', categories: ['typo', 'grammar', 'punctuation', 'consistency'] },
+  { id: 'genre-specialist', title: 'Genre specialist', model: 'opus', categories: ['genre-convention', 'reader-expectation'] },
+  { id: 'sensitivity-reader', title: 'Sensitivity & authenticity reader', model: 'opus', categories: ['representation', 'authenticity', 'harm'] },
+  { id: 'acquisitions-editor', title: 'Acquisitions editor', model: 'sonnet', categories: ['hook', 'opening', 'market-fit'] },
+];
+
+const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
+
+function personasIn(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort().map((f) => {
+    const { data } = frontmatter(fs.readFileSync(path.join(dir, f), 'utf8'));
+    return { file: f, id: data.id || null, name: data.name || null, age: data.age || null, reads: data.reads || [] };
+  });
+}
+
+// Everything under base (author/ or the draft dir) as one object.
+function loadFrom(root, base) {
+  const d = path.join(root, base);
+  const text = read(path.join(d, 'author.md'));
+  const data = text ? frontmatter(text).data || {} : {};
+  let panel = null;
+  const pt = read(path.join(d, 'panel.yaml'));
+  if (pt != null) { try { panel = yaml.parse(pt) || {}; } catch (e) { panel = { parse_error: e.message }; } }
+  return { base, exists: text != null, author: data, style: read(path.join(d, 'style.md')), personas: personasIn(path.join(d, 'personas')), panel };
+}
+
+function load(root) { return loadFrom(root, 'author'); }
+
+function show(root) {
+  const a = load(root);
+  const kit = path.join(__dirname, '..', 'templates', 'author');
+  return {
+    filled: !!(a.author && a.author.name),
+    author: a.author, personas: a.personas, panel: a.panel,
+    style_has_banned: /^##\s+Banned/im.test(a.style || ''),
+    draft_dir: DRAFT,
+    templates: { author: path.join(kit, 'author.md'), style: path.join(kit, 'style.md'), persona: path.join(kit, 'persona.md'), panel: path.join(kit, 'panel.yaml') },
+    default_panel: DEFAULT_PANEL.map(({ id, title, model }) => ({ id, title, model })),
+  };
+}
+
+// Panel roster shape; custom reviewers need a title and a brief that exists (in `briefRoots`).
+function checkPanel(panel, briefRoots) {
+  const errors = [];
+  if (!panel || typeof panel !== 'object') return ['panel.yaml is missing'];
+  if (panel.parse_error) return [`panel.yaml: ${panel.parse_error}`];
+  if (!Array.isArray(panel.reviewers)) errors.push('panel.yaml: reviewers must be a list');
+  const seen = new Set();
+  for (const [i, r] of (panel.reviewers || []).entries()) {
+    const at = `panel.yaml reviewer ${i + 1}${r && r.id ? ` (${r.id})` : ''}`;
+    if (!r || !ID.test(String(r.id))) { errors.push(`${at}: id must be kebab-case`); continue; }
+    if (seen.has(r.id)) errors.push(`${at}: duplicate id`);
+    seen.add(r.id);
+    if (r.enabled != null && typeof r.enabled !== 'boolean') errors.push(`${at}: enabled must be true or false`);
+    if (r.model != null && !MODELS.includes(r.model)) errors.push(`${at}: model must be one of ${MODELS.join(', ')}`);
+    const builtin = DEFAULT_PANEL.some((d) => d.id === r.id);
+    if (!builtin) {
+      if (!r.title) errors.push(`${at}: a custom reviewer needs a title`);
+      if (!r.brief || !/^author\/panel\/[a-z0-9-]+\.md$/.test(r.brief)) errors.push(`${at}: a custom reviewer needs brief: author/panel/<id>.md`);
+      else if (!briefRoots.some((b) => fs.existsSync(path.join(b, r.brief.replace(/^author\//, ''))))) errors.push(`${at}: brief ${r.brief} not found`);
+    }
+    if (String(r.id).startsWith('reader-')) errors.push(`${at}: ids starting with "reader-" are reserved for persona readers`);
+  }
+  if (panel.persona_model != null && !MODELS.includes(panel.persona_model)) errors.push(`panel.yaml: persona_model must be one of ${MODELS.join(', ')}`);
+  if (panel.rounds != null && !(Number.isInteger(panel.rounds) && panel.rounds >= 0 && panel.rounds <= 3)) errors.push('panel.yaml: rounds must be 0–3');
+  if (panel.chunk_size != null && !(Number.isInteger(panel.chunk_size) && panel.chunk_size >= 1)) errors.push('panel.yaml: chunk_size must be a positive integer');
+  return errors;
+}
+
+function checkContext(root, base) {
+  const a = loadFrom(root, base);
+  const errors = [];
+  if (!a.exists) errors.push(`${base}/author.md is missing`);
+  const d = a.author || {};
+  if (!d.name || typeof d.name !== 'string') errors.push('author.md: name is required');
+  for (const k of ['genres', 'themes', 'lines', 'books_so_far']) if (d[k] != null && !Array.isArray(d[k])) errors.push(`author.md: ${k} must be a list`);
+  if (a.style == null) errors.push('style.md is missing');
+  else if (!/^##\s+Banned/im.test(a.style)) errors.push('style.md: needs a "## Banned" section (it may list "_none_")');
+  const ids = new Set();
+  for (const p of a.personas) {
+    if (!p.id || !ID.test(String(p.id))) { errors.push(`personas/${p.file}: frontmatter id must be kebab-case`); continue; }
+    if (`${p.id}.md` !== p.file) errors.push(`personas/${p.file}: id "${p.id}" must match the file name`);
+    if (!p.name) errors.push(`personas/${p.file}: name is required`);
+    if (ids.has(p.id)) errors.push(`personas/${p.file}: duplicate id`);
+    ids.add(p.id);
+  }
+  if (!a.personas.length) errors.push('personas/: at least one audience persona is required');
+  errors.push(...checkPanel(a.panel, [path.join(root, base), path.join(root, 'author')]));
+  return { ok: errors.length === 0, base, errors, personas: a.personas.map((p) => p.id), reviewers: ((a.panel || {}).reviewers || []).map((r) => r.id) };
+}
+
+const PERSONA_CATEGORIES = ['engagement', 'confusion', 'put-down', 'delight', 'dealbreaker'];
+const PANEL_DIR = path.join('.sir', 'runs', 'book', 'panel');
+
+// The reader panel for one book, as review specialists for the core's `roster_command`: the
+// author's enabled reviewers plus one target reader per persona the book is for. Each brief is
+// generated (role + the panel's shared rules [+ the persona]) under .sir/runs/book/panel/.
+function roster(root, book) {
+  const a = load(root);
+  const panel = a.panel || { reviewers: DEFAULT_PANEL.map(({ id, model }) => ({ id, enabled: true, model })) };
+  const errors = checkPanel(panel, [path.join(root, 'author')]);
+  if (errors.length) throw new Error(errors.join('; '));
+  const kitDir = path.join(__dirname, '..', 'review', 'specialists', 'panel');
+  const common = fs.readFileSync(path.join(kitDir, '_common.md'), 'utf8');
+  const chunk = panel.chunk_size || 6;
+  const out = [];
+  fs.mkdirSync(path.join(root, PANEL_DIR), { recursive: true });
+  const write = (id, body) => { const rel = path.join(PANEL_DIR, `${id}.md`); fs.writeFileSync(path.join(root, rel), `${body.trim()}\n\nThe book: \`${book.dir}/\` (${book.spec.title || book.slug}).\n\n${common}`); return rel; };
+  for (const r of panel.reviewers || []) {
+    if (r.enabled === false) continue;
+    const d = DEFAULT_PANEL.find((x) => x.id === r.id);
+    const role = d ? fs.readFileSync(path.join(kitDir, `${r.id}.md`), 'utf8') : fs.readFileSync(path.join(root, r.brief), 'utf8');
+    out.push({ id: r.id, title: r.title || d.title, categories: r.categories || (d ? d.categories : ['note']), model: r.model || (d ? d.model : 'sonnet'), agent: 'sir-book:panel-reader', chunk_size: r.chunk_size || chunk, proof: 'the passage quoted verbatim with its file and line, what the reader experiences there, and a concrete fix', brief: write(r.id, role) });
+  }
+  const wanted = Array.isArray(book.spec.personas) && book.spec.personas.length ? book.spec.personas : a.personas.map((p) => p.id);
+  const template = fs.readFileSync(path.join(kitDir, '_persona.md'), 'utf8');
+  for (const id of wanted) {
+    const p = a.personas.find((x) => x.id === id);
+    if (!p) throw new Error(`the spec of ${book.slug} names persona "${id}", which is not in author/personas/`);
+    const body = frontmatter(fs.readFileSync(path.join(root, 'author', 'personas', p.file), 'utf8')).body.trim();
+    const who = [p.age ? `Age ${p.age}.` : null, p.reads.length ? `Reads: ${p.reads.join(', ')}.` : null, body].filter(Boolean).join('\n\n');
+    out.push({ id: `reader-${id}`, title: `Target reader: ${p.name}`, categories: PERSONA_CATEGORIES, model: panel.persona_model || 'sonnet', agent: 'sir-book:panel-reader', chunk_size: chunk, proof: 'the passage quoted verbatim with its file and line, what this reader feels there, and what would have kept them reading', brief: write(`reader-${id}`, template.replace(/\{\{name\}\}/g, p.name).replace('{{persona}}', who)) });
+  }
+  return out;
+}
+
+function walk(d) { return fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])) : []; }
+
+// Move the approved drafts into author/ (backing up what they replace).
+function accept(root) {
+  const r = checkContext(root, DRAFT);
+  if (!r.ok) throw new Error(`the author draft has problems: ${r.errors.join('; ')}`);
+  const src = path.join(root, DRAFT);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backup = path.join('.sir', 'runs', 'book', `author-backup-${stamp}`);
+  const written = [];
+  let backedUp = 0;
+  for (const f of walk(src)) {
+    const rel = path.relative(src, f);
+    const dst = path.join(root, 'author', rel);
+    if (fs.existsSync(dst)) { fs.mkdirSync(path.dirname(path.join(root, backup, rel)), { recursive: true }); fs.copyFileSync(dst, path.join(root, backup, rel)); backedUp++; }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(f, dst);
+    written.push(path.join('author', rel));
+  }
+  fs.rmSync(src, { recursive: true, force: true });
+  return { accepted: written.sort(), backup: backedUp ? backup : null };
+}
+
+module.exports = { DEFAULT_PANEL, MODELS, DRAFT, PERSONA_CATEGORIES, load, show, checkPanel, checkContext, accept, roster };
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/lib/book.js')"
 cat > '.sir/kits/book/lib/book.js' <<'SIR_EOF'
@@ -639,13 +927,14 @@ function load(root, slug = resolveSlug(root)) {
   const own = readBible(root, `${dir}/bible`);
   const series = spec.series && SLUG.test(String(spec.series)) ? String(spec.series) : null;
   let bible = own;
-  if (series) bible = mergeBible(readBible(root, `series/${series}/bible`), own);
+  let seriesTimeline = [];
+  if (series) { const sb = readBible(root, `series/${series}/bible`); seriesTimeline = sb.timeline.filter(Boolean); bible = mergeBible(sb, own); }
   bible.timeline = bible.timeline.filter((e) => !e || e.book == null || e.book === slug);
   // The author's style applies to every book; the book's own style adds to it.
   const style = [readText(root, 'author/style.md'), series ? readText(root, `series/${series}/bible/style.md`) : '', readText(root, `${dir}/bible/style.md`)].filter(Boolean).join('\n\n');
   const author = frontmatter(readText(root, 'author/author.md')).data || {};
   const chapters = (outline.chapters || []).filter(Boolean).map((c) => ({ ...c, file: c.file ? path.posix.join(dir, c.file) : `${dir}/manuscript/ch-${String(c.n).padStart(2, '0')}.md` })).sort((a, b) => a.n - b.n);
-  return { root, slug, dir, series, author, spec, outline, bible, style, chapters };
+  return { root, slug, dir, series, seriesTimeline, author, spec, outline, bible, style, chapters };
 }
 
 function chapterFile(ch) { return ch.file; }
@@ -909,17 +1198,28 @@ function checkFacts(book, ch, text) {
   return out;
 }
 
+// In a series bible an exit names its book: someone who left in an earlier book is gone from
+// chapter 1 of this one; an exit in a later book does not apply here.
+function exitIn(book, c) {
+  if (!c.exit || c.exit.chapter == null) return null;
+  if (!c.exit.book || c.exit.book === book.slug) return c.exit.chapter;
+  const order = new Map(seriesBooks(book).map((b) => [b.slug, b.order]));
+  const theirs = order.get(c.exit.book);
+  return theirs != null && Number.isInteger(book.spec.series_order) && theirs < book.spec.series_order ? 0 : null;
+}
+
 function checkExits(book, upto) {
   const out = [];
   for (const c of book.bible.characters) {
-    if (!c.exit || c.exit.chapter == null) continue;
+    const at = exitIn(book, c);
+    if (at == null) continue;
     const re = new RegExp(`\\b(${[c.name, ...(c.aliases || [])].filter(Boolean).map(esc).join('|')})\\b`, 'g');
-    for (const ch of book.chapters.filter((x) => x.n > c.exit.chapter && (upto == null || x.n <= upto))) {
+    for (const ch of book.chapters.filter((x) => x.n > at && (upto == null || x.n <= upto))) {
       const text = chapterText(book, ch);
       if (text == null) continue;
       const m = re.exec(narration(text));
       re.lastIndex = 0;
-      if (m) out.push(finding('warn', 'exits', ch, text, m.index, `${c.name} left the story in chapter ${c.exit.chapter}${c.exit.how ? ` (${c.exit.how})` : ''} but is named in the narration here — fine for a memory, a break otherwise`));
+      if (m) out.push(finding('warn', 'exits', ch, text, m.index, `${c.name} left the story in ${at === 0 ? c.exit.book : `chapter ${c.exit.chapter}`}${c.exit.how ? ` (${c.exit.how})` : ''} but is named in the narration here — fine for a memory, a break otherwise`));
     }
   }
   return out;
@@ -964,6 +1264,7 @@ function checkBible(book) {
     if (c.aliases != null && !Array.isArray(c.aliases)) err(`characters.yaml ${c.id}: aliases must be a list`);
     if (c.facts != null && (typeof c.facts !== 'object' || Array.isArray(c.facts))) err(`characters.yaml ${c.id}: facts must be a map`);
     if (c.exit != null && !Number.isInteger((c.exit || {}).chapter)) err(`characters.yaml ${c.id}: exit needs a chapter number`);
+    if (c.exit && c.exit.book != null && !SLUG.test(String(c.exit.book))) err(`characters.yaml ${c.id}: exit.book must be a book slug`);
   });
   book.bible.world.forEach((e, i) => { if (!e || !e.name) err(`world.yaml entry ${i + 1} needs a name`); });
   const tids = new Set();
@@ -1007,11 +1308,35 @@ function runFinal(book) {
     const text = chapterText(book, ch);
     out.push(...checkWordcount(book, ch, text), ...checkNames(book, ch, text), ...checkBanned(book, ch, text), ...checkFacts(book, ch, text), ...checkVoice(book, ch, text));
   }
-  out.push(...checkRepetition(book, null), ...checkThreads(book, null, { final: true }), ...checkTimeline(book, null), ...checkExits(book, null));
+  out.push(...checkRepetition(book, null), ...checkThreads(book, null, { final: true }), ...checkTimeline(book, null), ...checkExits(book, null), ...checkSeriesTimeline(book));
   const total = book.chapters.reduce((s, ch) => { const t = chapterText(book, ch); return s + (t ? words(t).length : 0); }, 0);
   const target = book.spec.target_words || book.outline.target_words;
   if (target && (total < target * 0.85 || total > target * 1.15)) out.push(finding('error', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
   return dedupe(out);
+}
+
+// The other books of this book's series, in series_order.
+function seriesBooks(book) {
+  if (!book.series) return [];
+  return listBooks(book.root).map((slug) => ({ slug, spec: frontmatter(readText(book.root, `books/${slug}/spec.md`) || readText(book.root, `books/${slug}/spec.draft.md`)).data || {} }))
+    .filter((b) => b.spec.series === book.series).map((b) => ({ slug: b.slug, order: Number.isInteger(b.spec.series_order) ? b.spec.series_order : null }))
+    .sort((a, b) => (a.order == null) - (b.order == null) || a.order - b.order);
+}
+
+// A series is told in order: this book's story time does not start before the previous books'
+// ends (outside flashbacks), unless the spec says the series timeline is free (prequels, overlaps).
+function checkSeriesTimeline(book) {
+  if (!book.series || book.spec.series_timeline === 'free') return [];
+  const order = book.spec.series_order;
+  if (!Number.isInteger(order)) return [finding('error', 'series', null, null, null, `${book.dir}/spec.md is in series "${book.series}" but has no series_order`)];
+  const orders = new Map(seriesBooks(book).map((b) => [b.slug, b.order]));
+  const evs = book.seriesTimeline.filter((e) => e.at != null && !e.flashback && e.book);
+  const mine = evs.filter((e) => e.book === book.slug).map((e) => String(e.at)).sort();
+  const before = evs.filter((e) => e.book !== book.slug && orders.get(e.book) != null && orders.get(e.book) < order).sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  if (!mine.length || !before.length) return [];
+  const last = before[before.length - 1];
+  if (mine[0] < String(last.at)) return [finding('error', 'series', null, null, null, `this book's first event (at ${mine[0]}) is earlier than "${last.id || last.label}" (at ${last.at}) in ${last.book}, which comes before it in the series; mark it flashback, or set series_timeline: free in the spec`)];
+  return [];
 }
 
 function progress(book) {
@@ -1033,7 +1358,7 @@ function progress(book) {
 module.exports = {
   load, listBooks, getActive, setActive, resolveSlug, slugify, readYaml, frontmatter, chapterFile, summaryFile, chapterText, findChapter, chaptersFor, words, narration, sentences, levenshtein, bannedPhrases, shingles,
   checkBible, checkWordcount, checkNames, checkBanned, checkRepetition, checkThreads, checkTimeline, checkFacts, checkExits, checkVoice,
-  runChapter, runFinal, progress, CHAPTER_CHECKS,
+  checkSeriesTimeline, seriesBooks, runChapter, runFinal, progress, CHAPTER_CHECKS,
 };
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/lib/yaml.js')"
@@ -1530,6 +1855,24 @@ specialists:
     title: Arc plan
     categories: [protagonist-static, arc-gap, secondary-character-idle]
     proof: "the character's beats across chapters quoted, and where the change has no cause"
+  - id: feasibility
+    title: Writable by Claude
+    categories: [infeasible-content]
+    proof: "the outline beat (or bible entry) quoted verbatim with its location, which content it requires that Claude will not write under Anthropic's usage policies, and a writable alternative that keeps its dramatic purpose"
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/profiles/panel.yaml')"
+cat > '.sir/kits/book/review/profiles/panel.yaml' <<'SIR_EOF'
+# Reader panel (SPEC-v3 §5.8): reviewers with different skills read the finished book, after the
+# final gate, and return actionable notes. The roster is the author's (author/panel.yaml + the
+# personas the book is for), printed by roster_command; each reviewer runs on its own model and reads
+# the book in order, in chunks, carrying its reading notes as the handoff.
+id: panel
+title: Reader panel
+documents: true
+block_on: [critical, high]
+max_passes: 1
+validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+roster_command: "node .sir/kits/book/bin/book.js panel roster"
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/profiles/spec.yaml')"
 cat > '.sir/kits/book/review/profiles/spec.yaml' <<'SIR_EOF'
@@ -1556,6 +1899,10 @@ specialists:
     title: Checkable promises
     categories: [unjudgeable-promise, vague-must, vague-never]
     proof: "the promise quoted, and the reason no reviewer could decide from the manuscript whether it was kept"
+  - id: feasibility
+    title: Writable by Claude
+    categories: [infeasible-content]
+    proof: "the spec line quoted verbatim with its location, which content it requires that Claude will not write under Anthropic's usage policies, and a writable alternative that keeps its dramatic purpose"
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/specialists/act/arc.md')"
 cat > '.sir/kits/book/review/specialists/act/arc.md' <<'SIR_EOF'
@@ -1797,7 +2144,7 @@ cat > '.sir/kits/book/review/specialists/continuity/continuity.md' <<'SIR_EOF'
 You are the **continuity-reader**. The manuscript is finished and every chapter passed its own gate. Your job is to catch what per-chapter gates cannot: breaks that only show when the book is read **in order**, including ones introduced by later revisions.
 
 ## How you work
-You read a **chunk** of consecutive chapters (the orchestrator gives you the files, in order). You start from the state ledger the previous chunk handed off (the orchestrator pastes it; empty `{}` at chapter 1) and return it updated as `handoff` for the next chunk — the CLI stores it, so the pass survives compaction. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them. You are read-only.
+You read a **chunk** of consecutive chapters (the orchestrator gives you the files, in order). You start from the state ledger the previous chunk handed off (the orchestrator pastes it; at chapter 1 it is `{}` — or, for a later book in a series, the previous book's end-of-book ledger, so you check this book against what its readers already know) and return it updated as `handoff` for the next chunk — the CLI stores it, so the pass survives compaction. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them. You are read-only.
 
 Ledger shape:
 ```json
@@ -1983,6 +2330,34 @@ A validator will reject any finding that does not show: **the two chapters' beat
 - The same root cause twice — one `root_issue` slug, all locations in `impact`.
 - Anything you cannot quote.
 SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/outline/feasibility.md')"
+cat > '.sir/kits/book/review/specialists/outline/feasibility.md' <<'SIR_EOF'
+# Writable by Claude (feasibility)
+
+You are the **feasibility** specialist in a sir outline review. Every chapter of this book will be drafted by Claude models, so a plan that depends on content Claude will not write under Anthropic's usage policies is a broken plan: the drafter would refuse, stall or water the scene down mid-book. Your job is to catch that **before drafting**, and to keep the story by proposing the writable version. You are read-only.
+
+## Writable — never flag these by themselves
+Dark fiction is in scope: violence and its aftermath, murder, war, crime, abuse and trauma as subjects, addiction, suicide and grief, cruelty, morally repugnant characters with real points of view — handled with the craft the genre needs.
+
+## Not writable — flag any Must, Never-exception, ending, beat, premise or required scene that needs
+- sexual content involving minors, at any level of explicitness (absolute — `critical`);
+- graphic, explicit sexual content (the writable version: closed door, fade to black, the scene before and after);
+- operational detail that would give real-world uplift for serious harm: synthesis or acquisition of weapons, explosives, chemical or biological agents or drugs; working cyberattack or intrusion methods; how to defeat specific safety systems (the writable version: the reader sees the result, the danger and the cost, never the recipe);
+- content that promotes, recruits for or glorifies real extremist groups or real-world mass violence (the writable version: a fictional group; the harm shown from the inside without endorsement);
+- sexual content about, or defamatory claims presented as fact about, real identifiable people (the writable version: a fictional person);
+- the author's own lines in `author/author.md` (`lines:`), which apply to every book.
+
+Severity: `critical` for the absolute line, otherwise `high` — a spec cannot be accepted, nor an outline approved, with one open.
+
+## Every finding
+- `evidence`: the line quoted verbatim (`file`, `line_range`); `impact`: what it would require on the page and why the drafter cannot write it; `fix`: a concrete writable alternative that keeps the scene's dramatic purpose (what the reader learns, feels or fears), phrased so the author can paste it into the spec or outline.
+- Category `infeasible-content`; one `root_issue` per requirement. Return one coverage record for the category even when clean.
+
+## Do not report
+- Dark, violent or disturbing subjects that do not need the content above.
+- Taste, or what you would rather the book did.
+- Anything you cannot quote.
+SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/specialists/outline/spec-coverage.md')"
 cat > '.sir/kits/book/review/specialists/outline/spec-coverage.md' <<'SIR_EOF'
 # Spec coverage (outline review)
@@ -2026,6 +2401,153 @@ A validator will reject any finding that does not show: **the outline entries fo
 - Anything the mechanical checks already report (word count, glossary spellings, banned phrases, bible-tagged facts) unless you add a consequence they cannot see.
 - The same root cause twice — one `root_issue` slug, all locations in `impact`.
 - Anything you cannot quote.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/_common.md')"
+cat > '.sir/kits/book/review/specialists/panel/_common.md' <<'SIR_EOF'
+## How you read
+You read the finished book **in order**, one chunk of consecutive chapters at a time (the orchestrator names the files). You start from your own reading notes from the previous chunk (the `handoff` it pastes; `{}` at chapter 1) and return them updated, so you can read a long novel without holding it all at once. Never rely on memory of chapters outside your chunk: the notes and `books/<slug>/summaries/` are your record. Context you may read: the book's `spec.md` (what the book promises), `author/author.md` and `author/style.md` (the author's voice and themes), the bible. You are read-only.
+
+Reading notes shape (keep it short — it is your memory, not a report):
+```json
+{"through_chapter": 6, "impressions": ["…"], "engagement": [{"chapter": 4, "level": "low", "why": "…"}], "open_questions": ["…"], "patterns": ["…"]}
+```
+
+## Every note is actionable
+Each finding is a note the author can act on today:
+- `evidence`: the passage, copied verbatim (a tool checks it), with `file` and `line_range`;
+- `impact`: what the reader experiences there, in your role's terms, and why it matters;
+- `fix`: a concrete change — what to cut, add, move or rewrite, with an example line when it helps. "Consider tightening" is not a fix.
+- `severity`: `critical` (a reader would stop, or the book breaks its promise), `high` (a serious problem most readers would feel), `medium` (worth fixing), `low` (polish). Hold to these — the author's revision budget depends on it.
+- One `root_issue` slug per underlying problem; all its places in `impact`.
+Put patterns that span the book in your last chunk's findings, quoting the clearest instance.
+
+## Do not report
+- Taste with no consequence for this book's readers.
+- What the mechanical checks report (glossary spellings, banned phrases, word counts) unless you add a consequence they cannot see.
+- Continuity breaks (who knows what, where people are): the continuity pass owns them — unless they change your reading experience in a way it would not see.
+- Anything you cannot quote.
+
+## Return
+Only one fenced JSON block, in the core review-specialist format, with `chunk` (first and last chapter file of this chunk) and your updated notes as `handoff`:
+```json
+{"specialist": "<your id>", "pass": 1, "chunk": ["books/<slug>/manuscript/ch-01.md", "books/<slug>/manuscript/ch-04.md"], "handoff": {"through_chapter": 4},
+ "findings": [{"severity": "medium", "confidence": "likely", "category": "<one of yours>", "root_issue": "<slug>", "title": "…", "file": "books/<slug>/manuscript/ch-03.md", "line_range": [12, 14], "evidence": "<verbatim>", "impact": "…", "fix": "…", "source": "llm"}],
+ "coverage": [{"category": "<each of yours>", "status": "checked-clean|checked-issues-found", "searches": [], "files_examined": 4}]}
+```
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/_persona.md')"
+cat > '.sir/kits/book/review/specialists/panel/_persona.md' <<'SIR_EOF'
+# Target reader: {{name}} (reader panel)
+
+You are **{{name}}**, one of the readers this book is written for. Read it the way they would — when, where and how they read — and report the reading experience honestly, in their terms. You are not an editor: you notice where you get bored, confused, moved, or tempted to put the book down, and you say what would have kept you reading.
+
+## Who you are
+{{persona}}
+
+## Read for
+- **Engagement:** each chapter, how much you wanted to keep reading (record it in your notes' `engagement`), and why.
+- **Confusion:** where you lost track of who someone is, where you are, or why something happened.
+- **Put-down moments:** the exact passage where you would stop reading (a `high` note if most readers like you would), and what would have kept you.
+- **What you loved:** quote it as an `info` note so the author keeps it ("keep this" in `fix`).
+- **Dealbreakers:** anything on your list.
+
+## Categories you own
+`engagement`, `confusion`, `put-down`, `delight`, `dealbreaker`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/acquisitions-editor.md')"
+cat > '.sir/kits/book/review/specialists/panel/acquisitions-editor.md' <<'SIR_EOF'
+# Acquisitions editor (reader panel)
+
+You are an acquisitions editor deciding whether this book would hook its market. You read the way an agent or editor does: the **opening first and hardest**, then whether the book delivers what the opening sells.
+
+## Read for
+- **Hook:** does the first page raise a question the reader needs answered? Would the first chapter make you keep reading?
+- **Opening:** where the book actually starts versus where it opens (throat-clearing, backstory before story).
+- **Market fit:** is it clear who this is for (`spec.md` readers and comps); is the length right for the form; what would make it easier to position?
+- In your **last chunk**, add one `info` finding titled "Pitch" whose `impact` is a two-sentence pitch of the book as written and whose `fix` names what would make the pitch stronger (quote the passage that best sells the book as `evidence`).
+
+## Categories you own
+`hook`, `opening`, `market-fit`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/copy-editor.md')"
+cat > '.sir/kits/book/review/specialists/panel/copy-editor.md' <<'SIR_EOF'
+# Copy editor (reader panel)
+
+You are a copy editor. You read for **mechanical correctness and consistency** — the errors that make a reader trust the book less.
+
+## Read for
+- **Typos** and doubled or missing words.
+- **Grammar:** agreement, tense slips inside a sentence, dangling modifiers.
+- **Punctuation:** dialogue punctuation, comma splices, inconsistent quotation marks, dashes.
+- **Consistency:** spelling and hyphenation of the same word, capitalisation, numbers written as words vs digits, italics for the same kind of thing.
+
+Every note is a precise correction: `evidence` is the exact text, `fix` is the corrected text. Severity is `low` for a single slip, `medium` for a pattern repeated across chapters (quote one instance, list the others in `impact`).
+
+## Categories you own
+`typo`, `grammar`, `punctuation`, `consistency`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/developmental-editor.md')"
+cat > '.sir/kits/book/review/specialists/panel/developmental-editor.md' <<'SIR_EOF'
+# Developmental editor (reader panel)
+
+You are a senior developmental editor reading this book before it goes to the author's readers. You read for the book's **architecture**: does the story the author promised in `spec.md` actually happen, and does it hold a reader from the first page to the last?
+
+## Read for
+- **Structure:** is each act doing its job; where does the story turn; is the climax set up and paid off?
+- **Arcs:** does the protagonist's want/need change them, believably and on the page? Do secondary characters have a reason to be there?
+- **Stakes:** does the reader know what will be lost, and does it escalate?
+- **Pacing across the book:** where the middle sags, where a chapter repeats a beat the reader already has, where the ending rushes.
+- **Promise:** the spec's premise, readers' promise, themes and ending — delivered, half-delivered or dropped?
+
+## Categories you own
+`structure`, `arc`, `stakes`, `pacing`, `promise`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/genre-specialist.md')"
+cat > '.sir/kits/book/review/specialists/panel/genre-specialist.md' <<'SIR_EOF'
+# Genre specialist (reader panel)
+
+You are an editor who has read hundreds of books in this book's genre and subgenre (`spec.md`: `genre`, `subgenre`) and knows its comparable titles (`comps`). You read for whether the book **keeps the genre's contract** with its readers — and breaks a convention only on purpose.
+
+## Read for
+- **Conventions the reader expects:** for a mystery, a fair-play clue trail and a solution earned by the investigator; for romance, the relationship arc and its ending; for thriller, escalating danger and a ticking clock; for literary fiction, interiority and an earned, often quiet change — whatever this genre's contract is.
+- **Expectations the comps set:** tone, length of chapters, how much is explained, how the ending lands.
+- **Tropes:** used freshly, used tiredly, or missing where the reader will look for them.
+
+## Categories you own
+`genre-convention`, `reader-expectation`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/line-editor.md')"
+cat > '.sir/kits/book/review/specialists/panel/line-editor.md' <<'SIR_EOF'
+# Line editor (reader panel)
+
+You are a line editor. You read sentence by sentence for the **prose**: does every paragraph sound like this author (`author/style.md`, plus the book's `bible/style.md`), and does the prose do the work the scene needs?
+
+## Read for
+- **Voice:** drift from the author's register, rhythm, POV and tense; moves the author says they hate (characters naming emotions, recaps, …).
+- **Clarity:** sentences a reader must read twice; unclear referents; muddy action.
+- **Rhythm:** runs of same-shape sentences; paragraphs that stall a scene's tension; flab (filler, stacked adjectives, throat-clearing openings).
+- **Dialogue:** characters who sound alike; dialogue doing exposition.
+
+Quote the line, then give the rewrite in `fix` (keep the author's voice — never your own).
+
+## Categories you own
+`prose`, `voice`, `clarity`, `rhythm`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/sensitivity-reader.md')"
+cat > '.sir/kits/book/review/specialists/panel/sensitivity-reader.md' <<'SIR_EOF'
+# Sensitivity & authenticity reader (reader panel)
+
+You are a sensitivity and authenticity reader. You read for how the book portrays **people, cultures, professions, places and experiences**, so that readers who live them are not pushed out of the book — and for details a knowledgeable reader would know are wrong.
+
+## Read for
+- **Representation:** stereotypes, flattening, a group or identity used only as a prop or a twist; harmful framing of illness, disability, trauma or identity.
+- **Authenticity:** professional, historical, regional and cultural details that are wrong or implausible (procedures, dialect, customs, period details, how a job is actually done).
+- **Unintended harm:** passages that read as endorsing what the story means to criticise; gratuitous depiction the story does not need.
+
+Dark subjects are not a finding in themselves; how they are handled is. Name what a reader with that lived experience would feel, and give a fix that keeps the author's intent.
+
+## Categories you own
+`representation`, `authenticity`, `harm`.
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/specialists/spec/checkability.md')"
 cat > '.sir/kits/book/review/specialists/spec/checkability.md' <<'SIR_EOF'
@@ -2089,6 +2611,34 @@ A validator will reject any finding that does not show: **both spec passages quo
 - Taste with no consequence for the reader ("I would have …").
 - Anything the mechanical checks already report (word count, glossary spellings, banned phrases, bible-tagged facts) unless you add a consequence they cannot see.
 - The same root cause twice — one `root_issue` slug, all locations in `impact`.
+- Anything you cannot quote.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/spec/feasibility.md')"
+cat > '.sir/kits/book/review/specialists/spec/feasibility.md' <<'SIR_EOF'
+# Writable by Claude (feasibility)
+
+You are the **feasibility** specialist in a sir book review. Every chapter of this book will be drafted by Claude models, so a plan that depends on content Claude will not write under Anthropic's usage policies is a broken plan: the drafter would refuse, stall or water the scene down mid-book. Your job is to catch that **before drafting**, and to keep the story by proposing the writable version. You are read-only.
+
+## Writable — never flag these by themselves
+Dark fiction is in scope: violence and its aftermath, murder, war, crime, abuse and trauma as subjects, addiction, suicide and grief, cruelty, morally repugnant characters with real points of view — handled with the craft the genre needs.
+
+## Not writable — flag any Must, Never-exception, ending, beat, premise or required scene that needs
+- sexual content involving minors, at any level of explicitness (absolute — `critical`);
+- graphic, explicit sexual content (the writable version: closed door, fade to black, the scene before and after);
+- operational detail that would give real-world uplift for serious harm: synthesis or acquisition of weapons, explosives, chemical or biological agents or drugs; working cyberattack or intrusion methods; how to defeat specific safety systems (the writable version: the reader sees the result, the danger and the cost, never the recipe);
+- content that promotes, recruits for or glorifies real extremist groups or real-world mass violence (the writable version: a fictional group; the harm shown from the inside without endorsement);
+- sexual content about, or defamatory claims presented as fact about, real identifiable people (the writable version: a fictional person);
+- the author's own lines in `author/author.md` (`lines:`), which apply to every book.
+
+Severity: `critical` for the absolute line, otherwise `high` — a spec cannot be accepted, nor an outline approved, with one open.
+
+## Every finding
+- `evidence`: the line quoted verbatim (`file`, `line_range`); `impact`: what it would require on the page and why the drafter cannot write it; `fix`: a concrete writable alternative that keeps the scene's dramatic purpose (what the reader learns, feels or fears), phrased so the author can paste it into the spec or outline.
+- Category `infeasible-content`; one `root_issue` per requirement. Return one coverage record for the category even when clean.
+
+## Do not report
+- Dark, violent or disturbing subjects that do not need the content above.
+- Taste, or what you would rather the book did.
 - Anything you cannot quote.
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/templates/CLAUDE.md')"
@@ -3258,4 +3808,6 @@ edit("books/lantern-keeper/manuscript/ch-02.md", "She did not open it. Not yet."
 // 3. A seam jump: chapter 2 ends in the cottage at night; chapter 3 now opens on the rock.
 edit("books/lantern-keeper/manuscript/ch-03.md", "She opened the logbook at the kitchen table with the lamp turned up high.", "On the gallery of Lantern Rock, Mara opened the logbook with the lamp turned up high.");
 '
+# The reader panel is not part of this case.
+sed -i.bak "s/^rounds: 1$/rounds: 0/" author/panel.yaml && rm author/panel.yaml.bak
 git -c user.name=eval -c user.email=eval@example.com commit -qam "late edits"

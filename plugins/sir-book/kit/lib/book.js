@@ -370,17 +370,28 @@ function checkFacts(book, ch, text) {
   return out;
 }
 
+// In a series bible an exit names its book: someone who left in an earlier book is gone from
+// chapter 1 of this one; an exit in a later book does not apply here.
+function exitIn(book, c) {
+  if (!c.exit || c.exit.chapter == null) return null;
+  if (!c.exit.book || c.exit.book === book.slug) return c.exit.chapter;
+  const order = new Map(seriesBooks(book).map((b) => [b.slug, b.order]));
+  const theirs = order.get(c.exit.book);
+  return theirs != null && Number.isInteger(book.spec.series_order) && theirs < book.spec.series_order ? 0 : null;
+}
+
 function checkExits(book, upto) {
   const out = [];
   for (const c of book.bible.characters) {
-    if (!c.exit || c.exit.chapter == null) continue;
+    const at = exitIn(book, c);
+    if (at == null) continue;
     const re = new RegExp(`\\b(${[c.name, ...(c.aliases || [])].filter(Boolean).map(esc).join('|')})\\b`, 'g');
-    for (const ch of book.chapters.filter((x) => x.n > c.exit.chapter && (upto == null || x.n <= upto))) {
+    for (const ch of book.chapters.filter((x) => x.n > at && (upto == null || x.n <= upto))) {
       const text = chapterText(book, ch);
       if (text == null) continue;
       const m = re.exec(narration(text));
       re.lastIndex = 0;
-      if (m) out.push(finding('warn', 'exits', ch, text, m.index, `${c.name} left the story in chapter ${c.exit.chapter}${c.exit.how ? ` (${c.exit.how})` : ''} but is named in the narration here — fine for a memory, a break otherwise`));
+      if (m) out.push(finding('warn', 'exits', ch, text, m.index, `${c.name} left the story in ${at === 0 ? c.exit.book : `chapter ${c.exit.chapter}`}${c.exit.how ? ` (${c.exit.how})` : ''} but is named in the narration here — fine for a memory, a break otherwise`));
     }
   }
   return out;
@@ -425,6 +436,7 @@ function checkBible(book) {
     if (c.aliases != null && !Array.isArray(c.aliases)) err(`characters.yaml ${c.id}: aliases must be a list`);
     if (c.facts != null && (typeof c.facts !== 'object' || Array.isArray(c.facts))) err(`characters.yaml ${c.id}: facts must be a map`);
     if (c.exit != null && !Number.isInteger((c.exit || {}).chapter)) err(`characters.yaml ${c.id}: exit needs a chapter number`);
+    if (c.exit && c.exit.book != null && !SLUG.test(String(c.exit.book))) err(`characters.yaml ${c.id}: exit.book must be a book slug`);
   });
   book.bible.world.forEach((e, i) => { if (!e || !e.name) err(`world.yaml entry ${i + 1} needs a name`); });
   const tids = new Set();

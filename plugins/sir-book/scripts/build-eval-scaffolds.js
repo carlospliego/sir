@@ -8,6 +8,8 @@
 //   spec     — book.js new + the fixture spec, accepted (books/lantern-keeper/spec.md)
 //   outline  — fixture bible + outline + chapter contracts (via book.js contracts + sir task import)
 //   chapters:N — the fixture's first N chapters drafted, checked off and summarized (gates passed)
+//   book2    — a series: lantern-keeper becomes book 1 of "lantern" (its end-of-book ledger saved) and
+//              the-second-tide is book 2, outlined, drafted and checked off (gates passed)
 // Then the case's scaffold.extra.sh, if any.
 const fs = require('fs');
 const os = require('os');
@@ -86,6 +88,21 @@ function build(base, opts) {
       sir(dir, 'task', 'done', id);
     }
     script += step(dir, `chapters 1-${n} drafted`);
+  }
+  if (opts.includes('book2')) {
+    copyFixture(dir, 'book2');
+    const spec = path.join(dir, 'books/lantern-keeper/spec.md');
+    fs.writeFileSync(spec, fs.readFileSync(spec, 'utf8').replace(/^series: null$/m, 'series: lantern\nseries_order: 1'));
+    const { contracts } = JSON.parse(book(dir, 'contracts', '--book', 'the-second-tide'));
+    const imp = JSON.parse(sir(dir, 'task', 'import', '--json', JSON.stringify({ tasks: contracts.map((c) => ({ ...c, title: `The Second Tide — ${c.title}` })) })));
+    book(dir, 'set-tasks', '--book', 'the-second-tide', '--json', JSON.stringify(imp.map));
+    for (const id of Object.values(imp.map)) {
+      const f = path.join(dir, 'work', 'tasks', `${id}.md`);
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^- \[ \] /gm, '- [x] ').replace(/\n## Depends on/, '\nAll criteria verified 2026-10-17.\n\n## Depends on'));
+      sir(dir, 'task', 'done', id);
+    }
+    book(dir, 'use', 'the-second-tide');
+    script += step(dir, 'series: book 2 drafted');
   }
   fs.rmSync(dir, { recursive: true, force: true });
   return script;

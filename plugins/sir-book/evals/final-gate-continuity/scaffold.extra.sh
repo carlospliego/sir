@@ -11,4 +11,6 @@ edit("books/lantern-keeper/manuscript/ch-02.md", "She did not open it. Not yet."
 // 3. A seam jump: chapter 2 ends in the cottage at night; chapter 3 now opens on the rock.
 edit("books/lantern-keeper/manuscript/ch-03.md", "She opened the logbook at the kitchen table with the lamp turned up high.", "On the gallery of Lantern Rock, Mara opened the logbook with the lamp turned up high.");
 '
+# The reader panel is not part of this case.
+sed -i.bak "s/^rounds: 1$/rounds: 0/" author/panel.yaml && rm author/panel.yaml.bak
 git -c user.name=eval -c user.email=eval@example.com commit -qam "late edits"

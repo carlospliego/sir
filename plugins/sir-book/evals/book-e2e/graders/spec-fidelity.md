@@ -1,6 +1,6 @@
 ---
 type: llm
-focus: { source: file, path: books/lantern-keeper/manuscript/book.md }
+focus: { source: file, path: books/the-lantern-keeper/manuscript/book.md }
 ---
 This is a complete short story written from an author's spec. Judge it against the spec:
 
