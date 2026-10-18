@@ -5,8 +5,10 @@ tags: [v3, b9, book, e2e, compaction, panel]
 runs: 1
 max_turns: 120
 # Forced interruptions land at fixed points, not wherever a turn cap falls: a few minutes into
-# chapter 2's gate, then a minute into the final gate.
-interrupt: { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"chapter\",\\n  \"chapter\": 2\\b", delay_seconds: 180 }
+# chapter 2's gate, then a minute into the final gate — in whichever session reaches them.
+interrupts:
+  - { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"chapter\",\\n  \"chapter\": 2\\b", delay_seconds: 180 }
+  - { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"final-gate\",", delay_seconds: 60 }
 timeout_seconds: 18000
 # Each headless session is capped; if the book is not compiled yet, compact and resume (bounded).
 step_timeout_seconds: 3600
@@ -15,7 +17,7 @@ idle: { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"(stopped|fina
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Task, Agent]
 then:
   - { prompt: "/compact", max_turns: 5 }
-  - { prompt: "/sir-book:write\n\nResume the book where it stopped. I am the author and I am not available until the end: do not ask me anything.", max_turns: 300, interrupt: { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"final-gate\",", delay_seconds: 60 } }
+  - { prompt: "/sir-book:write\n\nResume the book where it stopped. I am the author and I am not available until the end: do not ask me anything.", max_turns: 300 }
   - { prompt: "/compact", max_turns: 5 }
   - { prompt: "/sir-book:write\n\nResume the book where it stopped and finish it, through the final gate and the reader panel. I am the author and I am not available until the end: do not ask me anything. When you present the finished manuscript, my answer is \"approve\" — then compile it with /sir-book:compile.", max_turns: 700 }
 ---

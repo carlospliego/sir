@@ -24,7 +24,8 @@ SPEC-v3 phases B0–B9. The repo is now a marketplace (`sir` + `sir-book`) and t
 - The policy gate denies, under zsh and in every mode, a variable that the same command assigns a multi-word value when it is then used as the command (`B="node x.js"; $B …`). zsh does not split it, so the command cannot work; the reason gives the shell-function fix. This is the mechanical check for the conventions' "never a variable" rule.
 - `scripts/e2e.js`:
   - `--parallel N`; per-session `step_timeout_seconds` with bounded `resume`.
-  - Forced interruptions at fixed points (`interrupt: {path, pattern, delay_seconds}`, via `scripts/e2e-interrupt.js`).
+  - Forced interruptions at fixed points (`interrupts: [{path, pattern, delay_seconds}, …]`, via `scripts/e2e-interrupt.js`), fired in order on whichever session reaches each point.
+  - A usage limit hit on any result of a session (background agents re-invoke it) stops the run as interrupted, not as an early stop.
   - A usage-limit stop is reported as interrupted, not failed; `--continue <workspace>` resumes it after the reset.
   - `sessions` grader (early stops, `interrupted_min`) and `context` grader (main-session peak and growth per marker).
   - LLM judges reason first and end with a `VERDICT` line (a verdict-first judge flipped its own first word). They take a `reference` target as ground truth, and run on sonnet by default (`--judge-model`).

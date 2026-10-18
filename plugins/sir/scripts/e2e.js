@@ -15,8 +15,9 @@
 // Long cases stay within their time budget by resuming instead of one long session: frontmatter
 // `step_timeout_seconds` caps each headless session, and `resume: {prompt, until: {path, pattern},
 // max, compact, max_turns}` re-runs the resume prompt (after a /compact) until the file matches.
-// `interrupt: {path, pattern, delay_seconds}` (top level for the first prompt, or on a `then:` step) interrupts
-// that session once the workspace file matches, so a forced interruption lands e.g. mid-gate.
+// `interrupts: [{path, pattern, delay_seconds}, ...]` fire in order, each once: the next one is armed on
+// whichever session is running (scripted step or resume) and interrupts it once the workspace file
+// matches, so a forced interruption lands e.g. mid-gate however the earlier sessions went.
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call; `reference`: a target shown as ground truth),
@@ -31,6 +32,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
+const { results: resultsOf, usageLimited, armedInterrupt } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -49,8 +51,6 @@ const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[
 // trace (after a grader change), with no new session.
 const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
 const CONTINUE = flag('continue', null) && fs.realpathSync(flag('continue', null));
-// The account's usage limit (not the case's own budget): the run is interrupted, not failed.
-const LIMIT = /hit your (session|usage|weekly|daily)? ?limit|usage limit (reached|exceeded)|rate.?limit(ed)? .*resets?|limit · resets/i;
 const statePath = (cwd) => path.join(cwd, '..', `${path.basename(cwd)}.state.json`);
 const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel'];
 const cases = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
@@ -214,8 +214,8 @@ function runCase(name) {
   const stubBin = path.join(dir, 'bin');
   const runEnv = fs.existsSync(stubBin) ? { ...process.env, PATH: `${stubBin}:${process.env.PATH}` } : process.env;
   // A case may continue the same session with more prompts (`then:` in the frontmatter, each a
-  // string or {prompt, max_turns, interrupt}) — e.g. a run interrupted mid-gate, then "/compact", then a resume.
-  const steps = REGRADE ? [] : [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30, interrupt: prompt.data.interrupt }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
+  // string or {prompt, max_turns}) — e.g. a run interrupted mid-gate, then "/compact", then a resume.
+  const steps = REGRADE ? [] : [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30 }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
   // A continued run gets the time budget it had left when it was interrupted.
   const deadline = Date.now() + (saved ? saved.time_left_ms : (prompt.data.timeout_seconds || 600) * 1000);
   const stepCap = (prompt.data.step_timeout_seconds || 0) * 1000;
@@ -223,6 +223,7 @@ function runCase(name) {
   let session = saved ? saved.session : null;
   let cost = saved ? saved.cost : 0;
   let resumes = saved ? saved.resumes : 0;
+  let fired = saved ? saved.fired || 0 : 0;
   const sessions = saved ? saved.sessions : [];
   let interrupted = null;
   const resume = REGRADE ? null : prompt.data.resume || null;
@@ -247,22 +248,23 @@ function runCase(name) {
       '--max-turns', String(st.max_turns || 30), '--allowedTools', tools,
       '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
     ];
-    // A step's `interrupt: {path, pattern, delay_seconds}` stops it (as a Ctrl-C) once that workspace
-    // file matches, so a forced interruption lands where the case says (e.g. mid-gate).
-    const [bin, binArgs] = st.interrupt ? [process.execPath, [path.join(__dirname, 'e2e-interrupt.js'), JSON.stringify(st.interrupt), '--', 'claude', ...claudeArgs]] : ['claude', claudeArgs];
+    // The armed interrupt stops this session (as a Ctrl-C) once its workspace file matches.
+    const int = armedInterrupt(prompt.data.interrupts, fired, st.prompt);
+    const [bin, binArgs] = int ? [process.execPath, [path.join(__dirname, 'e2e-interrupt.js'), JSON.stringify(int), '--', 'claude', ...claudeArgs]] : ['claude', claudeArgs];
     const r = spawnSync(bin, binArgs, { cwd, env: runEnv, encoding: 'utf8', timeout: stepCap ? Math.min(left, stepCap) : left, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout += r.stdout || '';
     // Usage limit: put this step back, save the position, and stop without grading.
-    const lastResult = (r.stdout || '').split('\n').filter((l) => l.includes('"result"')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && x.type === 'result').pop();
-    if (LIMIT.test(String((lastResult && lastResult.result) || '')) || LIMIT.test(r.stderr || '') || (!lastResult && LIMIT.test(r.stdout || ''))) {
+    if (usageLimited(r.stdout, r.stderr)) {
       const m0 = [...(r.stdout || '').matchAll(/"session_id":"([0-9a-f-]{36})"/g)];
       if (m0.length) session = m0[m0.length - 1][1];
       queue.unshift(st);
-      interrupted = String((lastResult && lastResult.result) || r.stderr || 'usage limit').split('\n')[0].slice(0, 200);
+      const hit = resultsOf(r.stdout).map((x) => String(x.result || '')).find((x) => /limit/i.test(x));
+      interrupted = String(hit || r.stderr || 'usage limit').split('\n')[0].slice(0, 200);
       break;
     }
-    const res = (r.stdout || '').split('\n').filter((l) => l.includes('"result"')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && x.type === 'result').map((x) => x.subtype).pop();
-    const end = /e2e-interrupt: matched/.test(r.stderr || '') ? 'interrupted' : r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : res || (r.signal ? `signal:${r.signal}` : 'no-result');
+    const res = resultsOf(r.stdout).map((x) => x.subtype).pop();
+    if (int && /e2e-interrupt: matched/.test(r.stderr || '')) fired++;
+    const end = int && /e2e-interrupt: matched/.test(r.stderr || '') ? 'interrupted' : r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : res || (r.signal ? `signal:${r.signal}` : 'no-result');
     const idle = prompt.data.idle ? (() => { const p = path.join(cwd, prompt.data.idle.path); return fs.existsSync(p) && new RegExp(prompt.data.idle.pattern).test(fs.readFileSync(p, 'utf8')); })() : null;
     sessions.push({ prompt: st.prompt.split('\n')[0].slice(0, 60), end, idle, early_stop: end === 'success' && idle === false && !st.prompt.startsWith('/compact') && !done() });
     // total_cost_usd is cumulative within one invocation: take the step's last result, sum over steps.
@@ -274,7 +276,7 @@ function runCase(name) {
   }
   if (!REGRADE) fs.writeFileSync(tracePath, stdout);
   if (interrupted) {
-    fs.writeFileSync(statePath(cwd), JSON.stringify({ name, session, cost, resumes, sessions, queue, time_left_ms: Math.max(0, deadline - Date.now()), interrupted, at: new Date().toISOString() }, null, 2) + '\n');
+    fs.writeFileSync(statePath(cwd), JSON.stringify({ name, session, cost, resumes, fired, sessions, queue, time_left_ms: Math.max(0, deadline - Date.now()), interrupted, at: new Date().toISOString() }, null, 2) + '\n');
     return { name, score: null, interrupted, cost_usd: cost, seconds: Math.round((Date.now() - start) / 1000), turns: 0, results: [], cwd, trace: tracePath, last_message: interrupted };
   }
   if (saved) fs.rmSync(statePath(cwd), { force: true });
