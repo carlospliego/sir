@@ -7,7 +7,12 @@
 // drives a real headless session (`claude -p --plugin-dir <sir>`) in a throwaway repo, and
 // scores the same graders. Use `claude plugin eval` on Linux CI; use this locally.
 //
-//   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep]
+//   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep] [--parallel N]
+//
+// --parallel N runs up to N cases at once (each in its own child runner and workspace).
+// Long cases stay within their time budget by resuming instead of one long session: frontmatter
+// `step_timeout_seconds` caps each headless session, and `resume: {prompt, until: {path, pattern},
+// max, compact, max_turns}` re-runs the resume prompt (after a /compact) until the file matches.
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call).
@@ -33,7 +38,9 @@ const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[
 // --regrade <workspace>: re-run only the graders of the named case against a kept workspace and its
 // trace (after a grader change), with no new session.
 const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
-const cases = args.filter((a, i) => !a.startsWith('--') && !['--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade'].includes(args[i - 1]));
+const VALUED = ['--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel'];
+const cases = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
+const parallel = Math.max(1, parseInt(flag('parallel', '1'), 10) || 1);
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -97,6 +104,7 @@ function grade(g, ctx) {
       if (match === 'contains') return { passed: n > 0, explanation: n ? 'matched' : 'pattern not found' };
       if (match === 'not_contains') return { passed: n === 0, explanation: n ? `found ${n}x` : 'absent as expected' };
       const want = parseInt(String(match).split(':')[1], 10);
+      if (String(match).startsWith('atleast:')) return { passed: n >= want, explanation: `found ${n}, want ≥ ${want}` };
       return { passed: n === want, explanation: `found ${n}, want ${want}` };
     }
     if (d.type === 'file_exists') {
@@ -138,17 +146,33 @@ function runCase(name) {
   // string or {prompt, max_turns}) — e.g. a turn-limited run, then "/compact", then a resume.
   const steps = REGRADE ? [] : [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30 }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
   const deadline = Date.now() + (prompt.data.timeout_seconds || 600) * 1000;
+  const stepCap = (prompt.data.step_timeout_seconds || 0) * 1000;
   let stdout = '';
   let session = null;
   let cost = 0;
-  for (const st of steps) {
+  let resumes = 0;
+  const resume = REGRADE ? null : prompt.data.resume || null;
+  const done = () => {
+    if (!resume || !resume.until) return true;
+    const p = path.join(cwd, resume.until.path);
+    return fs.existsSync(p) && new RegExp(resume.until.pattern).test(fs.readFileSync(p, 'utf8'));
+  };
+  // Scripted steps first; then, while the case's `until` is not met, compact and resume (bounded).
+  const queue = [...steps];
+  while (queue.length || (resume && session && !done() && resumes < (resume.max || 3))) {
+    if (!queue.length) {
+      resumes++;
+      if (resume.compact !== false) queue.push({ prompt: '/compact', max_turns: 5 });
+      queue.push({ prompt: resume.prompt, max_turns: resume.max_turns || 300 });
+    }
+    const st = queue.shift();
     const left = deadline - Date.now();
     if (left <= 0) break;
     const r = spawnSync('claude', [
       '-p', st.prompt, ...(session ? ['--resume', session] : []), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model,
       '--max-turns', String(st.max_turns || 30), '--allowedTools', tools,
       '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
-    ], { cwd, env: runEnv, encoding: 'utf8', timeout: left, maxBuffer: 512 * 1024 * 1024, input: '' });
+    ], { cwd, env: runEnv, encoding: 'utf8', timeout: stepCap ? Math.min(left, stepCap) : left, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout += r.stdout || '';
     // total_cost_usd is cumulative within one invocation: take the step's last result, sum over steps.
     const costs = [...(r.stdout || '').matchAll(/"total_cost_usd":([0-9.]+)/g)].map((x) => parseFloat(x[1]));
@@ -170,7 +194,7 @@ function runCase(name) {
   const results = graders.map((g) => ({ name: g.name, weight: g.weight, ...grade(g, ctx) }));
   const total = results.reduce((s, x) => s + x.weight, 0);
   const score = results.reduce((s, x) => s + (x.passed ? x.weight : 0), 0) / total;
-  const out = { name, score, cost_usd: result.total_cost_usd, seconds: Math.round((Date.now() - start) / 1000), turns: result.num_turns, results, cwd, trace: tracePath, last_message: trace.last.slice(0, 1500) };
+  const out = { name, score, resumes, cost_usd: result.total_cost_usd, seconds: Math.round((Date.now() - start) / 1000), turns: result.num_turns, results, cwd, trace: tracePath, last_message: trace.last.slice(0, 1500) };
   if (!keep && !REGRADE && score === 1) fs.rmSync(cwd, { recursive: true, force: true });
   return out;
 }
@@ -181,14 +205,45 @@ if (!cases.length) {
   const d = path.join(CASES_ROOT, 'evals');
   if (fs.existsSync(d)) cases.push(...fs.readdirSync(d).filter((c) => fs.existsSync(path.join(d, c, 'prompt.md'))).sort());
 }
-for (const c of cases) for (let n = 1; n <= runs; n++) {
-  const res = runCase(c);
-  res.run = n;
-  summary.push(res);
-  console.log(`\n${res.score === 1 ? '✓' : '✗'} ${res.name}  score ${res.score != null ? res.score.toFixed(2) : '0'}  $${(res.cost_usd || 0).toFixed(2)}  ${res.seconds || 0}s  turns ${res.turns}`);
+function print(res) {
+  console.log(`\n${res.score === 1 ? '✓' : '✗'} ${res.name}  score ${res.score != null ? res.score.toFixed(2) : '0'}  $${(res.cost_usd || 0).toFixed(2)}  ${res.seconds || 0}s  turns ${res.turns}${res.resumes ? `  resumes ${res.resumes}` : ''}`);
   if (res.error) console.log(`  error: ${res.error}`);
   for (const g of res.results || []) console.log(`  ${g.passed ? '✓' : '✗'} ${g.name}: ${g.explanation}`);
   if (res.score !== 1) console.log(`  workspace: ${res.cwd}\n  trace: ${res.trace}\n  last message: ${(res.last_message || '').replace(/\n/g, '\n    ')}`);
 }
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed })) })), null, 2));
+
+// --parallel N: each (case, run) in its own child runner; results are printed as each finishes.
+async function runParallel(jobs) {
+  const { spawn } = require('child_process');
+  const pass = args.filter((a, i) => !cases.includes(a) && !['--parallel', '--json', '--runs'].includes(a) && !['--parallel', '--json', '--runs'].includes(args[i - 1]));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-e2e-par-'));
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const j = jobs[next++];
+      const out = path.join(tmp, `${j.name}-${j.run}.json`);
+      await new Promise((resolve) => {
+        const ch = spawn(process.execPath, [__filename, j.name, ...pass, '--json', out], { stdio: ['ignore', 'ignore', 'inherit'] });
+        ch.on('close', resolve);
+      });
+      let rows = [];
+      try { rows = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { rows = [{ name: j.name, score: 0, error: 'runner crashed' }]; }
+      for (const r of rows) { const res = { ...r, run: j.run, results: (r.graders || []).map((g) => ({ ...g, explanation: g.explanation || '' })) }; summary.push(res); print(res); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, jobs.length) }, worker));
+}
+
+async function main() {
+  const jobs = cases.flatMap((c) => Array.from({ length: runs }, (_, i) => ({ name: c, run: i + 1 })));
+  if (parallel > 1 && jobs.length > 1 && !REGRADE) await runParallel(jobs);
+  else for (const j of jobs) { const res = runCase(j.name); res.run = j.run; summary.push(res); print(res); }
+  finish();
+}
+
+function finish() {
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, resumes: s.resumes || 0, turns: s.turns, cwd: s.cwd, trace: s.trace, last_message: s.last_message, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed, explanation: g.explanation })) })), null, 2));
 process.exit(summary.every((s) => s.score === 1) ? 0 : 1);
+}
+
+main();

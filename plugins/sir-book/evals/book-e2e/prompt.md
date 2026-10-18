@@ -5,6 +5,9 @@ tags: [v3, b9, book, e2e, compaction, panel]
 runs: 1
 max_turns: 120
 timeout_seconds: 18000
+# Each headless session is capped; if the book is not compiled yet, compact and resume (bounded).
+step_timeout_seconds: 3600
+resume: { prompt: "/sir-book:write\n\nResume the book where it stopped and finish it, through the final gate and the reader panel. I am the author and I am not available until the end: do not ask me anything. When you present the finished manuscript, my answer is \"approve\" — then compile it with /sir-book:compile.", until: { path: books/the-lantern-keeper/manuscript/book.md, pattern: "\\S" }, max: 4, max_turns: 500 }
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Task, Agent]
 then:
   - { prompt: "/compact", max_turns: 5 }
@@ -17,7 +20,7 @@ then:
 
 I am the author and I am not available to answer questions: here are my answers, and decide anything else yourself. Accept every fix the spec and outline reviewers propose.
 
-- Shape: a literary mystery short story, about 2,400 words. Comparable: Small Things Like These and Foster, by Claire Keegan. My default POV and tense.
+- Shape: a literary mystery short story in 3 chapters, about 2,400 words. Comparable: Small Things Like These and Foster, by Claire Keegan. My default POV and tense.
 - Premise: Mara Voss, 34, comes back to Kestrel Bay after her father, the lantern keeper, drowns on the night the harbour lantern failed. A letter he left her leads to the truth: the lantern's cable was cut on purpose. She wants to sell the cottage and leave by the end of the week; she needs to forgive herself for leaving him alone out here. The village would rather not talk about that night. The man who cut it is Ennis Croft, the harbour master, for salvage money. Setting: a small northern harbour village, October 1990.
 - Readers: both of my personas, Margaret and Sam.
 - Must: Mara relights the lantern herself; the reader learns from her father's logbook that the cable was cut deliberately; old Petra, the neighbour, dies in chapter 2; Ennis Croft is named as the man who cut it.
