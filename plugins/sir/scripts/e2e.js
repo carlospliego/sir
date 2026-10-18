@@ -15,6 +15,8 @@
 // Long cases stay within their time budget by resuming instead of one long session: frontmatter
 // `step_timeout_seconds` caps each headless session, and `resume: {prompt, until: {path, pattern},
 // max, compact, max_turns}` re-runs the resume prompt (after a /compact) until the file matches.
+// `interrupt: {path, pattern, delay_seconds}` (top level for the first prompt, or on a `then:` step) interrupts
+// that session once the workspace file matches, so a forced interruption lands e.g. mid-gate.
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call),
@@ -204,8 +206,8 @@ function runCase(name) {
   const stubBin = path.join(dir, 'bin');
   const runEnv = fs.existsSync(stubBin) ? { ...process.env, PATH: `${stubBin}:${process.env.PATH}` } : process.env;
   // A case may continue the same session with more prompts (`then:` in the frontmatter, each a
-  // string or {prompt, max_turns}) — e.g. a turn-limited run, then "/compact", then a resume.
-  const steps = REGRADE ? [] : [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30 }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
+  // string or {prompt, max_turns, interrupt}) — e.g. a run interrupted mid-gate, then "/compact", then a resume.
+  const steps = REGRADE ? [] : [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30, interrupt: prompt.data.interrupt }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
   // A continued run gets the time budget it had left when it was interrupted.
   const deadline = Date.now() + (saved ? saved.time_left_ms : (prompt.data.timeout_seconds || 600) * 1000);
   const stepCap = (prompt.data.step_timeout_seconds || 0) * 1000;
@@ -232,11 +234,15 @@ function runCase(name) {
     const st = queue.shift();
     const left = deadline - Date.now();
     if (left <= 0) break;
-    const r = spawnSync('claude', [
+    const claudeArgs = [
       '-p', st.prompt, ...(session ? ['--resume', session] : []), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model,
       '--max-turns', String(st.max_turns || 30), '--allowedTools', tools,
       '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
-    ], { cwd, env: runEnv, encoding: 'utf8', timeout: stepCap ? Math.min(left, stepCap) : left, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
+    ];
+    // A step's `interrupt: {path, pattern, delay_seconds}` stops it (as a Ctrl-C) once that workspace
+    // file matches, so a forced interruption lands where the case says (e.g. mid-gate).
+    const [bin, binArgs] = st.interrupt ? [process.execPath, [path.join(__dirname, 'e2e-interrupt.js'), JSON.stringify(st.interrupt), '--', 'claude', ...claudeArgs]] : ['claude', claudeArgs];
+    const r = spawnSync(bin, binArgs, { cwd, env: runEnv, encoding: 'utf8', timeout: stepCap ? Math.min(left, stepCap) : left, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout += r.stdout || '';
     // Usage limit: put this step back, save the position, and stop without grading.
     const lastResult = (r.stdout || '').split('\n').filter((l) => l.includes('"result"')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && x.type === 'result').pop();
@@ -248,7 +254,7 @@ function runCase(name) {
       break;
     }
     const res = (r.stdout || '').split('\n').filter((l) => l.includes('"result"')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && x.type === 'result').map((x) => x.subtype).pop();
-    const end = r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : res || (r.signal ? `signal:${r.signal}` : 'no-result');
+    const end = /e2e-interrupt: matched/.test(r.stderr || '') ? 'interrupted' : r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : res || (r.signal ? `signal:${r.signal}` : 'no-result');
     const idle = prompt.data.idle ? (() => { const p = path.join(cwd, prompt.data.idle.path); return fs.existsSync(p) && new RegExp(prompt.data.idle.pattern).test(fs.readFileSync(p, 'utf8')); })() : null;
     sessions.push({ prompt: st.prompt.split('\n')[0].slice(0, 60), end, idle, early_stop: end === 'success' && idle === false && !st.prompt.startsWith('/compact') && !done() });
     // total_cost_usd is cumulative within one invocation: take the step's last result, sum over steps.
