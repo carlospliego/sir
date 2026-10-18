@@ -130,3 +130,18 @@ test('book new: a standalone book gets its own bible; a series book shares the s
   assert.match(run(dir, 'new', '--title', 'X', '--slug', 'Bad Slug').json.error, /invalid slug/);
   assert.match(run(dir, 'use', 'nope').json.error, /no book "nope"/);
 });
+
+test('series exits name their book: someone who left in an earlier book is gone from chapter 1 of the next', () => {
+  const book = require('../kit/lib/book');
+  const common = {
+    'books/book-one/spec.md': '---\ntitle: One\ntarget_words: 360\npov: third-limited\ntense: past\nseries: tides\nseries_order: 1\n---\n',
+    'books/book-three/spec.md': '---\ntitle: Three\ntarget_words: 360\npov: third-limited\ntense: past\nseries: tides\nseries_order: 3\n---\n',
+    'spec.md': FILES['spec.md'].replace('tense: past\n', 'tense: past\nseries: tides\nseries_order: 2\n'),
+    'bible/characters.yaml': 'characters:\n  - { id: mara, name: Mara Voss, aliases: [Mara], facts: { eyes: green } }\n',
+  };
+  const exitIn = (exit) => book.checkExits(book.load(makeBook({ ...common, 'series/tides/bible/characters.yaml': `characters:\n  - { id: petra, name: Petra, exit: ${exit} }\n` }), 'lantern-keeper'), null);
+  const early = exitIn('{ book: book-one, chapter: 2, how: dies }');
+  assert.ok(early.some((f) => f.chapter === 1 && /left the story in book-one/.test(f.message)), JSON.stringify(early));
+  assert.deepEqual(exitIn('{ book: book-three, chapter: 1, how: leaves }'), [], 'an exit in a later book does not apply');
+  assert.ok(exitIn('{ book: lantern-keeper, chapter: 2, how: dies }').every((f) => f.chapter > 2), 'an exit in this book counts from its chapter');
+});
