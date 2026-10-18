@@ -41,3 +41,16 @@ test('CLI: e2e and plugin-eval inputs; exit 1 on regression; --update-baseline w
   r = spawnSync(process.execPath, [SCRIPT, '--from-plugin-eval', pe, '--baseline', baseline, '--history', 'none'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
 });
+
+test("CLI: history is recorded next to the baseline in use (another plugin's evals/), not in the core's", () => {
+  const d = tmpdir();
+  const runs = path.join(d, 'runs.json');
+  fs.mkdirSync(path.join(d, 'evals'));
+  fs.writeFileSync(runs, JSON.stringify([{ name: 'k', run: 1, score: 1 }]));
+  const core = path.join(__dirname, '..', 'evals', 'history.jsonl');
+  const before = fs.readFileSync(core, 'utf8');
+  const r = spawnSync(process.execPath, [SCRIPT, '--from-e2e', runs, '--baseline', path.join(d, 'evals', 'baseline.json')], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(core, 'utf8'), before);
+  assert.match(fs.readFileSync(path.join(d, 'evals', 'history.jsonl'), 'utf8'), /"k"/);
+});

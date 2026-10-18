@@ -81,7 +81,8 @@ function main() {
   const md = markdown(cmp, agg);
   console.log(md);
   if (flags.md) fs.writeFileSync(flags.md, md + '\n');
-  const historyPath = flags.history || path.join(root, 'evals', 'history.jsonl');
+  // History sits next to the baseline in use, so another plugin's runs stay in its own evals/.
+  const historyPath = flags.history || path.join(path.dirname(baselinePath), 'history.jsonl');
   if (flags.history !== 'none') fs.appendFileSync(historyPath, JSON.stringify({ at: new Date().toISOString(), cases: agg, regressed: cmp.regressed }) + '\n');
   if (flags['update-baseline']) {
     fs.writeFileSync(baselinePath, JSON.stringify({ updated: new Date().toISOString().slice(0, 10), note: 'Pass rate and mean score per case; regenerate with scripts/eval-report.js --update-baseline', cases: agg }, null, 2) + '\n');

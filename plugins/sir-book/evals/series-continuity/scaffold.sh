@@ -4170,3 +4170,6 @@ edit(ch1, "and on the shelf beside the oil cans her father\x27s logbook sat in i
 # The panel is not part of this case.
 sed -i.bak "s/^rounds: 1$/rounds: 0/" author/panel.yaml && rm author/panel.yaml.bak
 git -c user.name=eval -c user.email=eval@example.com commit -qam "late edits to book 2"
+# Both chapter gates and the act gate passed before the late edits: the run goes straight to the final gate.
+mkdir -p .sir/runs/book
+printf '{"book":"the-second-tide","step":"act-gate","chapter":2,"gates":{"CH-004":"passed","CH-005":"passed","act-1":"passed"},"history":[],"updated":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > .sir/runs/book/loop.json
