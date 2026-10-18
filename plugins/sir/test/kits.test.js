@@ -273,3 +273,33 @@ test('git work-branch --name: a named branch per unit of work, never the default
   assert.match(cli(dir, ['git', 'work-branch', '--name', 'main']).json.error, /default branch/);
   assert.match(cli(dir, ['git', 'work-branch', '--name', 'bad name;rm']).json.error, /invalid branch name/);
 });
+
+test('chunked specialists: chunks fill a share of the context window, capped by files; the plan is frozen once the pass starts', () => {
+  const dir = initRepo();
+  const k = notesKit(tmpdir());
+  fs.writeFileSync(path.join(k, 'review', 'profiles', 'reader.yaml'), 'id: reader\ntitle: Reader\ndocuments: true\nspecialists:\n  - { id: inorder, title: In order, agent: sir:review-specialist, chunk_size: 4, categories: [x], proof: q }\n');
+  fs.mkdirSync(path.join(k, 'review', 'specialists', 'reader'), { recursive: true });
+  fs.writeFileSync(path.join(k, 'review', 'specialists', 'reader', 'inorder.md'), '# In order\n');
+  cli(dir, ['kit', 'add', k]);
+  setConfig(dir, 'kit', 'notes');
+  // 10,000-token window × 0.05 = a 500-token (~2,000-byte) budget per chunk.
+  setConfig(dir, 'context.window_tokens', 10000);
+  setConfig(dir, 'context.chunk_share', 0.05);
+  fs.mkdirSync(path.join(dir, 'docs'));
+  const put = (n, bytes) => fs.writeFileSync(path.join(dir, 'docs', `${n}.md`), 'x'.repeat(bytes));
+  put('a', 1500); put('b', 400); put('c', 3000); put('d', 100); put('e', 100);
+  const run = cli(dir, ['review', 'init', 'reader', '--paths', 'docs/']).json;
+  const ch = () => cli(dir, ['review', 'chunks', 'reader', run.run_id, 'inorder']).json;
+  const first = ch();
+  assert.equal(first.budget_tokens, 500);
+  assert.deepEqual(first.chunks, [['docs/a.md', 'docs/b.md'], ['docs/c.md'], ['docs/d.md', 'docs/e.md']], 'packed in order; an oversized file is its own chunk');
+  assert.equal(first.next.approx_tokens, 475);
+  // A revision that grows a file mid-pass does not move the boundaries.
+  put('a', 5000);
+  assert.deepEqual(ch().chunks, first.chunks);
+  // chunk_max_files caps every chunked specialist (e.g. to exercise handoffs on a short book).
+  setConfig(dir, 'context.chunk_max_files', 1);
+  const run2 = cli(dir, ['review', 'init', 'reader', '--paths', 'docs/']).json;
+  assert.equal(run2.specialists[0].chunk_size, 1);
+  assert.equal(cli(dir, ['review', 'chunks', 'reader', run2.run_id, 'inorder']).json.chunks.length, 5);
+});

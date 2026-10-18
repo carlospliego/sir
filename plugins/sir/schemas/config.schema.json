@@ -121,6 +121,20 @@
           ],
           "minimum": 10000,
           "description": "Context window used only when no live statusline reading is available. Null = infer (default 200000; 1000000 for [1m] models)."
+        },
+        "chunk_share": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.5,
+          "description": "Share of the context window one chunk of a chunked review specialist may fill (its files, estimated at 4 bytes per token). Long documents are split into more, smaller chunks; each chunk is a fresh agent."
+        },
+        "chunk_max_files": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "Cap on files per chunk for every chunked specialist (null = each profile entry's chunk_size). Smaller = more, lighter reads."
         }
       }
     },

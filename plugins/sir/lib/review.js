@@ -155,7 +155,15 @@ function estimate(profileObj, rost, files, cwd) {
   return { files: files.length, approx_input_tokens: specialistTokens + validatorTokens, specialist_runs: passes };
 }
 
-function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch, work, kit = kitFor(cwd) }) {
+// Chunked specialists read in pieces sized to a share of the context window (never one fixed
+// token count): files are packed in order until the budget or the entry's chunk_size is reached.
+function chunkPlan(context = {}) {
+  const windowTokens = context.window_tokens || require('./context').FALLBACK_WINDOW;
+  return { budget_tokens: Math.floor(windowTokens * (context.chunk_share || 0.25)), max_files: context.chunk_max_files || null };
+}
+
+function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch, work, kit = kitFor(cwd), context = {} }) {
+  const plan = chunkPlan(context);
   const profile = loadProfile(profileId, kit);
   profile.specialists = [...profile.specialists, ...rosterFrom(profile, require('./repo').mainRoot(cwd) || cwd)];
   if (!profile.specialists.length) throw new Error(`the ${profileId} profile has no specialists`);
@@ -177,7 +185,7 @@ function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch
     lite: rost.lite, signals: rost.signals,
     kit: kit.id,
     judge: (kit.verify || {}).judge || 'evidence',
-    specialists: rost.specialists.map((s) => ({ id: s.id, title: s.title, categories: s.categories, proof: s.proof, loop: !!s.loop, brief: s.brief, ...(s.pack ? { pack: s.pack } : {}), ...(s.agent ? { agent: s.agent } : {}), ...(s.model ? { model: s.model } : {}), ...(s.chunk_size ? { chunk_size: s.chunk_size, chunk_glob: s.chunk_glob || null } : {}) })),
+    specialists: rost.specialists.map((s) => ({ id: s.id, title: s.title, categories: s.categories, proof: s.proof, loop: !!s.loop, brief: s.brief, ...(s.pack ? { pack: s.pack } : {}), ...(s.agent ? { agent: s.agent } : {}), ...(s.model ? { model: s.model } : {}), ...(s.chunk_size ? { chunk_size: plan.max_files ? Math.min(plan.max_files, s.chunk_size) : s.chunk_size, chunk_budget_tokens: plan.budget_tokens, chunk_glob: s.chunk_glob || null } : {}) })),
     skipped: rost.skipped,
     prepass: availablePrepass(profile, sc.files, cwd),
     max_passes: profile.max_passes || 3,
@@ -440,13 +448,30 @@ function chunks({ runsRoot, profileId, id, specialist }) {
   const spec = meta.specialists.find((s) => s.id === specialist);
   if (!spec) throw new Error(`specialist "${specialist}" is not on this run's roster`);
   if (!spec.chunk_size) throw new Error(`specialist "${specialist}" is not chunked`);
-  const files = meta.scope.files.filter((f) => !spec.chunk_glob || glob.match(spec.chunk_glob, f));
-  const list = [];
-  for (let i = 0; i < files.length; i += spec.chunk_size) list.push(files.slice(i, i + spec.chunk_size));
   const hf = path.join(dir, `${spec.id}.handoff.json`);
   const h = fs.existsSync(hf) ? JSON.parse(fs.readFileSync(hf, 'utf8')) : { chunks_done: [] };
+  // The plan is fixed on first use, so a revision that changes file sizes mid-pass cannot shift
+  // chunk boundaries (which would skip or re-read files).
+  if (!h.plan) {
+    const files = meta.scope.files.filter((f) => !spec.chunk_glob || glob.match(spec.chunk_glob, f));
+    const tokens = (f) => { try { return Math.ceil(fs.statSync(path.join(meta.cwd, f)).size / 4); } catch { return 0; } };
+    const budget = spec.chunk_budget_tokens || Infinity;
+    const plan = [];
+    let cur = [];
+    let size = 0;
+    for (const f of files) {
+      const t = tokens(f);
+      if (cur.length && (cur.length >= spec.chunk_size || size + t > budget)) { plan.push({ files: cur, approx_tokens: size }); cur = []; size = 0; }
+      cur.push(f);
+      size += t;
+    }
+    if (cur.length) plan.push({ files: cur, approx_tokens: size });
+    h.plan = plan;
+    fs.writeFileSync(hf, JSON.stringify(h, null, 2) + '\n');
+  }
+  const list = h.plan.map((c) => c.files);
   const next = list.findIndex((c) => !h.chunks_done.includes(c[0]));
-  return { specialist: spec.id, agent: spec.agent || 'sir:review-specialist', chunk_size: spec.chunk_size, chunks: list, done: h.chunks_done.length, next: next < 0 ? null : { index: next, files: list[next] }, handoff: h.handoff || {} };
+  return { specialist: spec.id, agent: spec.agent || 'sir:review-specialist', chunk_size: spec.chunk_size, budget_tokens: spec.chunk_budget_tokens || null, chunks: list, done: h.chunks_done.length, next: next < 0 ? null : { index: next, files: list[next], approx_tokens: h.plan[next].approx_tokens }, handoff: h.handoff || {} };
 }
 
 // Profiles that have review runs on disk (any kit).
@@ -455,4 +480,4 @@ function runProfiles(runsRoot) {
   return fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 }
 
-module.exports = { jaccard, sameDefect, listProfiles, loadProfile, kitFor, runProfiles, chunks, scope, roster, signalsFor, init, loadRun, latestRun, prepass, addFindings, consolidate, validate, report, ledgerPath, readJsonl, SEV };
+module.exports = { chunkPlan, jaccard, sameDefect, listProfiles, loadProfile, kitFor, runProfiles, chunks, scope, roster, signalsFor, init, loadRun, latestRun, prepass, addFindings, consolidate, validate, report, ledgerPath, readJsonl, SEV };

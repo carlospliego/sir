@@ -15,7 +15,11 @@
 // max, compact, max_turns}` re-runs the resume prompt (after a /compact) until the file matches.
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
-// tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call).
+// tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call),
+// sessions (early_stops_max: sessions that ended on their own while the case's `idle` file
+// condition was not met — a loop that stopped mid-run; resuming must not hide it),
+// context (max_peak_tokens, marker + max_growth_per_mark: the main session's context size per turn,
+// read from the trace, and its growth between marker tool calls, e.g. one per chapter).
 
 const fs = require('fs');
 const os = require('os');
@@ -85,12 +89,45 @@ function targetText(target, ctx) {
 function judge(criteria, content) {
   const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\nContent to grade:\n\n<content>\n${content.slice(-60000)}\n</content>\n\nAnswer with exactly one word on the first line: PASS or FAIL. Then one sentence why.`;
   const votes = [];
+  // A judge answer that is neither PASS nor FAIL (a refusal, an API error) is not a vote: retry it
+  // once on a stronger model, then report a judge error instead of counting it as FAIL.
+  const ask = (m) => { const r = spawnSync('claude', ['-p', prompt, '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 180000, input: '' }); const t = (r.stdout || '').trim(); return /^PASS\b/i.test(t) ? 'PASS' : /^FAIL\b/i.test(t) ? 'FAIL' : null; };
   for (let i = 0; i < 3; i++) {
-    const r = spawnSync('claude', ['-p', prompt, '--model', 'haiku', '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 180000, input: '' });
-    votes.push(/^\s*PASS/i.test(r.stdout || '') ? 'PASS' : 'FAIL');
+    const v = ask('haiku') || ask('sonnet');
+    if (!v) return { passed: false, judge_error: true, explanation: `judge error: no PASS/FAIL verdict (refusal or API error) after retry; votes so far: ${votes.join(' ') || 'none'}` };
+    votes.push(v);
     if (votes.filter((v) => v === 'PASS').length >= 2 || votes.filter((v) => v === 'FAIL').length >= 2) break;
   }
   return { passed: votes.filter((v) => v === 'PASS').length >= 2, explanation: `judge votes: ${votes.join(' ')}` };
+}
+
+// The main session's context per turn (input + cache tokens of its own assistant messages, not
+// subagents'), its peak, and how much it grows between marker tool calls (a drop = compaction).
+function contextStats(trace, marker) {
+  const re = marker ? new RegExp(marker) : null;
+  let cur = 0;
+  let peak = 0;
+  let lastMark = null;
+  const growth = [];
+  let marks = 0;
+  for (const e of trace.events) {
+    if (e.type !== 'assistant' || !e.message || e.parent_tool_use_id) continue;
+    const u = e.message.usage;
+    if (u) {
+      const now = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+      if (now < cur * 0.6) lastMark = null; // compacted: growth restarts
+      cur = now;
+      peak = Math.max(peak, cur);
+    }
+    if (!re) continue;
+    for (const c of e.message.content || []) {
+      if (c.type !== 'tool_use' || !re.test(JSON.stringify(c.input))) continue;
+      marks++;
+      if (lastMark != null) growth.push(cur - lastMark);
+      lastMark = cur;
+    }
+  }
+  return { peak, marks, growth, max_growth: growth.length ? Math.max(...growth) : 0 };
 }
 
 function grade(g, ctx) {
@@ -106,6 +143,20 @@ function grade(g, ctx) {
       const want = parseInt(String(match).split(':')[1], 10);
       if (String(match).startsWith('atleast:')) return { passed: n >= want, explanation: `found ${n}, want ≥ ${want}` };
       return { passed: n === want, explanation: `found ${n}, want ${want}` };
+    }
+    if (d.type === 'sessions') {
+      if (!ctx.sessions) return { passed: false, explanation: 'no session record (regrade)' };
+      const early = ctx.sessions.filter((x) => x.early_stop);
+      const max = d.early_stops_max == null ? 0 : d.early_stops_max;
+      return { passed: early.length <= max, explanation: `${ctx.sessions.length} session(s): ${ctx.sessions.map((x) => x.end + (x.early_stop ? '(EARLY STOP)' : '')).join(', ')}` };
+    }
+    if (d.type === 'context') {
+      const c = contextStats(ctx.trace, d.marker);
+      const fails = [];
+      if (d.max_peak_tokens && c.peak > d.max_peak_tokens) fails.push(`peak ${c.peak} > ${d.max_peak_tokens}`);
+      if (d.max_growth_per_mark && c.max_growth > d.max_growth_per_mark) fails.push(`growth ${c.max_growth} between marks > ${d.max_growth_per_mark}`);
+      if (d.marker && d.min_marks && c.marks < d.min_marks) fails.push(`only ${c.marks} marker(s)`);
+      return { passed: !fails.length, explanation: `peak ${c.peak} tokens, ${c.marks} mark(s), growth per mark: ${c.growth.join(', ') || '—'}${fails.length ? ` — ${fails.join('; ')}` : ''}` };
     }
     if (d.type === 'file_exists') {
       const files = walk(ctx.cwd).map((f) => path.relative(ctx.cwd, f));
@@ -151,6 +202,7 @@ function runCase(name) {
   let session = null;
   let cost = 0;
   let resumes = 0;
+  const sessions = [];
   const resume = REGRADE ? null : prompt.data.resume || null;
   const done = () => {
     if (!resume || !resume.until) return true;
@@ -174,6 +226,10 @@ function runCase(name) {
       '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
     ], { cwd, env: runEnv, encoding: 'utf8', timeout: stepCap ? Math.min(left, stepCap) : left, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout += r.stdout || '';
+    const res = (r.stdout || '').split('\n').filter((l) => l.includes('"result"')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && x.type === 'result').map((x) => x.subtype).pop();
+    const end = r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : res || (r.signal ? `signal:${r.signal}` : 'no-result');
+    const idle = prompt.data.idle ? (() => { const p = path.join(cwd, prompt.data.idle.path); return fs.existsSync(p) && new RegExp(prompt.data.idle.pattern).test(fs.readFileSync(p, 'utf8')); })() : null;
+    sessions.push({ prompt: st.prompt.split('\n')[0].slice(0, 60), end, idle, early_stop: end === 'success' && idle === false && !st.prompt.startsWith('/compact') && !done() });
     // total_cost_usd is cumulative within one invocation: take the step's last result, sum over steps.
     const costs = [...(r.stdout || '').matchAll(/"total_cost_usd":([0-9.]+)/g)].map((x) => parseFloat(x[1]));
     if (costs.length) cost += costs[costs.length - 1];
@@ -190,11 +246,11 @@ function runCase(name) {
     const g = fm.split(fs.readFileSync(path.join(dir, 'graders', f), 'utf8'));
     return { name: f.replace(/\.md$/, ''), data: g.data, body: g.body, weight: g.data.weight || 1 };
   });
-  const ctx = { cwd, trace };
+  const ctx = { cwd, trace, sessions };
   const results = graders.map((g) => ({ name: g.name, weight: g.weight, ...grade(g, ctx) }));
   const total = results.reduce((s, x) => s + x.weight, 0);
   const score = results.reduce((s, x) => s + (x.passed ? x.weight : 0), 0) / total;
-  const out = { name, score, resumes, cost_usd: result.total_cost_usd, seconds: Math.round((Date.now() - start) / 1000), turns: result.num_turns, results, cwd, trace: tracePath, last_message: trace.last.slice(0, 1500) };
+  const out = { name, score, resumes, sessions, context: contextStats(trace), cost_usd: result.total_cost_usd, seconds: Math.round((Date.now() - start) / 1000), turns: result.num_turns, results, cwd, trace: tracePath, last_message: trace.last.slice(0, 1500) };
   if (!keep && !REGRADE && score === 1) fs.rmSync(cwd, { recursive: true, force: true });
   return out;
 }
@@ -206,7 +262,7 @@ if (!cases.length) {
   if (fs.existsSync(d)) cases.push(...fs.readdirSync(d).filter((c) => fs.existsSync(path.join(d, c, 'prompt.md'))).sort());
 }
 function print(res) {
-  console.log(`\n${res.score === 1 ? '✓' : '✗'} ${res.name}  score ${res.score != null ? res.score.toFixed(2) : '0'}  $${(res.cost_usd || 0).toFixed(2)}  ${res.seconds || 0}s  turns ${res.turns}${res.resumes ? `  resumes ${res.resumes}` : ''}`);
+  console.log(`\n${res.score === 1 ? '✓' : '✗'} ${res.name}  score ${res.score != null ? res.score.toFixed(2) : '0'}  $${(res.cost_usd || 0).toFixed(2)}  ${res.seconds || 0}s  turns ${res.turns}${res.resumes ? `  resumes ${res.resumes}` : ''}${res.context && res.context.peak ? `  ctx peak ${Math.round(res.context.peak / 1000)}k` : ''}`);
   if (res.error) console.log(`  error: ${res.error}`);
   for (const g of res.results || []) console.log(`  ${g.passed ? '✓' : '✗'} ${g.name}: ${g.explanation}`);
   if (res.score !== 1) console.log(`  workspace: ${res.cwd}\n  trace: ${res.trace}\n  last message: ${(res.last_message || '').replace(/\n/g, '\n    ')}`);
@@ -242,7 +298,7 @@ async function main() {
 }
 
 function finish() {
-if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, resumes: s.resumes || 0, turns: s.turns, cwd: s.cwd, trace: s.trace, last_message: s.last_message, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed, explanation: g.explanation })) })), null, 2));
+if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, resumes: s.resumes || 0, sessions: s.sessions || [], context: s.context || null, turns: s.turns, cwd: s.cwd, trace: s.trace, last_message: s.last_message, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed, explanation: g.explanation })) })), null, 2));
 process.exit(summary.every((s) => s.score === 1) ? 0 : 1);
 }
 

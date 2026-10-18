@@ -14,7 +14,7 @@ const DEFAULTS = {
   checks: {},
   versioning: { scheme: 'none', files: [], changelog: null },
   verify: { repair_cap: 3 },
-  context: { warn_remaining_pct: 35, critical_remaining_pct: 25, window_tokens: null },
+  context: { warn_remaining_pct: 35, critical_remaining_pct: 25, window_tokens: null, chunk_share: 0.25, chunk_max_files: null },
   models: { orchestrate: 'inherit', implement: 'inherit', check: 'inherit' },
   hooks: { checks_on_edit: false, done_gate: true, trace: true },
 };
