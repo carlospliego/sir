@@ -46,3 +46,16 @@ test('a judged file is shown whole (a long book keeps its first chapters); only 
   // Past what one judge can read, a file is an error, never silently cut.
   assert.ok(judgeContent('z'.repeat(700000), { source: 'file', path: 'book.md' }).error);
 });
+
+test('early stop: a session that ends while the loop is mid-run; not a planning session before the loop exists, a /compact, an idle loop or a finished case', () => {
+  const { earlyStop } = require('../scripts/e2e-steps');
+  const idle = { path: 'loop.json', pattern: '"step": "(stopped|done)"' };
+  const s = (o) => earlyStop({ end: 'success', prompt: '/sir-book:write', idle, read: () => '{"step": "chapter"}', done: false, ...o });
+  assert.equal(s({}), true, 'ended on its own mid-loop');
+  assert.equal(s({ read: () => null }), false, 'the loop has not started: a planning session');
+  assert.equal(s({ read: () => '{"step": "done"}' }), false);
+  assert.equal(s({ prompt: '/compact' }), false);
+  assert.equal(s({ end: 'interrupted' }), false);
+  assert.equal(s({ done: true }), false);
+  assert.equal(s({ idle: null }), false, 'a case without an idle condition');
+});

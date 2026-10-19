@@ -186,3 +186,30 @@ test('the core runs the book kit\'s reader panel: roster from author/, a model p
   const ev = (rel) => policy.evaluate({ toolName: 'Write', toolInput: { file_path: path.join(dir, rel) }, cwd: dir, agentType: 'sir-book:panel-reader' }).decision;
   assert.equal(ev(`${B}/manuscript/ch-01.md`), 'deny', 'panel readers are read-only');
 });
+
+test('policy: while the write loop runs, the orchestrator writes only loop state; gate runners and agents do the work', () => {
+  const dir = bookRepo();
+  const ev = (toolName, input, agentType) => policy.evaluate({ toolName, toolInput: input, cwd: dir, agentType });
+  bookCli(dir, 'loop', 'set', '--json', JSON.stringify({ book: 'salt-road', step: 'act-gate', chapter: 4 }));
+  assert.equal(ev('Edit', { file_path: path.join(dir, `${B}/outline.yaml`) }).decision, 'deny', 'the orchestrator never repairs the outline');
+  assert.equal(ev('Bash', { command: `sed -i '' 's/14 March/21 March/' ${B}/outline.yaml` }).decision, 'deny');
+  assert.equal(ev('Bash', { command: 'rm work/tasks/CH-013.md' }).decision, 'deny');
+  assert.equal(ev('Bash', { command: `python3 - <<'EOF'\nopen('${B}/outline.yaml','w').write('')\nEOF` }).decision, 'deny');
+  assert.equal(ev('Bash', { command: 'node .sir/kits/book/bin/book.js loop set --json \'{"step": "chapter"}\'' }).decision, 'none', 'loop state through the kit CLI');
+  assert.equal(ev('Edit', { file_path: path.join(dir, `${B}/outline.yaml`) }, 'sir-book:gate-runner').decision, 'none', 'a gate runner fixes the outline');
+  bookCli(dir, 'loop', 'set', '--json', JSON.stringify({ step: 'awaiting-author' }));
+  assert.equal(ev('Edit', { file_path: path.join(dir, `${B}/outline.yaml`) }).decision, 'none', 'idle loop: the author\'s session edits freely');
+});
+
+test('continuity pass: every category the profile gives a specialist is one its brief owns (retellings and dangling setups included)', () => {
+  const yaml = require(path.join(KIT, 'lib', 'yaml'));
+  const prof = yaml.parse(fs.readFileSync(path.join(KIT, 'review/profiles/continuity.yaml'), 'utf8'));
+  const cont = prof.specialists.find((s) => s.id === 'continuity');
+  for (const c of ['retelling-drift', 'dangling-setup']) assert.ok(cont.categories.includes(c), c);
+  for (const s of prof.specialists) {
+    const brief = fs.readFileSync(path.join(KIT, `review/specialists/continuity/${s.id}.md`), 'utf8');
+    const owned = /Categories you own: (.*)/.exec(brief)[1];
+    for (const c of s.categories) assert.ok(owned.includes(`\`${c}\``), `${s.id} brief owns ${c}`);
+  }
+  assert.match(fs.readFileSync(path.join(KIT, 'review/specialists/continuity/continuity.md'), 'utf8'), /"events": \[.*"where".*"when".*"who"/s, 'the ledger records where, when and who of each event');
+});

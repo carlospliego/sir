@@ -14,7 +14,7 @@ specialists:
     title: In-order read-through
     agent: sir-book:continuity-reader
     chunk_size: 4
-    categories: [knowledge-leak, location-jump, object-continuity, injury-continuity, relationship-drift, timeline-slip]
+    categories: [knowledge-leak, location-jump, object-continuity, injury-continuity, relationship-drift, timeline-slip, retelling-drift, dangling-setup]
     proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line"
   - id: seams
     title: Chapter seams

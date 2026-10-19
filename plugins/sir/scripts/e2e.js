@@ -22,7 +22,8 @@
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call; `reference`: a target shown as ground truth),
 // sessions (interrupted_min: forced interruptions that fired; early_stops_max: sessions that ended on their own while the case's `idle` file
-// condition was not met — a loop that stopped mid-run; resuming must not hide it),
+// file exists and its condition was not met — a loop that stopped mid-run; resuming must not hide it;
+// a planning session before the loop state exists is not one),
 // context (max_peak_tokens, marker + max_growth_per_mark: the main session's context size per turn,
 // read from the trace, and its growth between marker tool calls, e.g. one per chapter).
 
@@ -32,7 +33,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
-const { results: resultsOf, usageLimited, armedInterrupt, judgeContent } = require('./e2e-steps');
+const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -270,8 +271,9 @@ function runCase(name) {
     const res = resultsOf(r.stdout).map((x) => x.subtype).pop();
     if (int && /e2e-interrupt: matched/.test(r.stderr || '')) fired++;
     const end = int && /e2e-interrupt: matched/.test(r.stderr || '') ? 'interrupted' : r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : res || (r.signal ? `signal:${r.signal}` : 'no-result');
-    const idle = prompt.data.idle ? (() => { const p = path.join(cwd, prompt.data.idle.path); return fs.existsSync(p) && new RegExp(prompt.data.idle.pattern).test(fs.readFileSync(p, 'utf8')); })() : null;
-    sessions.push({ prompt: st.prompt.split('\n')[0].slice(0, 60), end, idle, early_stop: end === 'success' && idle === false && !st.prompt.startsWith('/compact') && !done() });
+    const readWs = (rel) => { const p = path.join(cwd, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; };
+    const idle = prompt.data.idle ? (() => { const t = readWs(prompt.data.idle.path); return t == null ? null : new RegExp(prompt.data.idle.pattern).test(t); })() : null;
+    sessions.push({ prompt: st.prompt.split('\n')[0].slice(0, 60), end, idle, early_stop: earlyStop({ end, prompt: st.prompt, idle: prompt.data.idle, read: readWs, done: done() }) });
     // total_cost_usd is cumulative within one invocation: take the step's last result, sum over steps.
     const costs = [...(r.stdout || '').matchAll(/"total_cost_usd":([0-9.]+)/g)].map((x) => parseFloat(x[1]));
     if (costs.length) cost += costs[costs.length - 1];

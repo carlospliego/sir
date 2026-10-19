@@ -33,4 +33,13 @@ function judgeContent(text, target) {
   return { text: s.slice(-LOG_MAX) };
 }
 
-module.exports = { LIMIT, results, usageLimited, armedInterrupt, judgeContent };
+// A session stopped early when it ended on its own while the case's loop was mid-run (its idle file
+// exists and does not match). Before the loop's state exists there is no loop to stop: a planning
+// session (spec, outline) that ends as asked is not an early stop.
+function earlyStop({ end, prompt, idle, read, done }) {
+  if (end !== 'success' || !idle || String(prompt).startsWith('/compact') || done) return false;
+  const text = read(idle.path);
+  return text != null && !new RegExp(idle.pattern).test(text);
+}
+
+module.exports = { LIMIT, results, usageLimited, armedInterrupt, judgeContent, earlyStop };

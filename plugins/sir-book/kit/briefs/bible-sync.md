@@ -11,7 +11,7 @@ The chapter file, its contract (`work/tasks/<ID>.md`), and `books/<slug>/bible/*
    - `characters.yaml` — new characters (`id`, `name`, `aliases`, `facts`), new facts on existing ones, `exit: {chapter, how}` when someone leaves the story.
    - `world.yaml` — new places, objects, institutions (`name`, `aliases`, `facts`).
    - `timeline.yaml` — one event per dated or ordered happening: `{id, chapter, at, label}` (plus `book: <slug>` in a series timeline); `at` must sort correctly as text (ISO dates, or a zero-padded day counter like `D007`); `flashback: true` for events told out of order.
-   - `threads.yaml` — `planted: <n>` for new threads (with `due` if the outline says when it pays), `paid: <n>` for threads this chapter resolves.
+   - `threads.yaml` — `planted: <n>` for new threads (with `due` if the outline says when it pays), `paid: <n>` for threads this chapter resolves. A thread is **the question the reader is left holding**, worded as one (`title: "Who trimmed the lantern's wick before Mara came?"`), not the object it hangs on. Any detail the chapter invites the reader to wonder about and does not explain — an unexplained object, light or absence, a lie, an unanswered question — is a new thread. `paid` only when the page answers the question.
    - `glossary.yaml` — invented terms (with `forbid:` for likely misspellings).
 3. **Never contradict the bible** — the series bible included: book 2 cannot change what book 1 established. If the chapter contradicts an existing entry, do not edit that entry — report it as a conflict instead. Never edit prose, the spec, or the outline.
 

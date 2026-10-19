@@ -541,7 +541,7 @@ The chapter file, its contract (`work/tasks/<ID>.md`), and `books/<slug>/bible/*
    - `characters.yaml` — new characters (`id`, `name`, `aliases`, `facts`), new facts on existing ones, `exit: {chapter, how}` when someone leaves the story.
    - `world.yaml` — new places, objects, institutions (`name`, `aliases`, `facts`).
    - `timeline.yaml` — one event per dated or ordered happening: `{id, chapter, at, label}` (plus `book: <slug>` in a series timeline); `at` must sort correctly as text (ISO dates, or a zero-padded day counter like `D007`); `flashback: true` for events told out of order.
-   - `threads.yaml` — `planted: <n>` for new threads (with `due` if the outline says when it pays), `paid: <n>` for threads this chapter resolves.
+   - `threads.yaml` — `planted: <n>` for new threads (with `due` if the outline says when it pays), `paid: <n>` for threads this chapter resolves. A thread is **the question the reader is left holding**, worded as one (`title: "Who trimmed the lantern's wick before Mara came?"`), not the object it hangs on. Any detail the chapter invites the reader to wonder about and does not explain — an unexplained object, light or absence, a lie, an unanswered question — is a new thread. `paid` only when the page answers the question.
    - `glossary.yaml` — invented terms (with `forbid:` for likely misspellings).
 3. **Never contradict the bible** — the series bible included: book 2 cannot change what book 1 established. If the chapter contradicts an existing entry, do not edit that entry — report it as a conflict instead. Never edit prose, the spec, or the outline.
 
@@ -643,6 +643,8 @@ policy:
 loop:
   state_file: .sir/runs/book/loop.json
   idle_steps: [stopped, final-passed, awaiting-author, done]
+  # The write loop's orchestrator only records loop state; every fix runs in a gate-runner unit.
+  orchestrator_writes: [".sir/**"]
   resume: "continue /sir-book:write from `book loop get` (results of background agents arrive as notifications; keep going, never end the turn to wait)"
 ship:
   evidence_command: "node .sir/kits/book/bin/book.js receipt --md"
@@ -1788,7 +1790,7 @@ specialists:
     title: In-order read-through
     agent: sir-book:continuity-reader
     chunk_size: 4
-    categories: [knowledge-leak, location-jump, object-continuity, injury-continuity, relationship-drift, timeline-slip]
+    categories: [knowledge-leak, location-jump, object-continuity, injury-continuity, relationship-drift, timeline-slip, retelling-drift, dangling-setup]
     proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line"
   - id: seams
     title: Chapter seams
@@ -1979,6 +1981,10 @@ You are the **threads** specialist in a sir book review. You review one act: the
 ## Look for
 - Each open thread in `threads.yaml`: has it been touched in this act? Is its payoff still reachable?
 - Anything paid off that was never set up?
+- **Questions the act leaves the reader holding that `threads.yaml` does not track** — an unexplained object, light or absence, a lie, a question a character asks and nobody answers. A thread is the question, not the object: "the lantern" paid when Mara relights it does not answer "who trimmed its wick before she came?".
+
+## Severity
+A question the reader will carry with **no outline beat left that answers it** (`setup-without-payoff-path`), or an open thread untouched since it was planted and due in the next act (`thread-forgotten`), is **high**: the book is about to break a promise, and it is cheapest to fix now. The fix names the thread to add to `threads.yaml` and the later chapter whose beat answers it.
 
 ## Categories you own
 `thread-forgotten`, `thread-overdue`, `setup-without-payoff-path`, `payoff-without-setup` — return one coverage record per category, even when clean.
@@ -2146,12 +2152,16 @@ You are the **continuity-reader**. The manuscript is finished and every chapter 
 ## How you work
 You read a **chunk** of consecutive chapters (the orchestrator gives you the files, in order). You start from the state ledger the previous chunk handed off (the orchestrator pastes it; at chapter 1 it is `{}` — or, for a later book in a series, the previous book's end-of-book ledger, so you check this book against what its readers already know) and return it updated as `handoff` for the next chunk — the CLI stores it, so the pass survives compaction. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them. You are read-only.
 
-Ledger shape:
+Ledger shape (every entry carries the `file:line` that established it — a later chunk quotes it from there):
 ```json
 {"through_chapter": 6, "time": "1890-10-05 evening",
- "characters": {"mara": {"location": "Lantern Rock", "knows": ["the ship cut the cable"], "carries": ["brass key"], "injuries": [], "relationships": {"tobin": "trusts"}}},
- "objects": {"logbook": "with Mara"}, "open_questions": ["who paid the salvage crew"]}
+ "characters": {"mara": {"location": "Lantern Rock", "knows": [{"what": "the ship cut the cable", "how": "read it in the logbook, alone, at night", "at": "…/ch-05.md:88"}], "carries": ["brass key"], "injuries": [], "relationships": {"tobin": "trusts"}}},
+ "objects": {"logbook": "with Mara"},
+ "events": [{"what": "Petra drops the wax bead", "where": "inside the chapel, by the font", "when": "Monday, during the funeral", "who": ["petra", "mara"], "at": "…/ch-07.md:40"}],
+ "places": [{"fact": "the gate is a quarter of an hour's walk along the bank from the pan", "at": "…/ch-03.md:12"}],
+ "setups": [{"what": "someone filled and trimmed the lamp before Mara arrived; Tobin denies it", "at": "…/ch-01.md:111", "answered": null}]}
 ```
+Keep the ledger small but **specific**: the where, when, who and how of each event a later chapter could recall are exactly what a long book contradicts. Summaries lose them; the ledger must not.
 
 ## Read each chapter in order, and for each:
 1. Before reading, note what the ledger says is true.
@@ -2161,7 +2171,13 @@ Ledger shape:
    - an object or wound appears, vanishes, or changes hands off-page;
    - a relationship changes with no scene that causes it;
    - time runs backwards (outside a marked flashback) or skips without the text saying so.
-3. Update the ledger from what the chapter establishes.
+3. **Retellings.** Whenever a character recalls, retells or refers to an earlier event ("the bead she had seen Petra drop at the churchyard", "they told me at first light"), check where, when, who and how against the `events` and `knows` entries. A recollection that moves the place, the time, the people present or the way someone learned it is `retelling-drift` — quote both.
+4. **Places and distances.** A stated distance, travel time or layout that disagrees with a `places` entry is `location-jump`.
+5. **Setups.** Every detail the text invites the reader to wonder about — an unexplained object, light, sound, absence, a lie, a stranger, a question a character asks and is not answered — goes in `setups`. When a later chapter answers it, set `answered` to that `file:line`.
+6. Update the ledger from what the chapter establishes.
+
+## End of the book
+If your chunk ends with the book's last chapter, every `setups` entry still unanswered is a `dangling-setup` finding (`medium`; `high` if the text makes it a mystery the plot leans on): quote the setup and say what never answers it. A promise the book makes and never keeps is a continuity break readers notice.
 
 ## Body and object inventory (do this explicitly — it is what readers notice and reviewers miss)
 - Every time a character is hurt, marked, bandaged, changes clothes, or gains or loses an object, add it to the ledger with the chapter file and line (`"injuries": [{"what": "cut across right palm, bandaged", "at": "books/<slug>/manuscript/ch-01.md:5"}]`).
@@ -2177,7 +2193,7 @@ Only one fenced JSON block, in the core review-specialist format (specialist `co
    "evidence": "It was the Cormorant that cut it, she thought.", "impact": "ch-07.md:14 is where she learns it: \"The last entry named the Cormorant.\"", "fix": "Cut the thought or move it after ch 7", "source": "llm"}],
  "coverage": [{"category": "knowledge-leak", "status": "checked-issues-found", "searches": [], "files_examined": 4}]}
 ```
-Categories you own: `knowledge-leak`, `location-jump`, `object-continuity`, `injury-continuity`, `relationship-drift`, `timeline-slip`.
+Categories you own: `knowledge-leak`, `location-jump`, `object-continuity`, `injury-continuity`, `relationship-drift`, `timeline-slip`, `retelling-drift`, `dangling-setup`.
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/specialists/continuity/seams.md')"
 cat > '.sir/kits/book/review/specialists/continuity/seams.md' <<'SIR_EOF'

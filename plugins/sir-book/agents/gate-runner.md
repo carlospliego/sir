@@ -19,6 +19,13 @@ A review blocks on exactly the findings in its report's **`blocking`** list (`si
 
 A review counts only when it ran to the end: every specialist (and every chunk) recorded, consolidated, **every finding in `to_validate` validated**, and `sir review report` run. A report whose `unvalidated` list is not empty is not a result — validate those findings and report again. A re-run of a gate is a full review, held to the same rule; never pass a gate on a review you did not finish.
 
+## Leave no loose ends
+The orchestrator cannot fix anything — the policy gate confines it to loop state — and the author is not here. So **finish everything your unit finds before you return**; never hand back "author actions needed" for something the run can fix:
+- **The outline disagrees with the page or the bible** (a date, an order, a beat a repair made obsolete): correct `books/<slug>/outline.yaml`, run `book outline-check --book <slug>` until `ok`, and for a chapter not yet drafted update its contract too (`sir task write <ID> --replace --json …`, from `sir task show <ID>`).
+- **A question with no answer planned** (a thread the bible-keeper added, or one a review found, that no later chapter pays): plan its answer in the outline — the later chapter's `pays: [<thread id>]` and a beat that answers it (the bible-keeper records the thread itself) — and add it to that chapter's contract as an acceptance criterion. If every chapter that could answer it is drafted, it is a revision task.
+- **A task you created and did not need** (a duplicate, a repair you did inside another task): `sir task drop <ID> --reason "<why>"`.
+Only what needs the author's judgment goes back, as `open_notes` — they reach the author in the final report and the orchestrator does nothing with them.
+
 ## Revision tasks (act, final and panel units)
 For each validated finding (or panel note) to fix: `sir task add --title "Revise: <title>"`, then `sir task write <RID> --json -` with Goal (fix it, the passage quoted), Constraints (`Write only \`<the chapter files it names>\``), ACs (the finding resolved, quoted on the page; the chapter checks exit 0) and **a regression** — the bible fact, glossary entry or banned phrase that would have caught it (an AC like "`books/<slug>/bible/<file>` records …"). Then `sir:do <RID>` (unattended). Revisions that touch different chapters are independent; do them one after another.
 
@@ -50,4 +57,4 @@ Only one fenced JSON block, nothing else (keep `summary` to two sentences — th
  "verified": "6/6", "revisions": [{"task": "CH-031", "title": "Revise: Mara knows the ship's name early", "files": ["books/salt-road/manuscript/ch-07.md"]}],
  "panel": null, "exhaustion_report": null, "blocked_reason": null}
 ```
-`status` is `passed`, `stopped` (with `exhaustion_report`: what failed, what was tried, what the author must decide) or `blocked` (with `blocked_reason`). For `panel`, `panel` is `{"report": "<path>", "revised": <n>, "remaining": <n>, "top_notes": ["<reviewer>: <title>", …up to 5]}`.
+Never include a `loose_ends` list or "actions needed" prose: anything the run could fix, you fixed. `status` is `passed`, `stopped` (with `exhaustion_report`: what failed, what was tried, what the author must decide) or `blocked` (with `blocked_reason`). For `panel`, `panel` is `{"report": "<path>", "revised": <n>, "remaining": <n>, "top_notes": ["<reviewer>: <title>", …up to 5]}`.
