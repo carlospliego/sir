@@ -32,7 +32,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
-const { results: resultsOf, usageLimited, armedInterrupt } = require('./e2e-steps');
+const { results: resultsOf, usageLimited, armedInterrupt, judgeContent } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -98,12 +98,13 @@ function targetText(target, ctx) {
 
 function judge(criteria, content, reference) {
   const ref = reference ? `Reference — the tool output the agent worked from (ground truth; check the content against it):\n\n<reference>\n${reference.slice(-30000)}\n</reference>\n\n` : '';
-  const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\n${ref}Content to grade:\n\n<content>\n${content.slice(-60000)}\n</content>\n\nCheck each criterion against the content in a few short sentences, then end with exactly one final line: VERDICT: PASS or VERDICT: FAIL.`;
+  const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\n${ref}Content to grade:\n\n<content>\n${content}\n</content>\n\nCheck each criterion against the content in a few short sentences, then end with exactly one final line: VERDICT: PASS or VERDICT: FAIL.`;
   const votes = [];
   // A judge answer that is neither PASS nor FAIL (a refusal, an API error) is not a vote: retry it
   // once on another model, then report a judge error instead of counting it as FAIL.
   // The verdict comes last, after the reasoning (a verdict-first judge flips its own first word).
-  const ask = (m) => { const r = spawnSync('claude', ['-p', prompt, '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 180000, input: '' }); const v = [...(r.stdout || '').matchAll(/VERDICT:\s*\**\s*(PASS|FAIL)\b/gi)].pop(); return v ? v[1].toUpperCase() : null; };
+  // The prompt goes on stdin (a whole book is past Linux's per-argument limit); a book takes minutes to judge.
+  const ask = (m) => { const r = spawnSync('claude', ['-p', '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 900000, input: prompt }); const v = [...(r.stdout || '').matchAll(/VERDICT:\s*\**\s*(PASS|FAIL)\b/gi)].pop(); return v ? v[1].toUpperCase() : null; };
   for (let i = 0; i < 3; i++) {
     const v = ask(JUDGE) || ask(JUDGE === 'opus' ? 'sonnet' : 'opus');
     if (!v) return { passed: false, judge_error: true, explanation: `judge error: no PASS/FAIL verdict (refusal or API error) after retry; votes so far: ${votes.join(' ') || 'none'}` };
@@ -189,7 +190,11 @@ function grade(g, ctx) {
     }
     // `reference` (a target, e.g. the CLI's output file) is shown to the judge as ground truth, so it
     // checks the reply's figures against it instead of guessing whether they were invented.
-    if (d.type === 'llm') return judge(g.body.trim(), targetText(d.focus || d.target, ctx), d.reference ? targetText(d.reference, ctx) : null);
+    if (d.type === 'llm') {
+      const shown = judgeContent(targetText(d.focus || d.target, ctx), d.focus || d.target);
+      if (shown.error) return { passed: false, judge_error: true, explanation: shown.error };
+      return judge(g.body.trim(), shown.text, d.reference ? targetText(d.reference, ctx) : null);
+    }
     return { passed: false, explanation: `unsupported grader type ${d.type}` };
   } catch (e) {
     return { passed: false, explanation: `grader threw: ${e.message}` };

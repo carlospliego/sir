@@ -35,3 +35,14 @@ test('interrupts are armed in order on whichever session is running, each until 
   assert.equal(armedInterrupt(ints, 2, '/sir-book:write'), null);
   assert.equal(armedInterrupt(undefined, 0, '/sir-book:write'), null);
 });
+
+test('a judged file is shown whole (a long book keeps its first chapters); only logs are tail-cut', () => {
+  const { judgeContent } = require('../scripts/e2e-steps');
+  const book = 'CHAPTER ONE ' + 'x'.repeat(200000) + ' THE END';
+  const shown = judgeContent(book, { source: 'file', path: 'book.md' });
+  assert.ok(shown.text.startsWith('CHAPTER ONE') && shown.text.endsWith('THE END'));
+  const log = judgeContent('START ' + 'y'.repeat(200000), 'trace');
+  assert.ok(!log.text.startsWith('START') && log.text.length <= 60000);
+  // Past what one judge can read, a file is an error, never silently cut.
+  assert.ok(judgeContent('z'.repeat(700000), { source: 'file', path: 'book.md' }).error);
+});

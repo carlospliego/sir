@@ -22,4 +22,15 @@ function armedInterrupt(interrupts, fired, prompt) {
   return interrupts[fired];
 }
 
-module.exports = { LIMIT, results, usageLimited, armedInterrupt };
+// What an llm grader's judge reads. A file (a manuscript, a report) is shown whole: cutting it would
+// hide its beginning (a long book's early chapters) and fail the spec it delivers. Past what one
+// judge can read it is an error, never silently cut. Logs (last message, results, trace) keep their tail.
+const FILE_MAX = 600000;
+const LOG_MAX = 60000;
+function judgeContent(text, target) {
+  const s = String(text || '');
+  if (target && target.source === 'file') return s.length > FILE_MAX ? { error: `${target.path} is ${s.length} chars, over the ${FILE_MAX} one judge reads; split the grader` } : { text: s };
+  return { text: s.slice(-LOG_MAX) };
+}
+
+module.exports = { LIMIT, results, usageLimited, armedInterrupt, judgeContent };
