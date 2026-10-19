@@ -17,6 +17,9 @@ Spawn **one** `sir-book:gate-runner` agent (foreground — wait for it; never en
 - `blocked` → show the reason and stop with `step: stopped`.
 - A hand-off that reports something left to fix (an outline conflict, a stray task, an unplanned thread) → **re-spawn a gate-runner for the same unit** with *"Finish: <what it reported>"* added to the prompt. Never fix it yourself: while the loop runs, the policy gate lets you write only `.sir/` (loop state) and denies inline scripts.
 
+## Usage limits
+A long book outlasts the account's usage limit. When you start a book, tell the author once, in one line: turn on *Continue automatically at usage limit* (`/config`, `autoContinueAtUsageLimit` in their **user** settings — a repo's `.claude/settings.json` cannot turn it on) and the loop picks up after each reset, in this session.
+
 ## Step 0 — Preconditions and resume
 - `sir kit show` → `id: book`. `book outline-check --book <slug>` → `ok`. Every outline chapter has a `task`. Otherwise stop and send the user to `/sir-book:outline`.
 - `book use <slug>` and `sir git work-branch --name book/<slug>` — each book is written (and shipped) on its own branch.
