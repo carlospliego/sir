@@ -81,17 +81,6 @@
           }
         ]
       }
-    ],
-    "StopFailure": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/bin/sir-hook.js\" stop-failure",
-            "timeout": 10
-          }
-        ]
-      }
     ]
   }
 }

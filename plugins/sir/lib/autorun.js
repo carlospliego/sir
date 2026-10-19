@@ -22,10 +22,7 @@ function readState(root, loop) {
   try { return JSON.parse(fs.readFileSync(path.join(root, loop.state_file), 'utf8')); } catch { return null; }
 }
 
-// guardSince (ISO): the run was started for a session that hit the limit (the StopFailure hook). Until
-// one of its own sessions has run, it steps aside (`taken-over`) if the loop state was updated after
-// that moment — the author, or Claude Code's own auto-continue, resumed the loop first.
-function run({ root, kit, args = [], maxResumes = 40, maxWaits = 24, stepTimeoutMs = 3600e3, model = null, guardSince = null, now = () => Date.now() }) {
+function run({ root, kit, args = [], maxResumes = 40, maxWaits = 24, stepTimeoutMs = 3600e3, model = null, now = () => Date.now() }) {
   const loop = kit && kit.loop;
   if (!loop || !loop.command) throw new Error(`the active kit (${kit ? kit.id : 'none'}) has no loop command to run`);
   const runs = path.join(root, '.sir', 'runs');
@@ -47,12 +44,7 @@ function run({ root, kit, args = [], maxResumes = 40, maxWaits = 24, stepTimeout
   const waitMs = process.env.SIR_LOOP_WAIT_MS ? +process.env.SIR_LOOP_WAIT_MS : null;
   // Driven sessions are marked, so the Stop hook still holds them to the loop (see done-gate).
   const driven = { ...process.env, SIR_AUTORUN: '1' };
-  let ownProgress = false;
   for (;;) {
-    if (guardSince && !ownProgress) {
-      const cur = readState(root, loop);
-      if (cur && cur.updated && Date.parse(cur.updated) > Date.parse(guardSince)) return finish('taken-over', { step: cur.step, next: 'the loop was resumed elsewhere after the limit; nothing to do' });
-    }
     const argv = ['-p', prompt, ...(status.session ? ['--resume', status.session] : []), ...(model ? ['--model', model] : []),
       '--allowedTools', TOOLS, '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose'];
     const r = spawnSync('claude', argv, { cwd: root, env: driven, encoding: 'utf8', timeout: stepTimeoutMs, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
@@ -79,7 +71,6 @@ function run({ root, kit, args = [], maxResumes = 40, maxWaits = 24, stepTimeout
       prompt = resumePrompt;
       continue;
     }
-    ownProgress = true;
     if (!st) return finish('not-started', { last_message: last, next: 'the loop never started; fix what the last message says and run it again' });
     if ((loop.idle_steps || []).includes(st.step)) {
       const next = `open it with: claude --resume ${status.session}`;

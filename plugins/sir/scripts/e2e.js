@@ -220,9 +220,7 @@ function runCase(name) {
   const start = Date.now();
   // A case may ship stub binaries (e.g. a gh stub) in evals/<case>/bin; they shadow real ones.
   const stubBin = path.join(dir, 'bin');
-  // SIR_AUTORUN: this runner handles usage limits itself (--continue / --auto-continue), so the core's
-  // StopFailure hook must not launch a `sir loop run` driver inside the workspace.
-  const runEnv = { ...process.env, SIR_AUTORUN: '1', ...(fs.existsSync(stubBin) ? { PATH: `${stubBin}:${process.env.PATH}` } : {}) };
+  const runEnv = fs.existsSync(stubBin) ? { ...process.env, PATH: `${stubBin}:${process.env.PATH}` } : process.env;
   // A case may continue the same session with more prompts (`then:` in the frontmatter, each a
   // string or {prompt, max_turns}) — e.g. a run interrupted mid-gate, then "/compact", then a resume.
   const steps = REGRADE ? [] : [{ prompt: prompt.body.trim(), max_turns: prompt.data.max_turns || 30 }, ...(prompt.data.then || []).map((x) => (typeof x === 'string' ? { prompt: x, max_turns: 5 } : x))];
