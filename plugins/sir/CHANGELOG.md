@@ -9,10 +9,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - e2e `--auto-continue` (with `--max-waits`, default 12): a case stopped by the usage limit waits for the reset its message names (`resetAt`: "resets 4:40pm (America/Denver)", or a dated weekly reset), a few minutes past it, then continues itself in the same workspace.
 - `sir task drop <ID> --reason`: remove a never-started task (logged in `work/dropped.jsonl`; the id is never reused).
 
+- Review profiles take `revise_on` (default `block_on`): `sir review report` returns a `revise` list — what a gate revises — beside `blocking`, what makes it review again.
+
 ### Fixed
 - `sir task write` renames the todo entry to the contract's title (a placeholder title stayed in `todo.md`).
 - e2e llm graders judge a file whole (they saw only its last 60k characters, so a long book's first chapters were invisible); past 600k characters it is an error, never a silent cut. The prompt goes on stdin.
 - e2e: a planning session that ends before the case's loop state exists is not counted as an early stop.
+- `review-validator`: a contradiction is judged on whether both places can be true as written. A reconciliation must be quoted from the files (a rounded figure, another occasion or a deliberate choice the validator supplies is not proof); before relying on "different things" it greps for the thing in dispute; the other place being the outlier still upholds it; a rejection quotes what makes the finding false.
 
 ## [3.0.0] — 2026-10-17
 

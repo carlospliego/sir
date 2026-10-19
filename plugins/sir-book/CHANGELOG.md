@@ -10,9 +10,14 @@ All notable changes to this plugin are documented here. Format: [Keep a Changelo
 - Gate runners finish their own loose ends — outline conflicts, unplanned answers, stray tasks (`sir task drop`) — and the write loop never repairs anything itself; `loop.orchestrator_writes: [".sir/**"]` makes the policy gate enforce it.
 - `/sir-book:write` tells the author once to turn on Claude Code's *Continue automatically at usage limit* (user settings), so a long book picks up after each usage-limit reset in the same session.
 - `/sir-book:outline` suggests writing in a fresh session or after `/compact`.
+- The final continuity pass revises every upheld finding, low ones included (`revise_on`; an upheld "24 vs 25 years" left as an author note stayed in the finished book), while only medium and up force a whole re-read (blocking on lows never converged: each fresh read finds another). Medium findings get three validators.
+- The final gate runs the mechanical pass, manuscript review and continuity pass every round even when an earlier one already blocks (a round that skipped the continuity pass missed a break against book 1).
+- A revision task's AC is that a reader can no longer infer the break: a revision renamed "old Petra Lunn" to "an old woman" on the same step, still alive.
+- Continuity proof standard (continuity pass and chapter review): a difference a careful reader would stop at is a break unless a line in the book settles it.
 
 ### Added
 - `evals-live/book-e2e-long`: a 12-chapter, three-act novella end to end across capped sessions, with forced interruptions mid chapter 6 and mid final gate, the main session's context held flat per chapter, and whole-book judges. Run by name; `scripts/build-eval-scaffolds.js` now generates `evals-live/` scaffolds too.
+- `evals/validator-contradictions`: seven continuity findings from that run's finished book, all rejected by its validators; the four real contradictions must be upheld and the three the text answers rejected.
 
 ## [3.0.0] — 2026-10-17
 

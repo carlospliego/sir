@@ -15,7 +15,7 @@ This run is **unattended**: never ask the author anything; resume without asking
 - State is in files: re-read `book loop get`, `sir task show <ID>`, `sir review chunks …` instead of trusting memory, especially after a compaction of your own context.
 
 ## What blocks
-A review blocks on exactly the findings in its report's **`blocking`** list (`sir review report` → `blocking`, by that profile's own `block_on` — e.g. the continuity pass blocks on medium breaks too, the manuscript review on critical/high). Every one of them becomes a revision; never re-judge a severity, never apply a different threshold, never call a blocking finding "non-blocking". Validated findings that are not in `blocking` go in the hand-off as open notes for the author.
+A review blocks on exactly the findings in its report's **`blocking`** list (`sir review report` → `blocking`, by that profile's own `block_on` — e.g. the continuity pass blocks on medium breaks too, the manuscript review on critical/high). Every finding in its **`revise`** list (the profile's `revise_on`; it always includes `blocking`) becomes a revision; never re-judge a severity, never apply a different threshold, never call a blocking finding "non-blocking". Only `blocking` findings make the gate review again; a round whose findings are all `revise`-only passes once those revisions pass their own chapter gates. Validated findings in neither list go in the hand-off as open notes for the author.
 
 A review counts only when it ran to the end: every specialist (and every chunk) recorded, consolidated, **every finding in `to_validate` validated**, and `sir review report` run. A report whose `unvalidated` list is not empty is not a result — validate those findings and report again. A re-run of a gate is a full review, held to the same rule; never pass a gate on a review you did not finish.
 
@@ -27,7 +27,7 @@ The orchestrator cannot fix anything — the policy gate confines it to loop sta
 Only what needs the author's judgment goes back, as `open_notes` — they reach the author in the final report and the orchestrator does nothing with them.
 
 ## Revision tasks (act, final and panel units)
-For each validated finding (or panel note) to fix: `sir task add --title "Revise: <title>"`, then `sir task write <RID> --json -` with Goal (fix it, the passage quoted), Constraints (`Write only \`<the chapter files it names>\``), ACs (the finding resolved, quoted on the page; the chapter checks exit 0) and **a regression** — the bible fact, glossary entry or banned phrase that would have caught it (an AC like "`books/<slug>/bible/<file>` records …"). Then `sir:do <RID>` (unattended). Revisions that touch different chapters are independent; do them one after another.
+For each validated finding (or panel note) to fix: `sir task add --title "Revise: <title>"`, then `sir task write <RID> --json -` with Goal (fix it, the passage quoted), Constraints (`Write only \`<the chapter files it names>\``), ACs (the finding resolved, quoted on the page: a reader can no longer infer the break, so removing the cited words is not enough, and an unnamed or renamed stand-in for the same person, object or fact keeps the break; the chapter checks exit 0) and **a regression** — the bible fact, glossary entry or banned phrase that would have caught it (an AC like "`books/<slug>/bible/<file>` records …"). Then `sir:do <RID>` (unattended). Revisions that touch different chapters are independent; do them one after another.
 
 ## Unit: `chapter <ID>`
 `sir:do <ID>` with: *"Unattended run from /sir-book:write: resume without asking, skip questions the contract and bible answer, do not wait at the hand-off."* Read its hand-off. `status: passed` when the task is done and verified; `stopped` with the exhaustion report when the repair cap ran out; `blocked` (with the reason) when `sir task claim` refuses (`blocked_by`).
@@ -39,8 +39,8 @@ For each validated finding (or panel note) to fix: `sir task add --title "Revise
 1. `book use <slug>`, then `sir checks run final` — the mechanical pass over the whole book.
 2. `sir:review manuscript --paths books/<slug>/manuscript,books/<slug>/summaries,books/<slug>/bible,books/<slug>/outline.yaml,books/<slug>/spec.md,author --yes`.
 3. `sir:review continuity --paths books/<slug>/manuscript --yes` — in order, chunk by chunk, carrying the ledger. For a series book, the first chunk's handoff is `book series ledger start --book <slug>` → `ledger`.
-4. Any error from 1, or any finding in the `blocking` list of 2 or 3 → revision tasks → **re-run 1–3 in full** (a fix can break another chapter). At most the repair cap rounds; then `stopped` with an exhaustion report.
-5. Clean → for a series book `book series ledger save --book <slug>`; `passed`.
+4. Run 1, 2 and 3 every round, even when an earlier step already blocks: collect every blocking finding first, so one round of revisions fixes them together. Every finding in the `revise` list of 2 or 3 → a revision task. Any error from 1, or any finding in the `blocking` list of 2 or 3 → after the revisions, **re-run 1–3 in full** (a fix can break another chapter). At most the repair cap rounds; then `stopped` with an exhaustion report.
+5. Clean (or only `revise` findings, now revised) → for a series book `book series ledger save --book <slug>`; `passed`.
 
 ## Unit: `panel`
 1. `sir:review panel --paths books/<slug>/manuscript --yes` — the author's reviewers plus one target reader per persona, each on **its own `model`**, each reading in order chunk by chunk with its notes as the handoff. Run different reviewers' chunks side by side (one Agent message per round), never two chunks of the same reviewer at once.

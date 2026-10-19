@@ -113,6 +113,8 @@ test('consolidate → validate → report: only upheld findings, majority vote, 
   // The findings that block, by this profile's own block_on — what a gate must fix before it passes.
   assert.deepEqual(rep.block_on, ['critical', 'high']);
   assert.deepEqual(rep.blocking.map((f) => [f.severity, f.title]), [['high', 'Search builds SQL from input']]);
+  // What a gate revises: the profile's revise_on (default: its block_on); only blocking findings force a re-review.
+  assert.deepEqual(rep.revise.map((f) => f.title), ['Search builds SQL from input']);
   assert.ok(rep.completeness_pct < 50, 'unreported categories lower coverage');
   const md = fs.readFileSync(path.join(dir, rep.report), 'utf8');
   assert.match(md, /\[HIGH\] Search builds SQL from input/);

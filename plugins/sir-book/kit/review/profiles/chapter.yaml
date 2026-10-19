@@ -11,7 +11,7 @@ specialists:
   - id: continuity
     title: Continuity
     categories: [fact-contradiction, knowledge-leak, location-jump, object-continuity, timeline-slip, relationship-drift]
-    proof: "the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line"
+    proof: "the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
     loop: true
   - id: character
     title: Character consistency

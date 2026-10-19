@@ -213,3 +213,30 @@ test('continuity pass: every category the profile gives a specialist is one its 
   }
   assert.match(fs.readFileSync(path.join(KIT, 'review/specialists/continuity/continuity.md'), 'utf8'), /"events": \[.*"where".*"when".*"who"/s, 'the ledger records where, when and who of each event');
 });
+
+test('continuity pass: every upheld finding is revised (low included) but only medium and up force a re-read; medium ones get three validators', () => {
+  // An upheld low (24 vs 25 years) left as an author note stays in the finished book; but if lows forced a
+  // whole re-read, every fresh read finds another and the gate never converges within its repair cap.
+  const yaml = require(path.join(KIT, 'lib', 'yaml'));
+  const prof = yaml.parse(fs.readFileSync(path.join(KIT, 'review/profiles/continuity.yaml'), 'utf8'));
+  assert.deepEqual(prof.block_on, ['critical', 'high', 'medium']);
+  assert.deepEqual(prof.revise_on, ['critical', 'high', 'medium', 'low']);
+  assert.equal(prof.validators.medium, 3);
+});
+
+test('continuity proof standard: a difference the text leaves unexplained is a break, whatever reason a reader could invent', () => {
+  // Validators rejected real contradictions with reasons the book never gives ("a round figure", "another night").
+  const yaml = require(path.join(KIT, 'lib', 'yaml'));
+  for (const id of ['continuity', 'chapter']) {
+    const prof = yaml.parse(fs.readFileSync(path.join(KIT, `review/profiles/${id}.yaml`), 'utf8'));
+    const proof = prof.specialists.find((s) => s.id === 'continuity').proof;
+    assert.match(proof, /careful reader .* which is right/, id);
+    assert.match(proof, /Rejected only when a line in the book settles it/, id);
+  }
+});
+
+test('revision tasks: the AC is that the reader can no longer infer the break, not that the cited words are gone', () => {
+  // A revision renamed "old Petra Lunn" to "an old woman" on the same step, still alive.
+  const g = fs.readFileSync(path.join(__dirname, '..', 'agents', 'gate-runner.md'), 'utf8');
+  assert.match(g, /an unnamed or renamed stand-in .* keeps the break/);
+});

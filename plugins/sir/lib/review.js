@@ -343,6 +343,8 @@ function validate({ runsRoot, profileId, id, votes }) {
   return { ok: true, recorded: votes.length };
 }
 
+const brief = (f) => ({ id: f.id, severity: f.severity, category: f.category, title: f.title, file: f.file, line_range: f.line_range, specialist: f.specialist });
+
 function report({ runsRoot, profileId, id }) {
   const { dir, meta } = loadRun(runsRoot, profileId, id);
   const consolidated = JSON.parse(fs.readFileSync(path.join(dir, 'consolidated.json'), 'utf8'));
@@ -371,6 +373,9 @@ function report({ runsRoot, profileId, id }) {
   const completeness = owned.length ? Math.round((checked / owned.length) * 100) : 100;
   const profile = loadProfile(profileId, kitFor(meta.cwd));
   const blocking = upheld.filter((f) => (profile.block_on || []).includes(f.severity));
+  // What a gate revises (revise_on, default block_on); only blocking findings make the gate review again.
+  const reviseOn = profile.revise_on || profile.block_on || [];
+  const revise = upheld.filter((f) => reviseOn.includes(f.severity) || blocking.includes(f));
   const recommendation = blocking.length ? 'block' : upheld.some((f) => f.severity === 'medium') ? 'fix-before-merge' : 'ok';
   writeJsonl(path.join(dir, 'upheld.jsonl'), upheld);
   writeJsonl(path.join(dir, 'rejected-by-validator.jsonl'), rejected);
@@ -395,7 +400,9 @@ function report({ runsRoot, profileId, id }) {
   return {
     report: out, recommendation, completeness_pct: completeness,
     block_on: profile.block_on || [],
-    blocking: blocking.map((f) => ({ id: f.id, severity: f.severity, category: f.category, title: f.title, file: f.file, line_range: f.line_range, specialist: f.specialist })),
+    blocking: blocking.map(brief),
+    revise_on: reviseOn,
+    revise: revise.map(brief),
     counts: Object.fromEntries(SEV.slice().reverse().map((s) => [s, upheld.filter((f) => f.severity === s).length])),
     upheld: upheld.length, rejected: rejected.length, unvalidated: unvalidated.map((f) => f.id),
     carried_still_present: consolidated.carried.filter((c) => c.status === 'still-present').length,

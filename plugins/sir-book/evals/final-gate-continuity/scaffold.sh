@@ -1749,7 +1749,7 @@ specialists:
   - id: continuity
     title: Continuity
     categories: [fact-contradiction, knowledge-leak, location-jump, object-continuity, timeline-slip, relationship-drift]
-    proof: "the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line"
+    proof: "the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
     loop: true
   - id: character
     title: Character consistency
@@ -1776,13 +1776,16 @@ mkdir -p "$(dirname '.sir/kits/book/review/profiles/continuity.yaml')"
 cat > '.sir/kits/book/review/profiles/continuity.yaml' <<'SIR_EOF'
 # Final continuity pass: the finished manuscript read IN ORDER, in chunks of chapters, carrying a
 # state ledger from chunk to chunk (the `handoff`), plus a check of every chapter seam.
-# Runs after all revisions; the whole pass re-runs after any fix it causes.
+# Runs after all revisions; the whole pass re-runs after any blocking fix. Every upheld finding is revised,
+# low ones too (one left as an author note stays in the finished book), but only medium and up force a
+# re-read: each fresh read finds another low, and the gate would never converge.
 id: continuity
 title: Final continuity pass
 documents: true
 block_on: [critical, high, medium]
+revise_on: [critical, high, medium, low]
 max_passes: 1
-validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
+validators: { critical: 3, high: 3, medium: 3, low: 1, info: 1 }
 lite: [continuity, seams]
 lite_auto_max_files: 0
 specialists:
@@ -1791,7 +1794,7 @@ specialists:
     agent: sir-book:continuity-reader
     chunk_size: 4
     categories: [knowledge-leak, location-jump, object-continuity, injury-continuity, relationship-drift, timeline-slip, retelling-drift, dangling-setup]
-    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line"
+    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
   - id: seams
     title: Chapter seams
     agent: sir-book:continuity-reader
