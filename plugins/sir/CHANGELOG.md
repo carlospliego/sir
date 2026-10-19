@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added (from the 12-chapter live book run)
 - Kit `loop.orchestrator_writes`: while a kit loop is mid-run, the session orchestrating it (no agent) may write only those paths, and inline interpreter code (`python3 -`, `node -e`) is denied — the work belongs to the loop's units.
+- `sir loop run [--detach] [-- <args>]` and `sir loop status`: drive a kit loop (`loop.command`) in headless sessions until it is idle — on a usage limit it waits for the reset and resumes the same session; a session that stops mid-loop is compacted and resumed (bounded). Logs to `.sir/runs/autorun.log`; driven sessions are marked `SIR_AUTORUN`, so the Stop hook still holds them to the loop while letting the session that started the run end. Limit detection lives in `lib/limits.js`.
 - e2e `--auto-continue` (with `--max-waits`, default 12): a case stopped by the usage limit waits for the reset its message names (`resetAt`: "resets 4:40pm (America/Denver)", or a dated weekly reset), a few minutes past it, then continues itself in the same workspace.
 - `sir task drop <ID> --reason`: remove a never-started task (logged in `work/dropped.jsonl`; the id is never reused).
 

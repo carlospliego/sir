@@ -328,3 +328,99 @@ test('policy: while a kit loop runs, the orchestrating session writes only the l
   setLoop({ step: 'done' });
   assert.equal(edit('notes/outline.yaml').decision, 'none', 'idle loop: free again');
 });
+
+// A stub `claude` for driving a kit loop headlessly: each call appends its argv to calls.jsonl, then
+// plays the next scripted session (write the loop state, print a stream-json result).
+function stubClaude(dir, script) {
+  const bin = path.join(tmpdir(), 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'script.json'), JSON.stringify(script));
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/usr/bin/env node
+const fs = require('fs'); const path = require('path');
+const calls = path.join(__dirname, 'calls.jsonl');
+fs.appendFileSync(calls, JSON.stringify(process.argv.slice(2)) + '\\n');
+fs.appendFileSync(path.join(__dirname, 'env.txt'), (process.env.SIR_AUTORUN || '-') + '\\n');
+const n = fs.readFileSync(calls, 'utf8').trim().split('\\n').length;
+const s = require('./script.json')[n - 1] || { result: 'no more script' };
+if (s.step) { fs.mkdirSync(path.dirname(${JSON.stringify(path.join(dir, '.sir/runs/notes/loop.json'))}), { recursive: true }); fs.writeFileSync(${JSON.stringify(path.join(dir, '.sir/runs/notes/loop.json'))}, JSON.stringify({ step: s.step })); }
+console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'aaaaaaaa-0000-0000-0000-000000000001' }));
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: !!s.limit, result: s.result || 'ok', session_id: 'aaaaaaaa-0000-0000-0000-000000000001' }));
+`, { mode: 0o755 });
+  return bin;
+}
+
+test('loop run: drives a kit loop headlessly through a usage limit (waits, resumes the same session) and a stop mid-loop (compacts, resumes) until it is idle', () => {
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir(), 'loop:\n  state_file: .sir/runs/notes/loop.json\n  idle_steps: [stopped, done]\n  command: /notes:write\n  resume: "continue /notes:write from its loop state"\n')]);
+  setConfig(dir, 'kit', 'notes');
+  const bin = stubClaude(dir, [
+    { step: 'chapter', limit: true, result: "You've hit your session limit · resets 4:40pm (America/Denver)" },
+    { step: 'chapter', result: 'Chapter 2 passed; continuing.' },
+    { result: 'Compacted.' },
+    { step: 'done', result: 'The book is finished.' },
+  ]);
+  const r = cli(dir, ['loop', 'run', '--', '--book', 'salt-road'], undefined, { PATH: `${bin}:${process.env.PATH}`, SIR_LOOP_WAIT_MS: '10' });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.json.status, 'done');
+  assert.equal(r.json.step, 'done');
+  assert.equal(r.json.waits, 1);
+  assert.equal(r.json.resumes, 1);
+  const calls = fs.readFileSync(path.join(bin, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const prompt = (c) => c[c.indexOf('-p') + 1];
+  assert.match(prompt(calls[0]), /^\/notes:write --book salt-road\n\n.*[Uu]nattended/s);
+  assert.ok(!calls[0].includes('--resume'), 'the first session is new');
+  for (const c of calls.slice(1)) assert.equal(c[c.indexOf('--resume') + 1], 'aaaaaaaa-0000-0000-0000-000000000001', 'later sessions resume the same one');
+  assert.match(prompt(calls[1]), /continue \/notes:write from its loop state/);
+  assert.equal(prompt(calls[2]), '/compact');
+  assert.match(fs.readFileSync(path.join(dir, '.sir/runs/autorun.log'), 'utf8'), /usage limit.*resets[\s\S]*compact[\s\S]*done/i);
+  assert.deepEqual(fs.readFileSync(path.join(bin, 'env.txt'), 'utf8').trim().split('\n'), ['1', '1', '1', '1'], 'every driven session is marked SIR_AUTORUN');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/autorun.json'), 'utf8')).status, 'done');
+});
+
+test('loop run: stops (never spins) when the loop never starts, at an author stop, or when resumes run out; refuses a kit without a loop command', () => {
+  const dir = initRepo();
+  const env = (bin) => ({ PATH: `${bin}:${process.env.PATH}`, SIR_LOOP_WAIT_MS: '10' });
+  assert.equal(cli(dir, ['loop', 'run']).code, 1, 'the software kit has no loop');
+  cli(dir, ['kit', 'add', notesKit(tmpdir(), 'loop:\n  state_file: .sir/runs/notes/loop.json\n  idle_steps: [stopped, awaiting-author, done]\n  command: /notes:write\n')]);
+  setConfig(dir, 'kit', 'notes');
+  const never = cli(dir, ['loop', 'run'], undefined, env(stubClaude(dir, [{ result: 'No outline yet: run /notes:outline first.' }])));
+  assert.equal(never.code, 1);
+  assert.equal(never.json.status, 'not-started');
+  assert.match(never.json.last_message, /run \/notes:outline/);
+  const author = cli(dir, ['loop', 'run'], undefined, env(stubClaude(dir, [{ step: 'awaiting-author', result: 'Approve the manuscript?' }])));
+  assert.equal(author.code, 0);
+  assert.equal(author.json.status, 'awaiting-author');
+  assert.match(author.json.next, /claude --resume aaaaaaaa-0000-0000-0000-000000000001/);
+  const stuck = cli(dir, ['loop', 'run', '--max-resumes', '1'], undefined, env(stubClaude(dir, [{ step: 'chapter' }, { result: 'c' }, { step: 'chapter' }, { result: 'c' }, { step: 'chapter' }])));
+  assert.equal(stuck.code, 1);
+  assert.equal(stuck.json.status, 'gave-up');
+});
+
+test('done-gate: while `sir loop run` drives the loop, the session that started it may stop; the driver\'s own sessions may not', () => {
+  const doneGate = require('../hooks/bin/done-gate');
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir(), 'loop:\n  state_file: .sir/runs/notes/loop.json\n  idle_steps: [stopped, done]\n  command: /notes:write\n')]);
+  setConfig(dir, 'kit', 'notes');
+  fs.mkdirSync(path.join(dir, '.sir/runs/notes'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.sir/runs/notes/loop.json'), JSON.stringify({ step: 'chapter', updated: new Date().toISOString() }));
+  fs.writeFileSync(path.join(dir, '.sir/runs/autorun.json'), JSON.stringify({ status: 'running', pid: process.pid }));
+  assert.equal(doneGate.decide({ cwd: dir, session_id: 's1' }), null, 'the driver carries the loop');
+  process.env.SIR_AUTORUN = '1';
+  try { assert.equal(doneGate.decide({ cwd: dir, session_id: 's1' }).decision, 'block', 'a driven session must not stop mid-loop'); } finally { delete process.env.SIR_AUTORUN; }
+  fs.writeFileSync(path.join(dir, '.sir/runs/autorun.json'), JSON.stringify({ status: 'running', pid: 999999999 }));
+  assert.equal(doneGate.decide({ cwd: dir, session_id: 's1' }).decision, 'block', 'a dead driver carries nothing');
+});
+
+test('loop status: a driven session sees that it is the background run (driven_here), so its own /write does not refuse; --unattended is never passed on', () => {
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir(), 'loop:\n  state_file: .sir/runs/notes/loop.json\n  idle_steps: [stopped, done]\n  command: /notes:write\n')]);
+  setConfig(dir, 'kit', 'notes');
+  fs.writeFileSync(path.join(dir, '.sir/runs/autorun.json'), JSON.stringify({ status: 'running', pid: process.pid }));
+  assert.equal(cli(dir, ['loop', 'status']).json.driven_here, false);
+  assert.equal(cli(dir, ['loop', 'status'], undefined, { SIR_AUTORUN: '1' }).json.driven_here, true);
+  fs.rmSync(path.join(dir, '.sir/runs/autorun.json'));
+  const bin = stubClaude(dir, [{ step: 'done', result: 'Finished.' }]);
+  cli(dir, ['loop', 'run', '--', '--book', 'b', '--unattended'], undefined, { PATH: `${bin}:${process.env.PATH}` });
+  const first = JSON.parse(fs.readFileSync(path.join(bin, 'calls.jsonl'), 'utf8').split('\n')[0]);
+  assert.match(first[first.indexOf('-p') + 1], /^\/notes:write --book b\n/);
+});

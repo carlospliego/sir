@@ -61,6 +61,8 @@ loop:
   idle_steps: [stopped, final-passed, awaiting-author, done]
   # The write loop's orchestrator only records loop state; every fix runs in a gate-runner unit.
   orchestrator_writes: [".sir/**"]
+  # `sir loop run` (and /sir-book:write --unattended) drives this command headlessly through usage limits.
+  command: /sir-book:write
   resume: "continue /sir-book:write from `book loop get` (results of background agents arrive as notifications; keep going, never end the turn to wait)"
 ship:
   evidence_command: "node .sir/kits/book/bin/book.js receipt --md"

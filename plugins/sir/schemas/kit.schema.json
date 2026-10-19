@@ -282,6 +282,10 @@
             "type": "string"
           },
           "description": "While the loop runs, the session orchestrating it (no agent) may write only these paths (globs); inline interpreter code is denied too. The loop's units do the work."
+        },
+        "command": {
+          "type": "string",
+          "description": "The slash command that runs the loop (e.g. /sir-book:write); `sir loop run` drives it headlessly through usage limits."
         }
       }
     }

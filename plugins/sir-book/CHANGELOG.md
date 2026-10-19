@@ -8,6 +8,7 @@ All notable changes to this plugin are documented here. Format: [Keep a Changelo
 - Continuity pass: the ledger records each event's where, when and who, how each character learned what they know, stated distances, and open setups; recollections are checked against them (`retelling-drift`), and setups unanswered at the last chapter are `dangling-setup` findings.
 - A thread is the question the reader holds, not the object it hangs on; at the act gate, an unanswered question with no payoff beat left is high (so it is fixed, not left as a note).
 - Gate runners finish their own loose ends — outline conflicts, unplanned answers, stray tasks (`sir task drop`) — and the write loop never repairs anything itself; `loop.orchestrator_writes: [".sir/**"]` makes the policy gate enforce it.
+- `/sir-book:write --unattended` (or asking for it in the background) runs the loop through `sir loop run --detach`, which continues by itself after each usage-limit reset; the skill also points to Claude Code's *Continue automatically at usage limit* for an open session.
 - `/sir-book:outline` suggests writing in a fresh session or after `/compact`.
 
 ### Added
