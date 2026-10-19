@@ -240,3 +240,8 @@ test('revision tasks: the AC is that the reader can no longer infer the break, n
   const g = fs.readFileSync(path.join(__dirname, '..', 'agents', 'gate-runner.md'), 'utf8');
   assert.match(g, /an unnamed or renamed stand-in .* keeps the break/);
 });
+
+test('drafter: running long is never repaired by cutting what the story needs', () => {
+  const d = fs.readFileSync(path.join(__dirname, '..', 'agents', 'drafter.md'), 'utf8');
+  assert.match(d, /never cut a beat or a scene the story needs to fit the count/);
+});

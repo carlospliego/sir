@@ -13,6 +13,7 @@ All notable changes to this plugin are documented here. Format: [Keep a Changelo
 - The final continuity pass revises every upheld finding, low ones included (`revise_on`; an upheld "24 vs 25 years" left as an author note stayed in the finished book), while only medium and up force a whole re-read (blocking on lows never converged: each fresh read finds another). Medium findings get three validators.
 - The final gate runs the mechanical pass, manuscript review and continuity pass every round even when an earlier one already blocks (a round that skipped the continuity pass missed a break against book 1).
 - A revision task's AC is that a reader can no longer infer the break: a revision renamed "old Petra Lunn" to "an old woman" on the same step, still alive.
+- Running long is a warning, not an error: a chapter over its range or a manuscript over its target +15% is reported, never repaired (the drafter never cuts what the story needs to fit a count). Too short stays an error.
 - Continuity proof standard (continuity pass and chapter review): a difference a careful reader would stop at is a break unless a line in the book settles it.
 
 ### Added

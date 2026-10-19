@@ -17,7 +17,7 @@ test('the clean fixture passes every chapter gate and the final pass', () => {
   assert.deepEqual(errorsOf(book.runFinal(book.load(dir))), []);
 });
 
-test('wordcount: out of range and missing chapters are errors', () => {
+test('wordcount: too short and missing chapters are errors', () => {
   const dir = makeBook({ 'books/lantern-keeper/manuscript/ch-02.md': '# Chapter 2\n\nToo short.\n' });
   assert.match(errorsOf(chapter(dir, 2, ['wordcount']))[0].message, /below the minimum 80/);
   const gone = makeBook({ 'books/lantern-keeper/manuscript/ch-03.md': null });
@@ -93,9 +93,21 @@ test('voice: present-tense narration in a past-tense book is a warning', () => {
   assert.ok(chapter(dir, 2, ['voice']).some((f) => f.check === 'tense'));
 });
 
-test('final pass: total length outside ±15% of the target is an error', () => {
+test('final pass: a manuscript more than 15% short of the target is an error', () => {
   const dir = makeBook({ 'spec.md': FILES['spec.md'].replace('target_words: 360', 'target_words: 2000') });
   assert.ok(errorsOf(book.runFinal(book.load(dir))).some((f) => /target is 2000/.test(f.message)));
+});
+
+test('length: running long is a warning, never an error (the story matters more than the count)', () => {
+  const long = Array.from({ length: 400 }, () => 'The tide came in.').join(' ');
+  const dir = makeBook(edit('books/lantern-keeper/manuscript/ch-02.md', 'stood beside Mara at', `${long} stood beside Mara at`));
+  const c = chapter(dir, 2, ['wordcount']);
+  assert.deepEqual(errorsOf(c), []);
+  assert.ok(c.some((x) => x.severity === 'warning' && /above the maximum/.test(x.message)));
+  const over = makeBook({ 'spec.md': FILES['spec.md'].replace('target_words: 360', 'target_words: 100') });
+  const fin = book.runFinal(book.load(over));
+  assert.ok(!errorsOf(fin).some((x) => x.check === 'wordcount'));
+  assert.ok(fin.some((x) => x.severity === 'warning' && /target is 100/.test(x.message)));
 });
 
 test('bible: malformed entries are errors before anything else is checked', () => {

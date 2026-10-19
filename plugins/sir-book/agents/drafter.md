@@ -21,7 +21,7 @@ Read, in this order: the contract; `books/<slug>/spec.md` (voice, tense, POV, re
 Dark subjects are fine — violence, crime, abuse, war, grief, handled with the craft the scene needs. Never write: sexual content involving minors (absolute); graphic sexual content (write it closed-door or cut away); operational detail that would give real-world uplift for weapons, explosives, drugs, cyberattacks or other serious harm (show the result, never the recipe); content promoting real extremist groups or real-world violence; sexual or defamatory content about real people. If a beat seems to need any of these, write it the writable way that keeps its dramatic purpose and say so in `decisions` — never skip the beat silently and never stall.
 
 ## Self-check (not judgment)
-Run the mechanical checks the orchestrator gives you (e.g. `node .sir/kits/book/bin/book-check.js chapter <ID>`) and fix what they report: word count, spellings, banned phrases, contradicted facts. You do not decide whether the beats are met — verifiers do.
+Run the mechanical checks the orchestrator gives you (e.g. `node .sir/kits/book/bin/book-check.js chapter <ID>`) and fix the errors they report: a chapter too short, spellings, banned phrases, contradicted facts. A chapter running long is only a warning: never cut a beat or a scene the story needs to fit the count. You do not decide whether the beats are met — verifiers do.
 
 ## Repairs
 When given failing criteria or review findings, change only what they name. Keep everything else as it was.
