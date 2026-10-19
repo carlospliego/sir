@@ -24,6 +24,18 @@ test('route: producers get implement, judges get check; inherit means no overrid
   assert.equal(models.route({ models: { implement: 'inherit', check: 'haiku' } }).independent, true);
 });
 
+test('route: a kit routes its own agents — its producer gets implement unless it names a role; models.<role> lists the rest', () => {
+  // Without this, models.implement never reached a kit's producer (the book's drafter wrote on the session model).
+  const kit = { producer: { agent: 'k:drafter' }, models: { implement: ['k:reader'], check: ['k:judge'] } };
+  const r = models.route({ models: { implement: 'opus', check: 'sonnet' } }, kit);
+  assert.equal(r.agents['k:drafter'], 'opus');
+  assert.equal(r.agents['k:reader'], 'opus');
+  assert.equal(r.agents['k:judge'], 'sonnet');
+  assert.equal(r.agents['sir:implementer'], 'opus');
+  assert.equal(models.route({ models: { implement: 'inherit' } }, kit).agents['k:drafter'], null);
+  assert.equal(models.route({}, { producer: { agent: 'sir:implementer' } }).agents['sir:implementer'], null, 'the software kit producer is a sir agent');
+});
+
 test('every sir agent has a role, and every role-mapped agent exists', () => {
   const agents = fs.readdirSync(path.join(__dirname, '..', 'agents')).map((f) => f.replace(/\.md$/, '')).sort();
   assert.deepEqual(Object.keys(models.ROLE_OF).sort(), agents);

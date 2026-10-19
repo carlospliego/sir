@@ -17,6 +17,8 @@ All notable changes to this plugin are documented here. Format: [Keep a Changelo
 - Continuity proof standard (continuity pass and chapter review): a difference a careful reader would stop at is a break unless a line in the book settles it.
 
 ### Added
+- Model tiers for the book's agents (kit.yaml `models`): the drafter, bible keeper, summarizer and continuity reader are `implement`; the gate runner is `orchestrate`.
+- `evals-live/book-write-compare` and `scripts/book-compare.js`: the same spec, outline and contracts written under different models and effort, then compared blind — rubric scores, a contradiction audit and pairwise verdicts in both orders — with cost and time per setting. For choosing models, run by name, a few times.
 - `evals-live/book-e2e-long`: a 12-chapter, three-act novella end to end across capped sessions, with forced interruptions mid chapter 6 and mid final gate, the main session's context held flat per chapter, and whole-book judges. Run by name; `scripts/build-eval-scaffolds.js` now generates `evals-live/` scaffolds too.
 - `evals/validator-contradictions`: seven continuity findings from that run's finished book, all rejected by its validators; the four real contradictions must be upheld and the three the text answers rejected.
 

@@ -245,3 +245,14 @@ test('drafter: running long is never repaired by cutting what the story needs', 
   const d = fs.readFileSync(path.join(__dirname, '..', 'agents', 'drafter.md'), 'utf8');
   assert.match(d, /never cut a beat or a scene the story needs to fit the count/);
 });
+
+test('models: the book routes its writer and its other agents by tier, so models.implement reaches the drafter', () => {
+  const dir = bookRepo();
+  fs.writeFileSync(path.join(dir, '.sir', 'config.yaml'), fs.readFileSync(path.join(dir, '.sir', 'config.yaml'), 'utf8') + 'models:\n  implement: opus\n  check: sonnet\n  orchestrate: inherit\n');
+  const a = cli(dir, ['models', 'route']).json.agents;
+  assert.equal(a['sir-book:drafter'], 'opus');
+  assert.equal(a['sir-book:continuity-reader'], 'opus');
+  assert.equal(a['sir-book:gate-runner'], null);
+  assert.equal(a['sir:review-validator'], 'sonnet');
+  assert.equal(a['sir-book:panel-reader'], undefined, 'panel readers keep each persona\'s model');
+});

@@ -11,6 +11,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 - Review profiles take `revise_on` (default `block_on`): `sir review report` returns a `revise` list — what a gate revises — beside `blocking`, what makes it review again.
 
+- `sir models route` routes the active kit's own agents: its producer gets `implement` unless the kit names a role, and kit.yaml `models: {implement|check|orchestrate: [...]}` gives the rest (models.implement never reached the book's drafter).
+- e2e `--effort <level>`, `--models implement=opus,check=opus` (written into the case repo's config), `--label` and `--log <file>` (one JSON line per run: the settings, cost, time, sessions, context peak, grades), for comparing models and effort.
+
 ### Fixed
 - `sir task write` renames the todo entry to the contract's title (a placeholder title stayed in `todo.md`).
 - e2e llm graders judge a file whole (they saw only its last 60k characters, so a long book's first chapters were invisible); past 600k characters it is an error, never a silent cut. The prompt goes on stdin.

@@ -595,6 +595,11 @@ producer:
   isolation: branch
   branch: book/draft
   scope_command: "node .sir/kits/book/bin/book-check.js scope {task}"
+# Model tier of each book agent (`sir models route`; the producer, the drafter, is implement by
+# default). Panel readers keep each persona's own model.
+models:
+  implement: [sir-book:bible-keeper, sir-book:summarizer, sir-book:continuity-reader]
+  orchestrate: [sir-book:gate-runner]
 agents:
   readonly: [sir-book:continuity-reader, sir-book:panel-reader]
   confined:

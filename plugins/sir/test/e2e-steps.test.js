@@ -74,3 +74,12 @@ test('resetAt: the reset time in a usage-limit message, as the next such instant
   assert.equal(resetAt('usage limit reached', now), null, 'no time in the message');
   assert.equal(resetAt('resets 4:40pm (Not/AZone)', now), null);
 });
+
+test('--models writes the roles into the case repo config, replacing any models block, and refuses unknown roles or dated ids', () => {
+  const { withModels } = require('../scripts/e2e-steps');
+  const cfg = 'version: 1\nkit: book\nmodels:\n  check: haiku\nverify:\n  repair_cap: 3\n';
+  assert.equal(withModels(cfg, 'implement=opus,check=opus'), 'version: 1\nkit: book\nverify:\n  repair_cap: 3\nmodels:\n  implement: opus\n  check: opus\n');
+  assert.equal(withModels('version: 1\n', null), 'version: 1\n');
+  assert.throws(() => withModels(cfg, 'drafter=opus'), /role/);
+  assert.throws(() => withModels(cfg, 'implement=claude-opus-5-5'), /alias/);
+});

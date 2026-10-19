@@ -35,7 +35,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
-const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt } = require('./e2e-steps');
+const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt, withModels } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -46,6 +46,14 @@ const JUDGE = flag('judge-model', 'sonnet');
 const keep = args.includes('--keep');
 const runs = parseInt(flag('runs', '1'), 10);
 const jsonOut = flag('json', null);
+// What a run is made with, for comparing settings: --effort (the session's effort level), --models
+// (implement=opus,check=opus: the case repo's models block), --label (a name for the combination);
+// --log <file> appends one JSON line per run with all of it, its cost, time and grades.
+const effort = flag('effort', null);
+const modelsSpec = flag('models', null);
+const label = flag('label', null);
+const logOut = flag('log', null);
+try { withModels('', modelsSpec); } catch (e) { console.error(e.message); process.exit(2); }
 // Another plugin of this marketplace can run its cases with this runner: --cases-root <plugin dir>
 // (where evals/ lives) and --with-plugin <dir> (repeatable; loaded next to the core).
 const CASES_ROOT = path.resolve(flag('cases-root', ROOT));
@@ -55,7 +63,7 @@ const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[
 const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
 const CONTINUE = flag('continue', null) && fs.realpathSync(flag('continue', null));
 const statePath = (cwd) => path.join(cwd, '..', `${path.basename(cwd)}.state.json`);
-const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel', '--max-waits'];
+const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel', '--max-waits', '--effort', '--models', '--label', '--log'];
 const cases = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
 const parallel = Math.max(1, parseInt(flag('parallel', '1'), 10) || 1);
 
@@ -213,6 +221,11 @@ function runCase(name) {
   if (!REGRADE && !CONTINUE && fs.existsSync(path.join(dir, 'scaffold.sh'))) {
     const s = spawnSync('bash', [path.join(dir, 'scaffold.sh')], { cwd, encoding: 'utf8' });
     if (s.status !== 0) return { name, score: 0, error: `scaffold failed: ${s.stderr}` };
+    const cfg = path.join(cwd, '.sir', 'config.yaml');
+    if (modelsSpec && fs.existsSync(cfg)) {
+      fs.writeFileSync(cfg, withModels(fs.readFileSync(cfg, 'utf8'), modelsSpec));
+      spawnSync('git', ['-c', 'user.name=eval', '-c', 'user.email=eval@example.com', 'commit', '-qam', `models: ${modelsSpec}`], { cwd });
+    }
   }
   const tracePath = path.join(cwd, '..', `${path.basename(cwd)}.trace.jsonl`);
   // EnterWorktree/ExitWorktree are unavailable in the eval sandbox but are what real sessions use.
@@ -252,7 +265,7 @@ function runCase(name) {
     const left = deadline - Date.now();
     if (left <= 0) break;
     const claudeArgs = [
-      '-p', st.prompt, ...(session ? ['--resume', session] : []), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model,
+      '-p', st.prompt, ...(session ? ['--resume', session] : []), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model, ...(effort ? ['--effort', effort] : []),
       '--max-turns', String(st.max_turns || 30), '--allowedTools', tools,
       '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
     ];
@@ -323,7 +336,8 @@ function print(res) {
 // --parallel N: each (case, run) in its own child runner; results are printed as each finishes.
 async function runParallel(jobs) {
   const { spawn } = require('child_process');
-  const pass = args.filter((a, i) => !cases.includes(a) && !['--parallel', '--json', '--runs'].includes(a) && !['--parallel', '--json', '--runs'].includes(args[i - 1]));
+  const own = ['--parallel', '--json', '--runs', '--log'];
+  const pass = args.filter((a, i) => !cases.includes(a) && !own.includes(a) && !own.includes(args[i - 1]));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-e2e-par-'));
   let next = 0;
   const worker = async () => {
@@ -346,7 +360,7 @@ async function runParallel(jobs) {
 // child runner (--continue <its workspace>); the child's result replaces the interrupted one.
 async function autoContinue() {
   const { spawn } = require('child_process');
-  const drop = ['--parallel', '--json', '--runs', '--continue', '--auto-continue', '--max-waits'];
+  const drop = ['--parallel', '--json', '--runs', '--continue', '--auto-continue', '--max-waits', '--log'];
   const pass = args.filter((a, i) => !cases.includes(a) && !drop.includes(a) && !drop.includes(args[i - 1]));
   const maxWaits = parseInt(flag('max-waits', '12'), 10);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-e2e-wait-'));
@@ -377,6 +391,8 @@ async function main() {
 }
 
 function finish() {
+const made = { label, model, effort, models: modelsSpec };
+if (logOut) for (const s of summary) fs.appendFileSync(logOut, JSON.stringify({ at: new Date().toISOString(), ...made, case: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, turns: s.turns, sessions: (s.sessions || []).length, resumes: s.resumes || 0, ctx_peak: s.context ? s.context.peak : null, interrupted: s.interrupted || null, error: s.error || null, cwd: s.cwd, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed })) }) + '\n');
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, interrupted: s.interrupted || null, resumes: s.resumes || 0, sessions: s.sessions || [], context: s.context || null, turns: s.turns, cwd: s.cwd, trace: s.trace, last_message: s.last_message, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed, explanation: g.explanation })) })), null, 2));
 // Exit 3 = something was interrupted by the usage limit (not a failure; continue it later).
 process.exit(summary.some((s) => s.interrupted) ? 3 : summary.every((s) => s.score === 1) ? 0 : 1);

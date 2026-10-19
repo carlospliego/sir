@@ -75,4 +75,26 @@ function resetAt(message, now = Date.now()) {
   return new Date(t);
 }
 
-module.exports = { LIMIT, results, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt };
+// --models implement=opus,check=opus: the case repo's `models` block (any existing one replaced), so a
+// run records which model wrote and which judged. Aliases only, never a dated id.
+const ROLES = ['orchestrate', 'implement', 'check'];
+const ALIASES = ['sonnet', 'opus', 'haiku', 'fable', 'inherit'];
+function withModels(config, spec) {
+  if (!spec) return config;
+  const pairs = String(spec).split(',').map((p) => p.split('=').map((x) => x.trim()));
+  for (const [role, alias] of pairs) {
+    if (!ROLES.includes(role)) throw new Error(`--models: unknown role "${role}" (${ROLES.join(', ')})`);
+    if (!ALIASES.includes(alias)) throw new Error(`--models: "${alias}" is not an alias (${ALIASES.join(', ')})`);
+  }
+  const kept = [];
+  let inModels = false;
+  for (const line of String(config).split('\n')) {
+    if (/^models:/.test(line)) { inModels = true; continue; }
+    if (inModels && /^\S/.test(line)) inModels = false;
+    if (!inModels) kept.push(line);
+  }
+  const body = kept.join('\n').replace(/\n*$/, '\n');
+  return `${body}models:\n${pairs.map(([r, a]) => `  ${r}: ${a}\n`).join('')}`;
+}
+
+module.exports = { withModels, LIMIT, results, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt };
