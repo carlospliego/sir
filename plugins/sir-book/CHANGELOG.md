@@ -4,6 +4,15 @@ All notable changes to this plugin are documented here. Format: [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed (from the 12-chapter live run, `evals-live/book-e2e-long`)
+- Continuity pass: the ledger records each event's where, when and who, how each character learned what they know, stated distances, and open setups; recollections are checked against them (`retelling-drift`), and setups unanswered at the last chapter are `dangling-setup` findings.
+- A thread is the question the reader holds, not the object it hangs on; at the act gate, an unanswered question with no payoff beat left is high (so it is fixed, not left as a note).
+- Gate runners finish their own loose ends — outline conflicts, unplanned answers, stray tasks (`sir task drop`) — and the write loop never repairs anything itself; `loop.orchestrator_writes: [".sir/**"]` makes the policy gate enforce it.
+- `/sir-book:outline` suggests writing in a fresh session or after `/compact`.
+
+### Added
+- `evals-live/book-e2e-long`: a 12-chapter, three-act novella end to end across capped sessions, with forced interruptions mid chapter 6 and mid final gate, the main session's context held flat per chapter, and whole-book judges. Run by name; `scripts/build-eval-scaffolds.js` now generates `evals-live/` scaffolds too.
+
 ## [3.0.0] — 2026-10-17
 
 First release (SPEC-v3 §5): write an author's fiction books end to end from their specs. Depends on `sir` ^3.0.0.

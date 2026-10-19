@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (from the 12-chapter live book run)
+- Kit `loop.orchestrator_writes`: while a kit loop is mid-run, the session orchestrating it (no agent) may write only those paths, and inline interpreter code (`python3 -`, `node -e`) is denied — the work belongs to the loop's units.
+- `sir task drop <ID> --reason`: remove a never-started task (logged in `work/dropped.jsonl`; the id is never reused).
+
+### Fixed
+- `sir task write` renames the todo entry to the contract's title (a placeholder title stayed in `todo.md`).
+- e2e llm graders judge a file whole (they saw only its last 60k characters, so a long book's first chapters were invisible); past 600k characters it is an error, never a silent cut. The prompt goes on stdin.
+- e2e: a planning session that ends before the case's loop state exists is not counted as an early stop.
+
 ## [3.0.0] — 2026-10-17
 
 SPEC-v3 phases B0–B9. The repo is now a marketplace (`sir` + `sir-book`) and the core is domain-neutral: everything domain-specific comes from a **kit**.
