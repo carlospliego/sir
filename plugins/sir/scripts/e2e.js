@@ -35,7 +35,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
-const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt, withModels } = require('./e2e-steps');
+const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt, withModels, withEfforts } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -51,9 +51,11 @@ const jsonOut = flag('json', null);
 // --log <file> appends one JSON line per run with all of it, its cost, time and grades.
 const effort = flag('effort', null);
 const modelsSpec = flag('models', null);
+// --efforts implement=max,check=max: the case repo's effort block (agents' effort; --effort is the session's).
+const effortsSpec = flag('efforts', null);
 const label = flag('label', null);
 const logOut = flag('log', null);
-try { withModels('', modelsSpec); } catch (e) { console.error(e.message); process.exit(2); }
+try { withModels('', modelsSpec); withEfforts('', effortsSpec); } catch (e) { console.error(e.message); process.exit(2); }
 // Another plugin of this marketplace can run its cases with this runner: --cases-root <plugin dir>
 // (where evals/ lives) and --with-plugin <dir> (repeatable; loaded next to the core).
 const CASES_ROOT = path.resolve(flag('cases-root', ROOT));
@@ -63,7 +65,7 @@ const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[
 const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
 const CONTINUE = flag('continue', null) && fs.realpathSync(flag('continue', null));
 const statePath = (cwd) => path.join(cwd, '..', `${path.basename(cwd)}.state.json`);
-const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel', '--max-waits', '--effort', '--models', '--label', '--log'];
+const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel', '--max-waits', '--effort', '--efforts', '--models', '--label', '--log'];
 const cases = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
 const parallel = Math.max(1, parseInt(flag('parallel', '1'), 10) || 1);
 
@@ -222,9 +224,9 @@ function runCase(name) {
     const s = spawnSync('bash', [path.join(dir, 'scaffold.sh')], { cwd, encoding: 'utf8' });
     if (s.status !== 0) return { name, score: 0, error: `scaffold failed: ${s.stderr}` };
     const cfg = path.join(cwd, '.sir', 'config.yaml');
-    if (modelsSpec && fs.existsSync(cfg)) {
-      fs.writeFileSync(cfg, withModels(fs.readFileSync(cfg, 'utf8'), modelsSpec));
-      spawnSync('git', ['-c', 'user.name=eval', '-c', 'user.email=eval@example.com', 'commit', '-qam', `models: ${modelsSpec}`], { cwd });
+    if ((modelsSpec || effortsSpec) && fs.existsSync(cfg)) {
+      fs.writeFileSync(cfg, withEfforts(withModels(fs.readFileSync(cfg, 'utf8'), modelsSpec), effortsSpec));
+      spawnSync('git', ['-c', 'user.name=eval', '-c', 'user.email=eval@example.com', 'commit', '-qam', `models: ${modelsSpec || '-'}; effort: ${effortsSpec || '-'}`], { cwd });
     }
   }
   const tracePath = path.join(cwd, '..', `${path.basename(cwd)}.trace.jsonl`);
@@ -391,7 +393,7 @@ async function main() {
 }
 
 function finish() {
-const made = { label, model, effort, models: modelsSpec };
+const made = { label, model, effort, models: modelsSpec, efforts: effortsSpec };
 if (logOut) for (const s of summary) fs.appendFileSync(logOut, JSON.stringify({ at: new Date().toISOString(), ...made, case: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, turns: s.turns, sessions: (s.sessions || []).length, resumes: s.resumes || 0, ctx_peak: s.context ? s.context.peak : null, interrupted: s.interrupted || null, error: s.error || null, cwd: s.cwd, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed })) }) + '\n');
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, interrupted: s.interrupted || null, resumes: s.resumes || 0, sessions: s.sessions || [], context: s.context || null, turns: s.turns, cwd: s.cwd, trace: s.trace, last_message: s.last_message, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed, explanation: g.explanation })) })), null, 2));
 // Exit 3 = something was interrupted by the usage limit (not a failure; continue it later).

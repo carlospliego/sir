@@ -21,10 +21,14 @@ function route(config, kit) {
   const kitRoles = { ...((kit && kit.producer && kit.producer.agent) ? { [kit.producer.agent]: 'implement' } : {}) };
   for (const [role, list] of Object.entries((kit && kit.models) || {})) for (const a of list || []) kitRoles[a] = role;
   for (const [agent, role] of Object.entries(kitRoles)) if (!agent.startsWith('sir:')) agents[agent] = m[role] === 'inherit' ? null : m[role];
+  // Effort per role (config `effort`): the session's --effort does not reach agents, so a spawn passes it.
+  const e = config.effort || {};
+  const roleOf = { ...Object.fromEntries(Object.entries(ROLE_OF).map(([a, r]) => [`sir:${a}`, r])), ...Object.fromEntries(Object.entries(kitRoles).filter(([a]) => !a.startsWith('sir:'))) };
+  const effort = Object.fromEntries(Object.entries(roleOf).map(([a, r]) => [a, e[r] || null]));
   const warnings = [];
   if (m.check !== 'inherit' && m.check === m.implement) warnings.push(`check and implement both use "${m.check}": verifiers run on the same model as the code they judge`);
   if (m.check === 'inherit' && m.implement === 'inherit') warnings.push('check is "inherit": verifiers run on the session model; set models.check to a different alias for independent judging');
-  return { tiers: m, agents, warnings, independent: m.check !== 'inherit' && m.check !== m.implement };
+  return { tiers: m, agents, effort, warnings, independent: m.check !== 'inherit' && m.check !== m.implement };
 }
 
 module.exports = { route, ROLE_OF };

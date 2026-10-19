@@ -79,22 +79,25 @@ function resetAt(message, now = Date.now()) {
 // run records which model wrote and which judged. Aliases only, never a dated id.
 const ROLES = ['orchestrate', 'implement', 'check'];
 const ALIASES = ['sonnet', 'opus', 'haiku', 'fable', 'inherit'];
-function withModels(config, spec) {
+const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const withModels = (config, spec) => withRoles(config, spec, 'models', ALIASES, 'alias');
+const withEfforts = (config, spec) => withRoles(config, spec, 'effort', LEVELS, 'level');
+function withRoles(config, spec, key, values, kind) {
   if (!spec) return config;
   const pairs = String(spec).split(',').map((p) => p.split('=').map((x) => x.trim()));
-  for (const [role, alias] of pairs) {
-    if (!ROLES.includes(role)) throw new Error(`--models: unknown role "${role}" (${ROLES.join(', ')})`);
-    if (!ALIASES.includes(alias)) throw new Error(`--models: "${alias}" is not an alias (${ALIASES.join(', ')})`);
+  for (const [role, v] of pairs) {
+    if (!ROLES.includes(role)) throw new Error(`--${key === 'models' ? 'models' : 'efforts'}: unknown role "${role}" (${ROLES.join(', ')})`);
+    if (!values.includes(v)) throw new Error(`--${key === 'models' ? 'models' : 'efforts'}: "${v}" is not a${kind === 'alias' ? 'n' : ''} ${kind} (${values.join(', ')})`);
   }
   const kept = [];
   let inModels = false;
   for (const line of String(config).split('\n')) {
-    if (/^models:/.test(line)) { inModels = true; continue; }
+    if (new RegExp(`^${key}:`).test(line)) { inModels = true; continue; }
     if (inModels && /^\S/.test(line)) inModels = false;
     if (!inModels) kept.push(line);
   }
   const body = kept.join('\n').replace(/\n*$/, '\n');
-  return `${body}models:\n${pairs.map(([r, a]) => `  ${r}: ${a}\n`).join('')}`;
+  return `${body}${key}:\n${pairs.map(([r, a]) => `  ${r}: ${a}\n`).join('')}`;
 }
 
-module.exports = { withModels, LIMIT, results, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt };
+module.exports = { withModels, withEfforts, LIMIT, results, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt };

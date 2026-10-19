@@ -12,7 +12,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Review profiles take `revise_on` (default `block_on`): `sir review report` returns a `revise` list — what a gate revises — beside `blocking`, what makes it review again.
 
 - `sir models route` routes the active kit's own agents: its producer gets `implement` unless the kit names a role, and kit.yaml `models: {implement|check|orchestrate: [...]}` gives the rest (models.implement never reached the book's drafter).
-- e2e `--effort <level>`, `--models implement=opus,check=opus` (written into the case repo's config), `--label` and `--log <file>` (one JSON line per run: the settings, cost, time, sessions, context peak, grades), for comparing models and effort.
+- Effort per role (config `effort: {orchestrate|implement|check: low…max}`): `sir models route` returns `effort` per agent and spawns pass it (the session's effort never reached agents).
+- e2e `--effort <level>`, `--efforts implement=max,check=max`, `--models implement=opus,check=opus` (written into the case repo's config), `--label` and `--log <file>` (one JSON line per run: the settings, cost, time, sessions, context peak, grades), for comparing models and effort.
 
 ### Fixed
 - `sir task write` renames the todo entry to the contract's title (a placeholder title stayed in `todo.md`).

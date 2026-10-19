@@ -256,3 +256,9 @@ test('models: the book routes its writer and its other agents by tier, so models
   assert.equal(a['sir:review-validator'], 'sonnet');
   assert.equal(a['sir-book:panel-reader'], undefined, 'panel readers keep each persona\'s model');
 });
+
+test('book conventions: every spawn passes the model and effort sir models route gives that agent', () => {
+  const c = fs.readFileSync(path.join(__dirname, '..', 'skills', '_shared', 'conventions.md'), 'utf8');
+  assert.match(c, /sir models route/);
+  assert.match(c, /`effort`/);
+});

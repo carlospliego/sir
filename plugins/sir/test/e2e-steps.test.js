@@ -83,3 +83,9 @@ test('--models writes the roles into the case repo config, replacing any models 
   assert.throws(() => withModels(cfg, 'drafter=opus'), /role/);
   assert.throws(() => withModels(cfg, 'implement=claude-opus-5-5'), /alias/);
 });
+
+test('--efforts writes an effort block the same way, levels only', () => {
+  const { withEfforts } = require('../scripts/e2e-steps');
+  assert.equal(withEfforts('version: 1\n', 'implement=max,check=max'), 'version: 1\neffort:\n  implement: max\n  check: max\n');
+  assert.throws(() => withEfforts('version: 1\n', 'implement=ultra'), /level/);
+});

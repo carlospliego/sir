@@ -36,6 +36,17 @@ test('route: a kit routes its own agents — its producer gets implement unless 
   assert.equal(models.route({}, { producer: { agent: 'sir:implementer' } }).agents['sir:implementer'], null, 'the software kit producer is a sir agent');
 });
 
+test('route: effort per role reaches every agent of that role (sir and kit); unset means the agent default', () => {
+  // --effort sets only the session; agents run at their own effort unless the spawn passes one.
+  const kit = { producer: { agent: 'k:drafter' }, models: { orchestrate: ['k:runner'] } };
+  const r = models.route({ effort: { implement: 'max', check: 'high' } }, kit);
+  assert.equal(r.effort['k:drafter'], 'max');
+  assert.equal(r.effort['sir:implementer'], 'max');
+  assert.equal(r.effort['sir:review-validator'], 'high');
+  assert.equal(r.effort['k:runner'], null);
+  assert.equal(models.route({}, kit).effort['k:drafter'], null);
+});
+
 test('every sir agent has a role, and every role-mapped agent exists', () => {
   const agents = fs.readdirSync(path.join(__dirname, '..', 'agents')).map((f) => f.replace(/\.md$/, '')).sort();
   assert.deepEqual(Object.keys(models.ROLE_OF).sort(), agents);
