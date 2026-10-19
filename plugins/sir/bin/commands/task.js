@@ -107,7 +107,9 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const file = path.join(ctx.paths.tasks, `${id}.md`);
     fs.mkdirSync(ctx.paths.tasks, { recursive: true });
     fs.writeFileSync(file, rendered);
-    if (!entry.link) todo.setLink(ctx.workDir, id, `tasks/${id}.md`);
+    // The contract's title is the task's title: the todo entry follows it (an entry added as a placeholder is renamed).
+    const title = task.parse(rendered).title;
+    if (!entry.link || (title && title !== entry.title)) todo.withLock(lockDir(ctx), () => todo.setLink(ctx.workDir, id, `tasks/${id}.md`, title));
     out({ ok: true, id, file: path.relative(ctx.root, file), lint });
   });
 
@@ -181,6 +183,16 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const ctx = ctxOf(flags);
     todo.withLock(lockDir(ctx), () => todo.markDone(ctx.workDir, args[0], !flags.undo));
     out({ ok: true, id: args[0], done: !flags.undo });
+  });
+
+  cmd('task drop', 'Remove a task that was never started (mistaken or duplicate): task drop <ID> --reason "…" (recorded in work/dropped.jsonl)', (args, flags) => {
+    const ctx = ctxOf(flags);
+    const id = args[0];
+    if (!id || !flags.reason || flags.reason === true) throw new Error('usage: task drop <ID> --reason "<why>"');
+    const st = work.getRunState(ctx, id);
+    if (st && st.step) throw new Error(`${id} has started (step ${st.step}); finish it or leave it for the author`);
+    const removed = todo.withLock(lockDir(ctx), () => todo.drop(ctx.workDir, id, flags.reason));
+    out({ ok: true, id, removed });
   });
 
   cmd('task archive', 'Move a done task to done/ and rewrite its todo link', (args, flags) => {

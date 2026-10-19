@@ -11,6 +11,7 @@ function paths(workDir) {
     todo: path.join(workDir, 'todo.md'),
     tasks: path.join(workDir, 'tasks'),
     done: path.join(workDir, 'done'),
+    dropped: path.join(workDir, 'dropped.jsonl'),
   };
 }
 
@@ -34,7 +35,7 @@ function entryLine({ id, title, link, done = false }) {
 
 function numberOf(id) { return parseInt(id.slice(id.lastIndexOf('-') + 1), 10); }
 
-// Highest number used for this prefix anywhere: todo entries, task files, done files.
+// Highest number used for this prefix anywhere: todo entries, task files, done files, dropped ids.
 function maxNumber(workDir, prefix) {
   const p = paths(workDir);
   let max = 0;
@@ -50,6 +51,7 @@ function maxNumber(workDir, prefix) {
       if (m) consider(m[1]);
     }
   }
+  if (fs.existsSync(p.dropped)) for (const l of fs.readFileSync(p.dropped, 'utf8').split('\n')) { try { consider(JSON.parse(l).id); } catch { /* not a record */ } }
   return max;
 }
 
@@ -113,14 +115,34 @@ function addEntry(workDir, { prefix, digits, title, lockDir, withFile = true }) 
   });
 }
 
-function setLink(workDir, id, link) {
+function setLink(workDir, id, link, title) {
   const p = paths(workDir);
   const lines = fs.readFileSync(p.todo, 'utf8').split('\n');
   const i = lines.findIndex((l) => { const m = ENTRY_RE.exec(l); return m && m[2] === id; });
   if (i < 0) throw new Error(`${id} not found in todo.md`);
   const m = ENTRY_RE.exec(lines[i]);
-  lines[i] = entryLine({ id, title: m[3].trim(), link, done: m[1] !== ' ' });
+  lines[i] = entryLine({ id, title: title || m[3].trim(), link, done: m[1] !== ' ' });
   fs.writeFileSync(p.todo, lines.join('\n'));
+}
+
+// Remove a task that was never started (a mistaken or duplicate one): its entry and contract go,
+// and the id is recorded in dropped.jsonl with the reason, so it is never handed out again.
+function drop(workDir, id, reason) {
+  const p = paths(workDir);
+  const text = fs.readFileSync(p.todo, 'utf8');
+  const entry = parse(text).find((e) => e.id === id);
+  if (!entry) throw new Error(`${id} not found in todo.md`);
+  if (entry.done) throw new Error(`${id} is done; archive it instead`);
+  const lines = text.split('\n');
+  lines.splice(entry.line, 1);
+  fs.writeFileSync(p.todo, lines.join('\n'));
+  const removed = [];
+  for (const ext of ['.md', '.acs.json']) {
+    const f = path.join(p.tasks, id + ext);
+    if (fs.existsSync(f)) { fs.rmSync(f); removed.push(id + ext); }
+  }
+  fs.appendFileSync(p.dropped, JSON.stringify({ id, title: entry.title, reason, at: new Date().toISOString() }) + '\n');
+  return removed;
 }
 
 function markDone(workDir, id, done = true) {
@@ -155,4 +177,4 @@ function archive(workDir, id) {
   return moved;
 }
 
-module.exports = { ENTRY_RE, paths, parse, read, entryLine, maxNumber, formatId, withLock, insertOpen, addEntry, setLink, markDone, archive };
+module.exports = { ENTRY_RE, paths, parse, read, entryLine, maxNumber, formatId, withLock, insertOpen, addEntry, setLink, drop, markDone, archive };

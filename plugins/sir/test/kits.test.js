@@ -303,3 +303,28 @@ test('chunked specialists: chunks fill a share of the context window, capped by 
   assert.equal(run2.specialists[0].chunk_size, 1);
   assert.equal(cli(dir, ['review', 'chunks', 'reader', run2.run_id, 'inorder']).json.chunks.length, 5);
 });
+
+test('policy: while a kit loop runs, the orchestrating session writes only the loop\'s orchestrator_writes (inline scripts count); agents and an idle loop are unaffected', () => {
+  const dir = initRepo();
+  cli(dir, ['kit', 'add', notesKit(tmpdir(), 'loop:\n  state_file: .sir/runs/notes/loop.json\n  idle_steps: [stopped, done]\n  orchestrator_writes: [".sir/**"]\n')]);
+  setConfig(dir, 'kit', 'notes');
+  const stateFile = path.join(dir, '.sir/runs/notes/loop.json');
+  const setLoop = (o) => { fs.mkdirSync(path.dirname(stateFile), { recursive: true }); fs.writeFileSync(stateFile, JSON.stringify(o)); };
+  const bash = (command, agentType) => policy.evaluate({ toolName: 'Bash', toolInput: { command }, cwd: dir, agentType });
+  const edit = (rel, agentType) => policy.evaluate({ toolName: 'Edit', toolInput: { file_path: path.join(dir, rel) }, cwd: dir, agentType });
+  assert.equal(edit('notes/outline.yaml').decision, 'none', 'no loop state: the session edits freely');
+  setLoop({ step: 'chapter', chapter: 4 });
+  const e = edit('notes/outline.yaml');
+  assert.equal(e.decision, 'deny');
+  assert.match(e.reason, /loop is running.*only \.sir\/\*\*.*hand it to the unit/);
+  assert.equal(bash("sed -i '' 's/14/21/' notes/outline.yaml").decision, 'deny');
+  assert.equal(bash('rm work/tasks/DEMO-013.md').decision, 'deny');
+  assert.equal(bash("python3 - <<'EOF'\nopen('notes/outline.yaml','w').write('x')\nEOF").decision, 'deny', 'an inline script can write anything');
+  assert.equal(bash('node -e "require(\'fs\').writeFileSync(\'x\',\'y\')"').decision, 'deny');
+  assert.equal(bash('node .sir/kits/notes/bin/notes.js loop set --json "{}"').decision, 'none', 'the kit CLI (a script file) still runs');
+  assert.equal(bash('cat notes/outline.yaml | head -3').decision, 'none', 'reads are fine');
+  assert.equal(edit('.sir/runs/notes/loop.json').decision, 'none');
+  assert.equal(edit('notes/outline.yaml', 'sir:fix-author').decision, 'deny', 'an agent keeps its own confinement');
+  setLoop({ step: 'done' });
+  assert.equal(edit('notes/outline.yaml').decision, 'none', 'idle loop: free again');
+});

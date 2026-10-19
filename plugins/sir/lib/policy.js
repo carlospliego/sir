@@ -97,6 +97,22 @@ function activeScope(main) {
   } catch { return []; }
 }
 
+// A kit loop is running when its state file shows a non-idle step that is not stale (as the Stop hook reads it).
+const LOOP_STALE_MS = 12 * 60 * 60 * 1000;
+function loopRunning(main, l, now) {
+  if (!l) return false;
+  try {
+    const st = JSON.parse(fs.readFileSync(path.join(main, l.state_file), 'utf8'));
+    return !!(st && st.step && !(l.idle_steps || []).includes(st.step) && !(st.updated && now - Date.parse(st.updated) > LOOP_STALE_MS));
+  } catch { return false; }
+}
+// Inline interpreter code (python3 -, python3 -c, node -e, a heredoc) can write anything, unseen.
+function inlineScript(a) {
+  if (a.kind !== 'exec' || !INTERPRETERS.has(a.seg.cmd)) return false;
+  const argv = a.seg.argv;
+  return argv.length === 1 || argv[1] === '-' || argv.some((x) => ['-c', '-e', '--eval', '-p', '--print', '-r'].includes(x));
+}
+
 const cache = new Map();
 function load(root) {
   const repoFile = root ? path.join(root, '.sir', 'policy.yaml') : null;
@@ -121,6 +137,7 @@ function load(root) {
     const rules = (kp.rules || []).map((r) => ({ ...r, id: `kit-${kit.id}:${r.id}`.replace(/[^a-z0-9-]/g, '-'), source: `kit:${kit.id}` }));
     p = { ...merge({ ...p, allow_loosen: false }, { version: 1, rules, protected_paths: kp.protected_paths || [] }), sources: [...p.sources, `kit:${kit.id}`], allow_loosen: allow, mode: p.mode };
   }
+  p.kit_loop = (kit && kit.loop && kit.loop.orchestrator_writes) ? kit.loop : null;
   p.kit_agents = { readonly: ((kit && kit.agents) || {}).readonly || [], confined: ((kit && kit.agents) || {}).confined || {} };
   p.repo_error = error;
   p.version = require('crypto').createHash('sha256').update(JSON.stringify(p.rules) + JSON.stringify(p.decisions)).digest('hex').slice(0, 12);
@@ -708,7 +725,10 @@ function evaluate({ toolName, toolInput, cwd, sessionId, agentType, now = Date.n
   let writes = false;
   let confinedViolation = null;
   const kitConfined = agentType && policy.kit_agents && policy.kit_agents.confined[agentType];
-  const confined = agentType && (CONFINED_AGENTS[agentType] || (kitConfined && kitConfined.flatMap((p) => (p === '{scope}' ? activeScope(main) : [p]))));
+  // While a kit loop runs, the session orchestrating it (no agent) writes only the loop's
+  // orchestrator_writes: the work itself happens in the loop's units, never inline.
+  const loopConfined = !agentType && policy.kit_loop && loopRunning(main, policy.kit_loop, now) ? policy.kit_loop.orchestrator_writes : null;
+  const confined = loopConfined || (agentType && (CONFINED_AGENTS[agentType] || (kitConfined && kitConfined.flatMap((p) => (p === '{scope}' ? activeScope(main) : [p])))));
   const allowedWrite = (rel) => confined.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p || glob.match(p, rel)));
   const readonlyAgent = agentType && (READONLY_AGENTS.has(agentType) || (policy.kit_agents && policy.kit_agents.readonly.includes(agentType)));
   for (const a of actions) {
@@ -717,6 +737,7 @@ function evaluate({ toolName, toolInput, cwd, sessionId, agentType, now = Date.n
       writes = true;
       if (confined && !(a.kind === 'write' && a.rel && allowedWrite(a.rel))) confinedViolation = confinedViolation || describe(a);
     }
+    if (loopConfined && inlineScript(a)) confinedViolation = confinedViolation || `${describe(a)} (inline code)`;
     if (a.quiet && rank(r.class) <= rank('read') && !r.rule) continue;
     findings.push({ action: describe(a), ...r });
     if (rank(r.class) > rank(worst.class)) worst = r;
@@ -729,7 +750,10 @@ function evaluate({ toolName, toolInput, cwd, sessionId, agentType, now = Date.n
     decision = 'deny';
     reason = `${agentType} is a read-only agent; this action changes state${worst.rule ? ` [${worst.rule}]` : ''}. Report what you found instead.`;
   }
-  if (confinedViolation) {
+  if (confinedViolation && loopConfined) {
+    decision = 'deny';
+    reason = `The ${policy.kit_loop.state_file} loop is running, so this session may write only ${loopConfined.join(', ')}; blocked: ${confinedViolation}. You orchestrate: hand it to the unit that owns it (re-run that unit with the problem in its prompt), never fix it inline. If the loop is really over, record its stopped step first.`;
+  } else if (confinedViolation) {
     decision = 'deny';
     reason = confined.length ? `${agentType} may only write ${confined.join(', ')}; blocked: ${confinedViolation}` : `${agentType} has no write scope (no active task scope — run sir kit scope <ID>); blocked: ${confinedViolation}`;
   }

@@ -275,6 +275,13 @@
         "resume": {
           "type": "string",
           "description": "How to continue, shown in the block reason."
+        },
+        "orchestrator_writes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "While the loop runs, the session orchestrating it (no agent) may write only these paths (globs); inline interpreter code is denied too. The loop's units do the work."
         }
       }
     }
