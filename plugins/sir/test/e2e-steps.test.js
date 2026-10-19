@@ -59,3 +59,18 @@ test('early stop: a session that ends while the loop is mid-run; not a planning 
   assert.equal(s({ done: true }), false);
   assert.equal(s({ idle: null }), false, 'a case without an idle condition');
 });
+
+test('resetAt: the reset time in a usage-limit message, as the next such instant in its time zone', () => {
+  const { resetAt } = require('../scripts/e2e-steps');
+  // 2026-10-18 20:52 UTC is 14:52 in Denver (MDT, UTC-6).
+  const now = Date.parse('2026-10-18T20:52:00Z');
+  assert.equal(resetAt("You've hit your session limit · resets 4:40pm (America/Denver)", now).toISOString(), '2026-10-18T22:40:00.000Z');
+  assert.equal(resetAt('limit · resets 9pm (America/Denver)', now).toISOString(), '2026-10-19T03:00:00.000Z');
+  // A time already past today is tomorrow's.
+  assert.equal(resetAt('resets 2:10pm (America/Denver)', now).toISOString(), '2026-10-19T20:10:00.000Z');
+  // A dated (weekly) reset.
+  assert.equal(resetAt('You have hit your weekly limit · resets Oct 21, 5am (America/Denver)', now).toISOString(), '2026-10-21T11:00:00.000Z');
+  assert.equal(resetAt('resets 12:30am (UTC)', now).toISOString(), '2026-10-19T00:30:00.000Z');
+  assert.equal(resetAt('usage limit reached', now), null, 'no time in the message');
+  assert.equal(resetAt('resets 4:40pm (Not/AZone)', now), null);
+});

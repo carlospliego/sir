@@ -7,10 +7,12 @@
 // drives a real headless session (`claude -p --plugin-dir <sir>`) in a throwaway repo, and
 // scores the same graders. Use `claude plugin eval` on Linux CI; use this locally.
 //
-//   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep] [--parallel N]
+//   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep] [--parallel N] [--auto-continue]
 //
 // --continue <workspace>: a case stopped by the account's usage limit is reported as interrupted
 // (not failed) with its workspace and position saved; this resumes it there after the reset.
+// --auto-continue: instead of stopping there, wait for the reset the limit message names (a few minutes
+// past it; every 30 minutes if it names none) and continue, up to --max-waits times (default 12).
 // --parallel N runs up to N cases at once (each in its own child runner and workspace).
 // Long cases stay within their time budget by resuming instead of one long session: frontmatter
 // `step_timeout_seconds` caps each headless session, and `resume: {prompt, until: {path, pattern},
@@ -33,7 +35,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
-const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop } = require('./e2e-steps');
+const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -53,7 +55,7 @@ const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[
 const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
 const CONTINUE = flag('continue', null) && fs.realpathSync(flag('continue', null));
 const statePath = (cwd) => path.join(cwd, '..', `${path.basename(cwd)}.state.json`);
-const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel'];
+const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel', '--max-waits'];
 const cases = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
 const parallel = Math.max(1, parseInt(flag('parallel', '1'), 10) || 1);
 
@@ -340,10 +342,37 @@ async function runParallel(jobs) {
   await Promise.all(Array.from({ length: Math.min(parallel, jobs.length) }, worker));
 }
 
+// --auto-continue: each case stopped by the usage limit waits for the reset, then continues in a
+// child runner (--continue <its workspace>); the child's result replaces the interrupted one.
+async function autoContinue() {
+  const { spawn } = require('child_process');
+  const drop = ['--parallel', '--json', '--runs', '--continue', '--auto-continue', '--max-waits'];
+  const pass = args.filter((a, i) => !cases.includes(a) && !drop.includes(a) && !drop.includes(args[i - 1]));
+  const maxWaits = parseInt(flag('max-waits', '12'), 10);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-e2e-wait-'));
+  await Promise.all(summary.map(async (res, i) => {
+    for (let n = 1; summary[i].interrupted && n <= maxWaits; n++) {
+      const at = resetAt(summary[i].interrupted);
+      // SIR_E2E_WAIT_MS overrides the wait (to test this loop with a stub claude).
+      const ms = process.env.SIR_E2E_WAIT_MS ? +process.env.SIR_E2E_WAIT_MS : at ? Math.max(60e3, at.getTime() - Date.now() + 3 * 60e3) : 30 * 60e3;
+      console.log(`\n⏳ ${res.name}: waiting ${Math.round(ms / 60e3)} min for the usage limit${at ? ` (resets ${at.toISOString()})` : ''}, then continuing (wait ${n}/${maxWaits})`);
+      await new Promise((r) => setTimeout(r, ms));
+      const out = path.join(tmp, `${res.name}-${res.run}-${n}.json`);
+      await new Promise((resolve) => spawn(process.execPath, [__filename, res.name, '--continue', summary[i].cwd, ...pass, '--json', out], { stdio: ['ignore', 'inherit', 'inherit'] }).on('close', resolve));
+      let rows = [];
+      try { rows = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { rows = [{ name: res.name, score: 0, error: 'runner crashed while continuing', cwd: summary[i].cwd }]; }
+      const r = rows[0];
+      // The child printed its own result.
+      summary[i] = { ...r, run: res.run, results: (r.graders || []).map((g) => ({ ...g, explanation: g.explanation || '' })) };
+    }
+  }));
+}
+
 async function main() {
   const jobs = cases.flatMap((c) => Array.from({ length: runs }, (_, i) => ({ name: c, run: i + 1 })));
   if (parallel > 1 && jobs.length > 1 && !REGRADE) await runParallel(jobs);
   else for (const j of jobs) { const res = runCase(j.name); res.run = j.run; summary.push(res); print(res); }
+  if (args.includes('--auto-continue') && !REGRADE) await autoContinue();
   finish();
 }
 

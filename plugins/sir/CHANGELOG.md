@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Added (from the 12-chapter live book run)
 - Kit `loop.orchestrator_writes`: while a kit loop is mid-run, the session orchestrating it (no agent) may write only those paths, and inline interpreter code (`python3 -`, `node -e`) is denied — the work belongs to the loop's units.
+- e2e `--auto-continue` (with `--max-waits`, default 12): a case stopped by the usage limit waits for the reset its message names (`resetAt`: "resets 4:40pm (America/Denver)", or a dated weekly reset), a few minutes past it, then continues itself in the same workspace.
 - `sir task drop <ID> --reason`: remove a never-started task (logged in `work/dropped.jsonl`; the id is never reused).
 
 ### Fixed
