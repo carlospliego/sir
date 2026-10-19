@@ -15,8 +15,6 @@ function parseArgs(argv) {
   const flags = {};
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    // Everything after a bare `--` is passed through untouched (e.g. `loop run -- --book x`).
-    if (a === '--') { flags['--'] = argv.slice(i + 1); break; }
     if (a.startsWith('--')) {
       const eq = a.indexOf('=');
       if (eq > 0) flags[a.slice(2, eq)] = a.slice(eq + 1);

@@ -1,7 +1,7 @@
 ---
 name: write
 description: Write a whole book, chapter by chapter, from its approved spec and outline, without stopping for approval until the end. Every chapter passes its gate (mechanical checks, independent verification of each beat with quoted evidence, a review panel, a bible update and a summary) before the next starts; each act passes an act review; the finished manuscript passes a final gate including an in-order continuity pass; then a reader panel (editors and target readers, each on its own model) reads it, its serious or corroborated notes are revised automatically, and the author gets the book with the panel report. Failures become bounded repairs; it stops early only when a repair cap is exhausted. Resumes from where it stopped. Use when the user says write the book, keep writing, draft the next chapters, or resume writing.
-argument-hint: "[--book <slug>] [--from CH-ID] [--until CH-ID] [--final-only] [--unattended]"
+argument-hint: "[--book <slug>] [--from CH-ID] [--until CH-ID] [--final-only]"
 allowed-tools: Read, Glob, Grep, Agent, Bash(node *sir.js *), Bash(node .sir/kits/book/bin/*), Bash(git status*), Bash(git log*), Bash(git rev-parse*)
 ---
 
@@ -17,14 +17,7 @@ Spawn **one** `sir-book:gate-runner` agent (foreground — wait for it; never en
 - `blocked` → show the reason and stop with `step: stopped`.
 - A hand-off that reports something left to fix (an outline conflict, a stray task, an unplanned thread) → **re-spawn a gate-runner for the same unit** with *"Finish: <what it reported>"* added to the prompt. Never fix it yourself: while the loop runs, the policy gate lets you write only `.sir/` (loop state) and denies inline scripts.
 
-## Through usage limits
-A long book outlasts the account's usage limit. Two ways to keep going without the author:
-- **In this session:** Claude Code's *Continue automatically at usage limit* (`/config`, setting `autoContinueAtUsageLimit`) waits in the open session and continues after the reset — at most twice in a row, only for a reset within 24 hours, and only while Claude Code stays open.
-- **Unattended (`--unattended`, or whenever the author asks to run it in the background):** `sir loop run --detach -- --book <slug>` (plus any other arguments). It drives this skill in headless sessions in the background until the loop is idle: on a usage limit it waits for the reset and resumes the same session, and a session that stops mid-loop is compacted and resumed. It keeps running after this session ends (the computer must stay awake). Tell the author: the log is `.sir/runs/autorun.log`, `sir loop status` shows where it is, and at the end (`awaiting-author`) they approve by resuming the session it names (`claude --resume <id>`) or by running `/sir-book:write` again. Then stop — the background run carries the loop, so do not run it here as well.
-When you start a book that will take more than a session's worth of usage and neither is set up, say so once, in one line, and continue.
-
 ## Step 0 — Preconditions and resume
-- `sir loop status`: if a background run is `running` and `driven_here` is false, do not start a second loop on the same book (when `driven_here` is true, you are that background run: carry on) — tell the author it is going (its step, and `waiting_until` if it is waiting for a reset) and stop.
 - `sir kit show` → `id: book`. `book outline-check --book <slug>` → `ok`. Every outline chapter has a `task`. Otherwise stop and send the user to `/sir-book:outline`.
 - `book use <slug>` and `sir git work-branch --name book/<slug>` — each book is written (and shipped) on its own branch.
 - `book loop get`: if a run for this book is in progress, say "resuming <slug> at chapter <n>, step <step>" and continue there without asking (re-run the unit that was in progress — it resumes from its files).

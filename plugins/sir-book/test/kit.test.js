@@ -213,11 +213,3 @@ test('continuity pass: every category the profile gives a specialist is one its 
   }
   assert.match(fs.readFileSync(path.join(KIT, 'review/specialists/continuity/continuity.md'), 'utf8'), /"events": \[.*"where".*"when".*"who"/s, 'the ledger records where, when and who of each event');
 });
-
-test('the write loop can be driven unattended: the kit names its command for `sir loop run`', () => {
-  const dir = bookRepo();
-  const yaml = require(path.join(KIT, 'lib', 'yaml'));
-  const loop = yaml.parse(fs.readFileSync(path.join(dir, '.sir/kits/book/kit.yaml'), 'utf8')).loop;
-  assert.equal(loop.command, '/sir-book:write');
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'skills/write/SKILL.md'), 'utf8'), /sir loop run --detach -- --book <slug>[\s\S]*driven_here/);
-});
