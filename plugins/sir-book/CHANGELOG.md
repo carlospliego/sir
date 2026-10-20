@@ -15,6 +15,7 @@ All notable changes to this plugin are documented here. Format: [Keep a Changelo
 - A revision task's AC is that a reader can no longer infer the break: a revision renamed "old Petra Lunn" to "an old woman" on the same step, still alive.
 - Running long is a warning, not an error: a chapter over its range or a manuscript over its target +15% is reported, never repaired (the drafter never cuts what the story needs to fit a count). Too short stays an error.
 - Continuity proof standard (continuity pass and chapter review): a difference a careful reader would stop at is a break unless a line in the book settles it.
+- `/sir-book:write`: the author's approval runs `/sir-book:compile` (it only suggested it), and a resume at `awaiting-author` takes the author's message as the answer instead of asking again (14 compacted resumes re-asked; `evals/write-approve-compiles`).
 
 ### Added
 - Model tiers for the book's agents (kit.yaml `models`): the drafter, bible keeper, summarizer and continuity reader are `implement`; the gate runner is `orchestrate`. Book skills pass each agent's routed model and effort when spawning it.

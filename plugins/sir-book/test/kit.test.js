@@ -262,3 +262,11 @@ test('book conventions: every spawn passes the model and effort sir models route
   assert.match(c, /sir models route/);
   assert.match(c, /`effort`/);
 });
+
+test('write: the author\'s approval compiles the book, and a resume at awaiting-author takes the message as the answer', () => {
+  // book-e2e-long rerun 3: the skill said "approve → suggest /sir-book:compile"; 14 compacted resumes re-asked instead.
+  const w = fs.readFileSync(path.join(__dirname, '..', 'skills', 'write', 'SKILL.md'), 'utf8');
+  assert.match(w, /\*approve\* → run `\/sir-book:compile`/);
+  assert.doesNotMatch(w, /\*approve\* → suggest/);
+  assert.match(w, /`awaiting-author`.*the question was already asked/);
+});

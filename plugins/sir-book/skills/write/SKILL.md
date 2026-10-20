@@ -2,7 +2,7 @@
 name: write
 description: Write a whole book, chapter by chapter, from its approved spec and outline, without stopping for approval until the end. Every chapter passes its gate (mechanical checks, independent verification of each beat with quoted evidence, a review panel, a bible update and a summary) before the next starts; each act passes an act review; the finished manuscript passes a final gate including an in-order continuity pass; then a reader panel (editors and target readers, each on its own model) reads it, its serious or corroborated notes are revised automatically, and the author gets the book with the panel report. Failures become bounded repairs; it stops early only when a repair cap is exhausted. Resumes from where it stopped. Use when the user says write the book, keep writing, draft the next chapters, or resume writing.
 argument-hint: "[--book <slug>] [--from CH-ID] [--until CH-ID] [--final-only]"
-allowed-tools: Read, Glob, Grep, Agent, Bash(node *sir.js *), Bash(node .sir/kits/book/bin/*), Bash(git status*), Bash(git log*), Bash(git rev-parse*)
+allowed-tools: Read, Glob, Grep, Agent, Skill, Bash(node *sir.js *), Bash(node .sir/kits/book/bin/*), Bash(git status*), Bash(git log*), Bash(git rev-parse*)
 ---
 
 # /sir-book:write — the write loop
@@ -23,7 +23,7 @@ A long book outlasts the account's usage limit. When you start a book, tell the 
 ## Step 0 — Preconditions and resume
 - `sir kit show` → `id: book`. `book outline-check --book <slug>` → `ok`. Every outline chapter has a `task`. Otherwise stop and send the user to `/sir-book:outline`.
 - `book use <slug>` and `sir git work-branch --name book/<slug>` — each book is written (and shipped) on its own branch.
-- `book loop get`: if a run for this book is in progress, say "resuming <slug> at chapter <n>, step <step>" and continue there without asking (re-run the unit that was in progress — it resumes from its files).
+- `book loop get`: if a run for this book is in progress, say "resuming <slug> at chapter <n>, step <step>" and continue there without asking (re-run the unit that was in progress — it resumes from its files). At `awaiting-author` the question was already asked: the author's message is the answer — approve (or an answer given in advance, "my answer is approve") → Step 4's *approve*; changes → its *changes*; never present the book and ask again.
 - Otherwise `book loop set --json '{"book": "<slug>", "step": "start", "chapter": 1, "gates": {}}'` (a loop for another book is archived).
 
 ## Step 1 — Chapters, in outline order
@@ -40,7 +40,7 @@ Every act in `book acts-pending --book <slug>` gets its act unit first — the f
 
 ## Step 4 — The author's approval
 `book receipt --book <slug>` → present: title, words vs target, chapters (verified ✓), gates passed (chapter / act / final / continuity / panel), what was revised along the way (from the hand-offs' `revisions`), the panel report path with its top remaining notes (one line each), and warnings still open.
-`book loop set --json '{"step": "awaiting-author"}'`, then ask once: **"Approve the manuscript?"** — *approve* → suggest `/sir-book:compile` then `/sir:ship`; *changes* (e.g. "apply notes 3 and 5 from the panel report") → `book loop set --json '{"step": "final-gate"}'` and run unit `final` with the requested changes listed in its prompt as revisions to make first.
+`book loop set --json '{"step": "awaiting-author"}'`, then ask once: **"Approve the manuscript?"** — *approve* → run `/sir-book:compile` (the approval is the request to compile; never only suggest it), then suggest `/sir:ship`; *changes* (e.g. "apply notes 3 and 5 from the panel report") → `book loop set --json '{"step": "final-gate"}'` and run unit `final` with the requested changes listed in its prompt as revisions to make first.
 
 ## Guardrails
 - **Never end your turn mid-loop** — not to wait for agents, not to "let the user resume". The only stops are: an exhaustion report (`step: stopped`), and the author's approval (`step: awaiting-author` after Step 4's question). The Stop hook blocks any other stop.
