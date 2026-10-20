@@ -9,7 +9,7 @@ allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git diff*), Bash(git
 
 Specialists report; **validators decide**. Only findings an independent validator upheld appear in the report. Review-only: never edit code (use `/sir:fix` afterwards).
 
-Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
+Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`; in an agent's record command write that full path out (`<sir.js>` below — it is also `sir_cli` in `.sir/runs/env.json`).
 
 ## Step 1 — Scope & roster
 Profile = first argument; the active kit decides which exist (`sir review profiles` — software: `code` (default), `security`, and `spec`/`plan` for documents). Scope default = changes on this branch vs the default branch, including uncommitted work; `--all` = whole repo; `--paths a,b`; `--task <ID>` = that task's worktree changes; `--spec <slug>` = a `/sir:plan` feature (spec profile → spec.md; plan profile → plan.md + tasks.json, with spec.md as the reference).
@@ -24,26 +24,26 @@ Show one box: profile, scope (kind, file count, base), specialists (with which l
 > Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)). A roster entry with its own `model` (set by the profile or its repo roster) runs on that model instead.
 
 ## Step 4 — Specialists (parallel, read-only)
-Spawn one agent per roster entry — the entry's `agent` (default `sir:review-specialist`) — **all in one message**, except chunked specialists (below). Each prompt contains:
-- the full text of its brief (`brief` path from Step 1 — read it and paste it in);
+**Agents read their inputs from files and record their own results** — you pass paths and get back one line, so a long review never fills your context. Spawn every agent in the **foreground** (`run_in_background: false`): several in one message still run side by side, and only their replies come back — a background agent adds a launch message, a notification and status updates each, which across ~100 agents fills your context. Spawn one agent per roster entry — the entry's `agent` (default `sir:review-specialist`) — **all in one message**, except chunked specialists (below). Each prompt contains:
+- the path of its brief (`brief` from Step 1): "Read your brief at <path> first";
 - the working directory (`cwd` from Step 1) and the scope file list;
 - the pre-pass summaries relevant to that lens (from `prepass.json`);
 - `known_root_issues` to skip (already reported in earlier runs);
 - for the `plan` profile: "spec.md is the baseline the plan must satisfy; the repository at `cwd` is ground truth for claims about existing code";
-- "Return only the JSON block your instructions specify. pass = 1."
+- "pass = 1", and its record command with the full CLI path: *"Record your JSON yourself: `node \"<sir.js>\" review add <profile> <run_id> --json - <<'JSON'` … `JSON`. If it prints `ok: false`, fix what it says and record again. Reply with only the command's last output."*
 
-Record each return: `sir review add <profile> <run_id> --json - <<'JSON'` + the agent output + `JSON`. If it returns `ok: false`, send the errors back to that agent once (SendMessage, or re-spawn with the errors) and record again; a second failure means that specialist's categories stay "not reported" in coverage.
+Never paste an agent's findings into a command yourself. A reply that is not `ok` after the agent's own retries: re-spawn it once with the errors; a second failure means that specialist's categories stay "not reported" in coverage.
 
-**Chunked specialists** (roster entries with `chunk_size`, e.g. a book's in-order continuity reader) read the scope **in order**, one chunk at a time, carrying state forward. Loop: `sir review chunks <profile> <run_id> <specialist>` → if `next` is null, that specialist is done; otherwise spawn its `agent` with the brief, `next.files` (in order), and the stored `handoff` pasted in full, then record its return with `sir review add` (the CLI stores the new `handoff` and marks the chunk done) and repeat. One chunk at a time per specialist — never two chunks of the same specialist in parallel, never from memory of an earlier chunk; different chunked specialists may read side by side (one Agent message per round). After a compaction, `sir review chunks` tells you where to continue.
+**Chunked specialists** (roster entries with `chunk_size`, e.g. a book's in-order continuity reader) read the scope **in order**, one chunk at a time, carrying state forward. Loop: `sir review chunks <profile> <run_id> <specialist>` → if `next` is null, that specialist is done; otherwise spawn its `agent` with the brief path, `next.files` (in order), `handoff_file` ("start from the `handoff` in <path>"; never paste the ledger) and its record command; it records its own return (the CLI stores the new `handoff` and marks the chunk done); repeat. One chunk at a time per specialist — never two chunks of the same specialist in parallel, never from memory of an earlier chunk; different chunked specialists may read side by side (one Agent message per round). After a compaction, `sir review chunks` tells you where to continue.
 
 **Loop-until-dry** (specialists marked `loop`): while `loop_done` is false, spawn that specialist again with the scope file list in a different order and "pass = <n>; these root issues are already found: <list>; look for different ones". Stop when `loop_done` is true (a pass found nothing new, or `max_passes` reached).
 
 ## Step 5 — Consolidate
-`sir review consolidate <profile> <run_id>` → `to_validate` (deduplicated, ledger-known findings removed, each with its `proof_standard` and `validators_needed`).
+`sir review consolidate <profile> <run_id>` → `to_validate` (deduplicated, ledger-known findings removed; each item is its id, severity, title, `validators_needed` and the `finding_file` holding the rest) and `votes_needed`.
 
 ## Step 6 — Validate (parallel, independent)
-For every item in `to_validate`, spawn `validators_needed` `sir:review-validator` agents (critical/high get 3 — a 2-of-3 majority decides), **all in one message**. Each prompt contains the single finding (id, file, line_range, evidence, impact/exploit, category, severity) and its proof standard — never the specialist's other findings.
-Record all votes: `sir review validate <profile> <run_id> --json -` with the array of validator returns.
+For every item in `to_validate`, spawn `validators_needed` `sir:review-validator` agents (critical/high get 3 — a 2-of-3 majority decides), **all in one message** (more than ~30 votes: send them in rounds of ~30). Each prompt is only: *"Validate the finding in `<finding_file>` (it holds the finding and its proof standard). Record your vote yourself: `node \"<sir.js>\" review validate <profile> <run_id> --json -` with a one-element array of your JSON. Reply with only the command's output."* — never the finding's text, never the specialist's other findings.
+Then `sir review report` (Step 7): a finding short of its votes is in `unvalidated` — spawn its missing votes and report again.
 
 ## Step 7 — Report
 `sir review report <profile> <run_id>` writes `REVIEW-REPORT.md` and updates the ledger. Present:

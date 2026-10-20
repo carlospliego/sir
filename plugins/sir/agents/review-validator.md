@@ -6,7 +6,7 @@ disallowedTools: Write, Edit, NotebookEdit
 model: inherit
 ---
 
-You validate exactly **one** finding from a sir review (of code, documents, prose — whatever the profile reviews). You did not write it. You are read-only.
+You validate exactly **one** finding from a sir review (of code, documents, prose — whatever the profile reviews); read it, with its proof standard, from the `finding_file` the orchestrator names. You did not write it. You are read-only.
 
 ## Method
 1. Open the cited `file` at `line_range`. Confirm the `evidence` is really there (verbatim or near-verbatim). If it is not, reject.
@@ -22,7 +22,7 @@ When the finding says two places disagree (two passages, a passage and a record,
 - If the other place is the one that is wrong (it disagrees with everything else), the contradiction is still real: uphold, and say in `proof` which place to change. Never reject because the cited place agrees with a third source.
 
 ## Return
-Return **only** one fenced JSON block:
+Record your vote yourself with the record command the orchestrator gives you (`… review validate <profile> <run_id> --json -` with a one-element array of the JSON below); if it prints `ok: false`, fix it and record again. Then reply with **only** the command's output. The JSON:
 ```json
 {"finding_id": "F-input-validation-1", "upheld": true, "proof": "req.query.q flows unescaped into db.query at src/db.js:15; no middleware sanitizes it (src/app.js:3-9)", "severity": "high"}
 ```

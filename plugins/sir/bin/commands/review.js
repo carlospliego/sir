@@ -61,6 +61,11 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     out(review.chunks({ runsRoot: c.runs, profileId: args[0], id: args[1] || review.latestRun(c.runs, args[0]), specialist: args[2] }));
   });
 
+  cmd('review seed', 'Set a chunked specialist starting handoff before its first chunk: review seed <profile> <run_id> <specialist> --json -', (args, flags) => {
+    const c = ctxOf(cwdOf(flags));
+    out(review.seed({ runsRoot: c.runs, profileId: args[0], id: args[1], specialist: args[2], handoff: parseJsonInput(flags, readInput) }));
+  });
+
   cmd('review prepass', 'Run available deterministic tools for a run: review prepass <profile> <run_id>', (args, flags) => {
     const c = ctxOf(cwdOf(flags));
     out(review.prepass({ runsRoot: c.runs, profileId: args[0], id: args[1] || review.latestRun(c.runs, args[0]) }));

@@ -11,6 +11,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 - Review profiles take `revise_on` (default `block_on`): `sir review report` returns a `revise` list — what a gate revises — beside `blocking`, what makes it review again.
 
+- `/sir:review` keeps its orchestrator's context small: specialists and validators read their inputs from files (the brief, a chunked specialist's `handoff_file`, each finding's `finding_file` from `consolidate`) and record their own results (`review add`, `review validate`), replying with one line. A 12-chapter continuity pass with four readers and ~90 votes peaked at 265k tokens and once stopped before validating. Votes are appended (validators record side by side; read-modify-write lost 14 of 24), and a finding short of its votes is `unvalidated`, never decided on fewer. `sir review seed` sets a chunked specialist's starting handoff (a series' previous book).
+
 - `sir models route` routes the active kit's own agents: its producer gets `implement` unless the kit names a role, and kit.yaml `models: {implement|check|orchestrate: [...]}` gives the rest (models.implement never reached the book's drafter).
 - Effort per role (config `effort: {orchestrate|implement|check: low…max}`): `sir models route` returns `effort` per agent and spawns pass it (the session's effort never reached agents).
 - e2e `--effort <level>`, `--efforts implement=max,check=max`, `--models implement=opus,check=opus` (written into the case repo's config), `--label` and `--log <file>` (one JSON line per run: the settings, cost, time, sessions, context peak, grades), for comparing models and effort.

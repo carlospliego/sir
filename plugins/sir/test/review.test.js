@@ -95,7 +95,12 @@ test('consolidate → validate → report: only upheld findings, majority vote, 
   assert.equal(c.to_validate.length, 3);
   const sql = c.to_validate.find((t) => t.title.startsWith('Search'));
   assert.equal(sql.validators_needed, 3);
-  assert.match(sql.proof_standard, /exploit path/);
+  // The finding and its proof standard are in a file the validator reads; the listing stays small.
+  assert.equal(sql.proof_standard, undefined);
+  const sqlFile = JSON.parse(fs.readFileSync(path.join(dir, sql.finding_file), 'utf8'));
+  assert.match(sqlFile.proof_standard, /exploit path/);
+  assert.equal(sqlFile.evidence, finding().evidence);
+  assert.equal(c.votes_needed, 3 + 3 + 1);
   const ids = Object.fromEntries(c.to_validate.map((t) => [t.title, t.id]));
   const votes = [
     { finding_id: ids['Search builds SQL from input'], upheld: true, proof: 'q reaches db.query unescaped (src/db.js:2)' },
@@ -105,8 +110,14 @@ test('consolidate → validate → report: only upheld findings, majority vote, 
     { finding_id: ids['Delete without owner check'], upheld: false, proof: 'no delete route exists' },
   ];
   assert.equal(cli(dir, ['review', 'validate', 'security', m.run_id, '--json', JSON.stringify(votes)]).code, 0);
+  // Two of its three votes: short, so unvalidated (a validator that crashed or never recorded is re-run, never decided without).
+  assert.ok(cli(dir, ['review', 'report', 'security', m.run_id]).json.unvalidated.includes(ids['Delete without owner check']));
+  assert.equal(cli(dir, ['review', 'validate', 'security', m.run_id, '--json', JSON.stringify([{ finding_id: ids['Delete without owner check'], upheld: false, proof: 'not in the file' }])]).code, 0);
   const rep = cli(dir, ['review', 'report', 'security', m.run_id]).json;
   assert.equal(rep.upheld, 1);
+  // Consolidating again after the run's own report (to re-check votes) keeps its findings: the ledger hides only earlier runs'.
+  assert.equal(cli(dir, ['review', 'consolidate', 'security', m.run_id]).json.to_validate.length, 3);
+  assert.equal(cli(dir, ['review', 'report', 'security', m.run_id]).json.upheld, 1);
   assert.equal(rep.rejected, 1);
   assert.equal(rep.unvalidated.length, 1, 'low finding with no votes is excluded, not listed');
   assert.equal(rep.recommendation, 'block');
@@ -148,4 +159,21 @@ test('regression: two runs started in the same second never share a run director
   const b = run(dir);
   assert.notEqual(a.run_id, b.run_id);
   assert.equal(review.latestRun(require('../lib/repo').runsDir(dir), 'security'), b.run_id);
+});
+
+test('validators record their own votes side by side: every vote is kept', async () => {
+  // The orchestrator no longer relays votes, so many validators append to one run at once.
+  const dir = repoWithCode();
+  const m = run(dir);
+  const { spawn } = require('child_process');
+  const bin = path.join(__dirname, '..', 'bin', 'sir.js');
+  const vote = (i) => new Promise((resolve) => {
+    const ch = spawn(process.execPath, [bin, 'review', 'validate', 'security', m.run_id, '--json', '-'], { cwd: dir, stdio: ['pipe', 'ignore', 'ignore'] });
+    ch.on('close', resolve);
+    ch.stdin.end(JSON.stringify([{ finding_id: `F-x-${i}`, upheld: i % 2 === 0, proof: `proof ${i} `.repeat(200), severity: 'low' }]));
+  });
+  await Promise.all(Array.from({ length: 24 }, (_, i) => vote(i)));
+  const rows = fs.readFileSync(path.join(dir, '.sir', 'runs', 'review', 'security', m.run_id, 'validation.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(rows.length, 24);
+  assert.deepEqual(new Set(rows.map((r) => r.finding_id)).size, 24);
 });
