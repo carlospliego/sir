@@ -38,7 +38,7 @@ For each validated finding (or panel note) to fix: `sir task add --title "Revise
 ## Unit: `final`
 1. `book use <slug>`, then `sir checks run final` — the mechanical pass over the whole book.
 2. `sir:review manuscript --paths books/<slug>/manuscript,books/<slug>/summaries,books/<slug>/bible,books/<slug>/outline.yaml,books/<slug>/spec.md,author --yes`.
-3. `sir:review continuity --paths books/<slug>/manuscript --yes` — in order, chunk by chunk, carrying the ledger. For a series book, the first chunk's handoff is `book series ledger start --book <slug>` → `ledger`.
+3. `sir:review continuity --paths books/<slug>/manuscript --yes` — in order, chunk by chunk, carrying the ledger. For a series book, record the previous book's ledger as each in-order reader's starting `handoff` before its first chunk: `book series ledger start --book <slug>` → `ledger`, then `sir review seed continuity <run_id> <specialist> --json -` with it, for `continuity`, `timeline` and `objects`.
 4. Run 1, 2 and 3 every round, even when an earlier step already blocks: collect every blocking finding first, so one round of revisions fixes them together. Every finding in the `revise` list of 2 or 3 → a revision task. Any error from 1, or any finding in the `blocking` list of 2 or 3 → after the revisions, **re-run 1–3 in full** (a fix can break another chapter). At most the repair cap rounds; then `stopped` with an exhaustion report.
 5. Clean (or only `revise` findings, now revised) → for a series book `book series ledger save --book <slug>`; `passed`.
 

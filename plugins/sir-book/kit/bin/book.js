@@ -20,7 +20,9 @@
 //   book.js loop get | loop set --json '{...}'   /sir-book:write loop state (.sir/runs/book/loop.json)
 //   book.js acts-pending                acts fully drafted whose act gate has not passed yet
 //   book.js compile                     manuscript/book.md (+ epub/docx when pandoc is available)
-//   book.js receipt [--md]              book receipt: words, chapters, gates, open threads
+//   book.js receipt [--md]              book receipt: words, chapters, gates, open threads, quality
+//   book.js quality record --json '[{prose, character, plot, pacing, continuity, spec_fidelity, reasons}, …]'
+//                                       the blind judges' scores of the compiled book (median kept; informational)
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -312,6 +314,27 @@ function actsPending() {
   return { book: b.slug, pending: pending.map((a) => ({ act: a.n, title: a.title || null, chapters: a.chapters, files: a.chapters.map((n) => book.chapterFile(book.findChapter(b, n))) })) };
 }
 
+// Left in the text by a draft or a tool, never meant for a reader.
+const MARKERS = [[/\bTODO\b/, 'TODO'], [/\bFIXME\b/, 'FIXME'], [/\bTK\b/, 'TK'], [/<!--/, '<!--'], [/\{\{|\}\}/, '{{ }}'], [/\[\[|\]\]/, '[[ ]]'], [/^\`\`\`/m, 'a code fence'], [/SIR_BOOK_EOF/, 'a heredoc marker']];
+
+// The compiled file holds every chapter in order, with the chapters' own words, and nothing left for an editor.
+function checkCompiled(b, md) {
+  const errors = [];
+  const body = md.replace(/^---\n[\s\S]*?\n---\n/, '');
+  let at = 0;
+  let words = 0;
+  for (const c of b.chapters) {
+    const t = book.chapterText(b, c).trim();
+    const i = body.indexOf(t, at);
+    if (i < 0) errors.push(`chapter ${c.n} is missing from book.md or out of order`); else at = i + t.length;
+    words += book.words(t).length;
+    const name = path.basename(book.chapterFile(c));
+    for (const [re, what] of MARKERS) if (re.test(t)) errors.push(`${name}: ${what} left in the text`);
+  }
+  if (book.words(body).length !== words) errors.push(`book.md has ${book.words(body).length} words, the chapters ${words}`);
+  return { ok: !errors.length, errors, words };
+}
+
 function compile() {
   const b = loadBook();
   const missing = b.chapters.filter((c) => book.chapterText(b, c) == null).map((c) => c.n);
@@ -332,7 +355,26 @@ function compile() {
       if (r.status === 0) formats[ext] = target; else skipped[ext] = (r.stderr || '').trim().split('\n')[0];
     }
   } else { skipped.epub = skipped.docx = 'pandoc is not installed'; }
-  return { book: b.slug, title, chapters: b.chapters.length, words: book.words(md).length, formats, skipped };
+  const check = checkCompiled(b, md);
+  return { book: b.slug, title, chapters: b.chapters.length, words: check.words, formats, skipped, check: { ok: check.ok, errors: check.errors } };
+}
+
+const QUALITY = ['prose', 'character', 'plot', 'pacing', 'continuity', 'spec_fidelity'];
+const qualityFile = (b) => rel(b.dir, 'feedback', 'quality.json');
+const median = (xs) => { const s = [...xs].sort((a, c) => a - c); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+
+// Quality: the median of the quality judges' blind scores of the compiled book, with the words it scored
+// (so a later edit marks it stale). Informational: it never gates or revises anything.
+function qualityRecord(judgments) {
+  const b = loadBook();
+  if (!Array.isArray(judgments) || !judgments.length) throw new Error('--json takes the judges\' returns, an array');
+  for (const j of judgments) for (const d of QUALITY) if (!Number.isInteger(j[d]) || j[d] < 1 || j[d] > 10) throw new Error(`${d} must be a whole number from 1 to 10 (got ${JSON.stringify(j[d])})`);
+  const m = Object.fromEntries(QUALITY.map((d) => [d, median(judgments.map((j) => j[d]))]));
+  const words = receipt().words;
+  const rec = { book: b.slug, at: new Date().toISOString(), words, judges: judgments.length, median: m, reasons: judgments.map((j) => String(j.reasons || '')) };
+  fs.mkdirSync(path.dirname(qualityFile(b)), { recursive: true });
+  fs.writeFileSync(qualityFile(b), JSON.stringify(rec, null, 2) + '\n');
+  return rec;
 }
 
 function receiptMd(r) {
@@ -340,7 +382,14 @@ function receiptMd(r) {
   for (const c of r.chapters) L.push(`| ${c.n} | ${c.title}${c.task ? ` (${c.task})` : ''} | ${c.words} | ${c.verified || '✗'} | ${c.summary ? '✓' : '✗'} |`);
   const g = Object.entries(r.gates || {});
   if (g.length) L.push('', `Gates: ${g.map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+  if (r.quality) L.push('', `Quality (informational, blind editor's rubric, median of ${r.quality.judges}, 1–10${r.quality.stale ? '; scored before the last edit' : ''}): ${QUALITY.map((d) => `${d.replace('_', ' ')} ${r.quality.median[d]}`).join(' · ')}`);
   return L.join('\n') + '\n';
+}
+
+function quality(b, words) {
+  if (!fs.existsSync(qualityFile(b))) return null;
+  const q = JSON.parse(fs.readFileSync(qualityFile(b), 'utf8'));
+  return { median: q.median, judges: q.judges, at: q.at, stale: q.words !== words };
 }
 
 function receipt() {
@@ -366,6 +415,7 @@ function receipt() {
     mechanical: { errors: final.filter((f) => f.severity === 'error').length, warnings: final.filter((f) => f.severity === 'warn').length },
     open_threads: b.bible.threads.filter((t) => t.paid == null).map((t) => t.id),
     gates: loop && (!loop.book || loop.book === b.slug) ? (loop.gates || {}) : {},
+    quality: quality(b, chapters.reduce((s, c) => s + c.words, 0)),
   };
 }
 
@@ -393,7 +443,8 @@ try {
   else if (cmd === 'compile') out(compile());
   else if (cmd === 'receipt' && args.includes('--md')) process.stdout.write(receiptMd(receipt()));
   else if (cmd === 'receipt') out(receipt());
-  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | author-show | author-check [--live] | accept-author | review-findings <profile> | panel roster|plan|report | series ledger save|start | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt');
+  else if (cmd === 'quality' && sub === 'record') out(qualityRecord(json()));
+  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | author-show | author-check [--live] | accept-author | review-findings <profile> | panel roster|plan|report | series ledger save|start | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt | quality record --json');
 } catch (e) {
   out({ error: e.message });
   process.exitCode = 1;

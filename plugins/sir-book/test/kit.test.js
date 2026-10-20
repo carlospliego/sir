@@ -179,9 +179,7 @@ test('the core runs the book kit\'s reader panel: roster from author/, a model p
   const r = cli(dir, ['review', 'init', 'panel', '--paths', `${B}/manuscript`]).json;
   assert.ok(r.run_id, JSON.stringify(r));
   assert.deepEqual(r.specialists.map((s) => [s.id, s.model, s.agent]), [
-    ['developmental-editor', 'opus', 'sir-book:panel-reader'], ['line-editor', 'sonnet', 'sir-book:panel-reader'], ['copy-editor', 'haiku', 'sir-book:panel-reader'],
-    ['genre-specialist', 'opus', 'sir-book:panel-reader'], ['sensitivity-reader', 'opus', 'sir-book:panel-reader'], ['acquisitions-editor', 'sonnet', 'sir-book:panel-reader'],
-    ['reader-margaret', 'sonnet', 'sir-book:panel-reader']]);
+    ['developmental-editor', 'opus', 'sir-book:panel-reader'], ['line-editor', 'opus', 'sir-book:panel-reader'], ['reader-margaret', 'opus', 'sir-book:panel-reader']]);
   assert.ok(r.specialists.every((s) => s.chunk_size === 6 && fs.existsSync(s.brief)));
   const ev = (rel) => policy.evaluate({ toolName: 'Write', toolInput: { file_path: path.join(dir, rel) }, cwd: dir, agentType: 'sir-book:panel-reader' }).decision;
   assert.equal(ev(`${B}/manuscript/ch-01.md`), 'deny', 'panel readers are read-only');
@@ -246,15 +244,22 @@ test('drafter: running long is never repaired by cutting what the story needs', 
   assert.match(d, /never cut a beat or a scene the story needs to fit the count/);
 });
 
-test('models: the book routes its writer and its other agents by tier, so models.implement reaches the drafter', () => {
+test('models: the book routes its writers to implement and its readers to check, so models.implement reaches the drafter and check effort reaches every reader', () => {
   const dir = bookRepo();
-  fs.writeFileSync(path.join(dir, '.sir', 'config.yaml'), fs.readFileSync(path.join(dir, '.sir', 'config.yaml'), 'utf8') + 'models:\n  implement: opus\n  check: sonnet\n  orchestrate: inherit\n');
-  const a = cli(dir, ['models', 'route']).json.agents;
+  fs.writeFileSync(path.join(dir, '.sir', 'config.yaml'), fs.readFileSync(path.join(dir, '.sir', 'config.yaml'), 'utf8') + 'models:\n  implement: opus\n  check: sonnet\n  orchestrate: inherit\neffort:\n  implement: high\n  check: max\n');
+  const r = cli(dir, ['models', 'route']).json;
+  const a = r.agents;
   assert.equal(a['sir-book:drafter'], 'opus');
-  assert.equal(a['sir-book:continuity-reader'], 'opus');
+  // Bible and summaries are bookkeeping, not prose: they follow the orchestrate tier, not the writer's.
+  assert.equal(a['sir-book:bible-keeper'], null);
+  assert.equal(a['sir-book:summarizer'], null);
+  assert.equal(a['sir-book:continuity-reader'], 'sonnet');
+  assert.deepEqual([r.effort['sir-book:drafter'], r.effort['sir-book:continuity-reader'], r.effort['sir-book:panel-reader'], r.effort['sir:review-validator']], ['high', 'max', 'max', 'max']);
   assert.equal(a['sir-book:gate-runner'], null);
   assert.equal(a['sir:review-validator'], 'sonnet');
-  assert.equal(a['sir-book:panel-reader'], undefined, 'panel readers keep each persona\'s model');
+  // Panel readers get the check effort; each persona keeps its own model (a roster entry's model wins).
+  assert.equal(a['sir-book:panel-reader'], 'sonnet');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'sir', 'skills', 'review', 'SKILL.md'), 'utf8'), /A roster entry with its own `model`.*runs on that model instead/);
 });
 
 test('book conventions: every spawn passes the model and effort sir models route gives that agent', () => {
@@ -269,4 +274,70 @@ test('write: the author\'s approval compiles the book, and a resume at awaiting-
   assert.match(w, /\*approve\* → run `\/sir-book:compile`/);
   assert.doesNotMatch(w, /\*approve\* → suggest/);
   assert.match(w, /`awaiting-author`.*the question was already asked/);
+});
+
+test('continuity pass: separate in-order readers for knowledge, time and objects, each reading the whole book', () => {
+  // One reader checking everything missed most of the breaks later rounds caught (evals-live/continuity-recall-real).
+  const yaml = require(path.join(KIT, 'lib', 'yaml'));
+  const prof = yaml.parse(fs.readFileSync(path.join(KIT, 'review/profiles/continuity.yaml'), 'utf8'));
+  const by = Object.fromEntries(prof.specialists.map((s) => [s.id, s]));
+  assert.deepEqual(Object.keys(by), ['continuity', 'timeline', 'objects', 'seams']);
+  assert.ok(by.timeline.categories.includes('timeline-slip') && !by.continuity.categories.includes('timeline-slip'));
+  assert.ok(by.objects.categories.includes('object-continuity') && by.objects.categories.includes('location-jump'));
+  for (const id of ['continuity', 'timeline', 'objects']) {
+    assert.equal(by[id].chunk_size, 2, `${id} reads in order, two chapters at a time (four missed more)`);
+    assert.match(by[id].proof, /Rejected only when a line in the book settles it/, id);
+    assert.deepEqual(prof.lite.includes(id), true, `${id} runs in lite mode too`);
+  }
+  const t = fs.readFileSync(path.join(KIT, 'review/specialists/continuity/timeline.md'), 'utf8');
+  assert.match(t, /never assume a scene is the same day as the last one/);
+  assert.match(t, /Sequences/);
+  const o = fs.readFileSync(path.join(KIT, 'review/specialists/continuity/objects.md'), 'utf8');
+  assert.match(o, /sightline/);
+  assert.match(fs.readFileSync(path.join(KIT, 'review/specialists/continuity/continuity.md'), 'utf8'), /how they learned/);
+});
+
+test('write: the finished book is always presented before the approval is taken, even with the answer given in advance', () => {
+  // With "my answer is approve" up front, a session compiled without presenting the book (reader-panel).
+  const w = fs.readFileSync(path.join(__dirname, '..', 'skills', 'write', 'SKILL.md'), 'utf8');
+  assert.match(w, /Always present it, even when the author gave the answer in advance/);
+  assert.match(w, /Your last message is the presentation, with the compile result added/);
+});
+
+test('chapter gate: every upheld finding is repaired before the chapter passes; only high and up re-run the review', () => {
+  // Blocking on high only, rerun 3's chapter gates upheld 57 medium and low continuity breaks and fixed none.
+  const yaml = require(path.join(KIT, 'lib', 'yaml'));
+  const prof = yaml.parse(fs.readFileSync(path.join(KIT, 'review/profiles/chapter.yaml'), 'utf8'));
+  assert.deepEqual(prof.block_on, ['critical', 'high']);
+  assert.deepEqual(prof.revise_on, ['critical', 'high', 'medium', 'low']);
+  const doSkill = fs.readFileSync(path.join(__dirname, '..', '..', 'sir', 'skills', 'do', 'SKILL.md'), 'utf8');
+  assert.match(doSkill, /`revise` list that are not blocking.*repaired in the same Step 8 round/s);
+  const v = fs.readFileSync(path.join(__dirname, '..', '..', 'sir', 'agents', 'ac-verifier.md'), 'utf8');
+  assert.match(v, /no longer contradicts.*a renamed or reworded stand-in.*is a FAIL/s);
+});
+
+test('compile: the skill reports the compiled-file check and records a blind quality score that never gates', () => {
+  const c = fs.readFileSync(path.join(__dirname, '..', 'skills', 'compile', 'SKILL.md'), 'utf8');
+  assert.match(c, /`check\.ok` is false.*do not suggest `\/sir:ship`/s);
+  assert.match(c, /quality-judge.*book quality record.*never gates or revises/s);
+});
+
+test('lean review: the chapter review keeps only checks with a right answer; the default panel is two editors and the target readers', () => {
+  // Character, pacing and cold-reader notes were taste: never blocking, never acted on. The panel reads for them.
+  const yaml = require(path.join(KIT, 'lib', 'yaml'));
+  const prof = yaml.parse(fs.readFileSync(path.join(KIT, 'review/profiles/chapter.yaml'), 'utf8'));
+  assert.deepEqual(prof.specialists.map((s) => s.id), ['continuity', 'voice-style', 'spec-fidelity']);
+  for (const s of prof.specialists) assert.ok(fs.existsSync(path.join(KIT, `review/specialists/chapter/${s.id}.md`)), s.id);
+  assert.deepEqual(fs.readdirSync(path.join(KIT, 'review/specialists/chapter')).sort(), ['continuity.md', 'spec-fidelity.md', 'voice-style.md']);
+  const author = require(path.join(KIT, 'lib', 'author'));
+  assert.deepEqual(author.DEFAULT_PANEL.filter((r) => r.on !== false).map((r) => r.id), ['developmental-editor', 'line-editor']);
+  assert.equal(author.DEFAULT_PANEL.length, 6, 'the other four stay one `enabled: true` away');
+});
+
+test('chapter review: the continuity specialist checks each time word, recollection, object and piece of knowledge against the earlier chapters text', () => {
+  // Rerun 3's chapter 3 passed its gate with "on Monday", "I swept the kitchen" and "forty years" contradicting chapter 1.
+  const b = fs.readFileSync(path.join(KIT, 'review/specialists/chapter/continuity.md'), 'utf8');
+  assert.match(b, /Check every claim the chapter makes about the past/);
+  assert.match(b, /Grep for the thing itself/);
+  for (const w of ['Time words', 'What a character says or recalls', 'Objects and places', 'What a character knows']) assert.match(b, new RegExp(w), w);
 });
