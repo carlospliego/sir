@@ -257,6 +257,9 @@ test('models: the book routes its writers to implement and its readers to check,
   assert.deepEqual([r.effort['sir-book:drafter'], r.effort['sir-book:continuity-reader'], r.effort['sir-book:panel-reader'], r.effort['sir:review-validator']], ['high', 'max', 'max', 'max']);
   assert.equal(a['sir-book:gate-runner'], null);
   assert.equal(a['sir:review-validator'], 'sonnet');
+  // Review specialists judge the chapters too (a shakedown's chapter reviews ran on the drafter's fable).
+  assert.equal(a['sir:review-specialist'], 'sonnet');
+  assert.equal(r.effort['sir:review-specialist'], 'max');
   // Panel readers get the check effort; each persona keeps its own model (a roster entry's model wins).
   assert.equal(a['sir-book:panel-reader'], 'sonnet');
   assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'sir', 'skills', 'review', 'SKILL.md'), 'utf8'), /A roster entry with its own `model`.*runs on that model instead/);
@@ -340,4 +343,23 @@ test('chapter review: the continuity specialist checks each time word, recollect
   assert.match(b, /Check every claim the chapter makes about the past/);
   assert.match(b, /Grep for the thing itself/);
   for (const w of ['Time words', 'What a character says or recalls', 'Objects and places', 'What a character knows']) assert.match(b, new RegExp(w), w);
+});
+
+test('eval fixtures: the fixture author has the default reader panel', () => {
+  // A shakedown ran the old seven-reviewer panel (sonnet and haiku readers) from a stale fixture.
+  const root = path.join(__dirname, '..');
+  assert.equal(fs.readFileSync(path.join(root, 'scripts/eval-fixtures/author/author/panel.yaml'), 'utf8'), fs.readFileSync(path.join(root, 'kit/templates/author/panel.yaml'), 'utf8'));
+});
+
+test('act and manuscript reviews repair their upheld medium findings, not only the blocking ones', () => {
+  // A shakedown's act and manuscript reviews upheld mediums (a spec promise never on the page; an unasked
+  // question the reveal depends on) and the book shipped with them as notes.
+  const yaml = require(path.join(KIT, 'lib', 'yaml'));
+  for (const id of ['act', 'manuscript']) {
+    const prof = yaml.parse(fs.readFileSync(path.join(KIT, `review/profiles/${id}.yaml`), 'utf8'));
+    assert.deepEqual(prof.revise_on, ['critical', 'high', 'medium'], id);
+    assert.deepEqual(prof.block_on, ['critical', 'high'], id);
+  }
+  const g = fs.readFileSync(path.join(__dirname, '..', 'agents', 'gate-runner.md'), 'utf8');
+  assert.match(g, /sir:review act[^\n]*\n?[^\n]*Every finding in its report's `revise` list → a revision task/);
 });

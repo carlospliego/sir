@@ -17,6 +17,9 @@ All notable changes to this plugin are documented here. Format: [Keep a Changelo
 - Running long is a warning, not an error: a chapter over its range or a manuscript over its target +15% is reported, never repaired (the drafter never cuts what the story needs to fit a count). Too short stays an error.
 - Continuity proof standard (continuity pass and chapter review): a difference a careful reader would stop at is a break unless a line in the book settles it.
 - Final continuity pass: three in-order readers, each reading the whole book for one kind of fact — `continuity` (who knows what and how they learned it, retellings, relationships, setups), `timeline` (dates, weekdays, clock times, tides, order of events, elapsed time) and `objects` (who holds what, locks and doors, layout and sightlines, bodies). Each reads two chapters at a time (was four). One reader checking everything caught 2 and 4 of 15 real breaks a later round found; three readers 4–6; three readers in two-chapter chunks 7 and 9 (`evals-live/continuity-recall-real`, built from the 12-chapter run as its final gate began).
+- Act and manuscript reviews repair their upheld medium findings too, without another review round (`revise_on: [critical, high, medium]`); a shakedown shipped a spec promise never on the page — the harbour master, never called one — as an author note. Lows stay notes.
+- Review specialists are `check` (kit.yaml `models`), like the readers and validators: a shakedown's chapter reviews ran on the drafter's model.
+- The eval fixtures' author has the default reader panel (a stale fixture ran the old seven reviewers).
 - `/sir-book:write`: the author's approval runs `/sir-book:compile` (it only suggested it), and a resume at `awaiting-author` takes the author's message as the answer instead of asking again (14 compacted resumes re-asked; `evals/write-approve-compiles`).
 
 ### Added

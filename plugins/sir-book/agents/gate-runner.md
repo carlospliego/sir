@@ -33,7 +33,7 @@ For each validated finding (or panel note) to fix: `sir task add --title "Revise
 `sir:do <ID>` with: *"Unattended run from /sir-book:write: resume without asking, skip questions the contract and bible answer, do not wait at the hand-off."* Read its hand-off. `status: passed` when the task is done and verified; `stopped` with the exhaustion report when the repair cap ran out; `blocked` (with the reason) when `sir task claim` refuses (`blocked_by`).
 
 ## Unit: `act <n>`
-`sir:review act --paths <the act's chapter files>,books/<slug>/summaries,books/<slug>/bible,books/<slug>/outline.yaml,books/<slug>/spec.md,author --yes`. Every finding in its report's `blocking` list → a revision task. Re-run the act review after the revisions; at most the repair cap rounds, then `stopped` with an exhaustion report. Clean → `passed`.
+`sir:review act --paths <the act's chapter files>,books/<slug>/summaries,books/<slug>/bible,books/<slug>/outline.yaml,books/<slug>/spec.md,author --yes`. Every finding in its report's `revise` list → a revision task. Re-run the act review after the revisions only when its `blocking` list had findings; at most the repair cap rounds, then `stopped` with an exhaustion report. Clean (or only `revise` findings, now revised) → `passed`.
 
 ## Unit: `final`
 1. `book use <slug>`, then `sir checks run final` — the mechanical pass over the whole book.

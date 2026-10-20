@@ -649,10 +649,10 @@ producer:
 # Model tier of each book agent (`sir models route`; the producer, the drafter, is implement by
 # default). Panel readers keep each persona's own model.
 models:
-  # Only the drafter writes prose (implement). The readers judge the book (check, with the verifiers and
-  # validators). The gate runner and the bookkeeping agents (bible, summaries) are mechanical, high-volume
+  # Only the drafter writes prose (implement). The readers and the review specialists judge the book
+  # (check, with the verifiers and validators). The gate runner and the bookkeeping agents (bible, summaries) are mechanical, high-volume
   # work: orchestrate.
-  check: [sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
+  check: [sir:review-specialist, sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
   orchestrate: [sir-book:gate-runner, sir-book:bible-keeper, sir-book:summarizer]
 agents:
   readonly: [sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]

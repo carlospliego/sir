@@ -649,10 +649,10 @@ producer:
 # Model tier of each book agent (`sir models route`; the producer, the drafter, is implement by
 # default). Panel readers keep each persona's own model.
 models:
-  # Only the drafter writes prose (implement). The readers judge the book (check, with the verifiers and
-  # validators). The gate runner and the bookkeeping agents (bible, summaries) are mechanical, high-volume
+  # Only the drafter writes prose (implement). The readers and the review specialists judge the book
+  # (check, with the verifiers and validators). The gate runner and the bookkeeping agents (bible, summaries) are mechanical, high-volume
   # work: orchestrate.
-  check: [sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
+  check: [sir:review-specialist, sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
   orchestrate: [sir-book:gate-runner, sir-book:bible-keeper, sir-book:summarizer]
 agents:
   readonly: [sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
@@ -3178,23 +3178,6 @@ I grew up on a northern coast and write about people who come back to the places
 
 ## What every book of mine should have
 - An ending that is quiet and earned, never a twist for its own sake.
-SIR_EOF
-mkdir -p "$(dirname 'author/panel.yaml')"
-cat > 'author/panel.yaml' <<'SIR_EOF'
-# Reader panel: who reads each finished book before the author does (SPEC-v3 §5.8).
-# Each reviewer can be turned off (enabled: false) or given another model (opus | sonnet | haiku).
-# Custom reviewers: add an entry with its own brief file under author/panel/<id>.md.
-# One target reader per persona the book is for is added automatically (persona_model).
-rounds: 1
-chunk_size: 6
-persona_model: sonnet
-reviewers:
-  - { id: developmental-editor, enabled: true, model: opus }
-  - { id: line-editor, enabled: true, model: sonnet }
-  - { id: copy-editor, enabled: true, model: haiku }
-  - { id: genre-specialist, enabled: true, model: opus }
-  - { id: sensitivity-reader, enabled: true, model: opus }
-  - { id: acquisitions-editor, enabled: true, model: sonnet }
 SIR_EOF
 mkdir -p "$(dirname 'author/style.md')"
 cat > 'author/style.md' <<'SIR_EOF'
