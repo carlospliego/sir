@@ -35,7 +35,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
-const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt, withModels, withEfforts } = require('./e2e-steps');
+const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt, withModels, withEfforts, continueArgs } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -362,8 +362,7 @@ async function runParallel(jobs) {
 // child runner (--continue <its workspace>); the child's result replaces the interrupted one.
 async function autoContinue() {
   const { spawn } = require('child_process');
-  const drop = ['--parallel', '--json', '--runs', '--continue', '--auto-continue', '--max-waits', '--log'];
-  const pass = args.filter((a, i) => !cases.includes(a) && !drop.includes(a) && !drop.includes(args[i - 1]));
+  const pass = continueArgs(args, cases);
   const maxWaits = parseInt(flag('max-waits', '12'), 10);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-e2e-wait-'));
   await Promise.all(summary.map(async (res, i) => {

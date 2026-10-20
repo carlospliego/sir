@@ -100,4 +100,11 @@ function withRoles(config, spec, key, values, kind) {
   return `${body}${key}:\n${pairs.map(([r, a]) => `  ${r}: ${a}\n`).join('')}`;
 }
 
-module.exports = { withModels, withEfforts, LIMIT, results, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt };
+// The flags a continued case is re-run with: the case's settings, without the runner-level flags the
+// parent handles (only the valued ones take the next argument with them).
+function continueArgs(args, cases) {
+  const valued = ['--parallel', '--json', '--runs', '--continue', '--max-waits', '--log'];
+  return args.filter((a, i) => !cases.includes(a) && a !== '--auto-continue' && !valued.includes(a) && !valued.includes(args[i - 1]));
+}
+
+module.exports = { continueArgs, withModels, withEfforts, LIMIT, results, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt };

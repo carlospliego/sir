@@ -89,3 +89,11 @@ test('--efforts writes an effort block the same way, levels only', () => {
   assert.equal(withEfforts('version: 1\n', 'implement=max,check=max'), 'version: 1\neffort:\n  implement: max\n  check: max\n');
   assert.throws(() => withEfforts('version: 1\n', 'implement=ultra'), /level/);
 });
+
+test('continueArgs: a continued case keeps every setting flag; only the runner-level ones are dropped', () => {
+  const { continueArgs } = require('../scripts/e2e-steps');
+  // A shakedown's continuation lost --model (taken as --auto-continue's value) and ran "sonnet" as a case.
+  const args = ['book-e2e', '--keep', '--auto-continue', '--model', 'sonnet', '--models', 'check=opus', '--log', 'x.jsonl', '--json', 'y.json', '--label', 'lean'];
+  assert.deepEqual(continueArgs(args, ['book-e2e']), ['--keep', '--model', 'sonnet', '--models', 'check=opus', '--label', 'lean']);
+  assert.deepEqual(continueArgs(['a', '--parallel', '2', '--runs', '3', '--max-waits', '5', '--effort', 'high'], ['a']), ['--effort', 'high']);
+});

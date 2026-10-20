@@ -14,10 +14,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - `/sir:review` keeps its orchestrator's context small: specialists and validators read their inputs from files (the brief, a chunked specialist's `handoff_file`, each finding's `finding_file` from `consolidate`) and record their own results (`review add`, `review validate`), replying with one line. A 12-chapter continuity pass with four readers and ~90 votes peaked at 265k tokens and once stopped before validating. Votes are appended (validators record side by side; read-modify-write lost 14 of 24), and a finding short of its votes is `unvalidated`, never decided on fewer. `sir review seed` sets a chunked specialist's starting handoff (a series' previous book).
 
 - `sir models route` routes the active kit's own agents: its producer gets `implement` unless the kit names a role, and kit.yaml `models: {implement|check|orchestrate: [...]}` gives the rest (models.implement never reached the book's drafter).
+- A kit's `models` block may give a core agent another role (the book kit checks with `sir:review-specialist`; its chapter reviews ran on the drafter's model).
+- A spawn that leaves out its `model` or `effort` gets the routed one (PreToolUse `updatedInput`; never an approval). Skills are told to pass both, and a shakedown's validators and revision drafts still ran on the session model when one forgot. A model the spawn names is kept.
 - Effort per role (config `effort: {orchestrate|implement|check: low…max}`): `sir models route` returns `effort` per agent and spawns pass it (the session's effort never reached agents).
 - e2e `--effort <level>`, `--efforts implement=max,check=max`, `--models implement=opus,check=opus` (written into the case repo's config), `--label` and `--log <file>` (one JSON line per run: the settings, cost, time, sessions, context peak, grades), for comparing models and effort.
 
 ### Fixed
+- e2e `--auto-continue` dropped the flag after it (`--model sonnet` → a case named `sonnet`), so the continued case lost a setting and the runner crashed after it.
 - `sir task write` renames the todo entry to the contract's title (a placeholder title stayed in `todo.md`).
 - e2e llm graders judge a file whole (they saw only its last 60k characters, so a long book's first chapters were invisible); past 600k characters it is an error, never a silent cut. The prompt goes on stdin.
 - e2e: a planning session that ends before the case's loop state exists is not counted as an early stop.
