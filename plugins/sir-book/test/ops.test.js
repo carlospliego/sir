@@ -71,6 +71,26 @@ test('chunks, loop state, compile and receipt', () => {
   assert.equal(r.chapters.length, 3);
   assert.equal(r.mechanical.errors, 0);
   assert.deepEqual(r.open_threads, []);
+  // The compiled file is checked: every chapter, in order, the same words as the chapters (as the receipt
+  // counts them: a run reported 2,475 against the receipt's 2,468), and no leftover markers.
+  assert.deepEqual(c.check, { ok: true, errors: [] });
+  assert.equal(c.words, r.words, 'compile and receipt count the same words');
+  const marked = makeBook({ 'books/lantern-keeper/manuscript/ch-02.md': '# Chapter 2 — The key\n\nShe found the key. TODO: the box scene\nThe year was [[1974?]].\n' });
+  const m = run(marked, 'compile').json;
+  assert.equal(m.check.ok, false);
+  assert.match(m.check.errors.join(' '), /ch-02.*TODO/);
+  assert.match(m.check.errors.join(' '), /ch-02.*\[\[ \]\]/);
+  // The quality score: the median of the blind judges, informational only, kept with the words it scored.
+  const j = (p, extra = {}) => ({ prose: p, character: 6, plot: 7, pacing: 5, continuity: 8, spec_fidelity: 9, reasons: `judge ${p}`, ...extra });
+  const q = run(dir, 'quality', 'record', '--json', JSON.stringify([j(7), j(5), j(8)])).json;
+  assert.deepEqual(q.median, { prose: 7, character: 6, plot: 7, pacing: 5, continuity: 8, spec_fidelity: 9 });
+  assert.equal(q.judges, 3);
+  assert.match(run(dir, 'quality', 'record', '--json', JSON.stringify([{ prose: 11 }])).json.error, /1 to 10/);
+  const rq = run(dir, 'receipt').json;
+  assert.deepEqual(rq.quality.median, q.median);
+  assert.equal(rq.quality.stale, false);
+  const md = spawnSync(process.execPath, [path.join(__dirname, '..', 'kit', 'bin', 'book.js'), 'receipt', '--md'], { cwd: dir, encoding: 'utf8' }).stdout;
+  assert.match(md, /Quality \(informational.*\): prose 7 · character 6 · plot 7 · pacing 5 · continuity 8 · spec fidelity 9/);
   const gone = makeBook({ 'books/lantern-keeper/manuscript/ch-02.md': null });
   assert.match(run(gone, 'compile').json.error, /chapters not drafted: 2/);
 });
@@ -144,4 +164,33 @@ test('series exits name their book: someone who left in an earlier book is gone 
   assert.ok(early.some((f) => f.chapter === 1 && /left the story in book-one/.test(f.message)), JSON.stringify(early));
   assert.deepEqual(exitIn('{ book: book-three, chapter: 1, how: leaves }'), [], 'an exit in a later book does not apply');
   assert.ok(exitIn('{ book: lantern-keeper, chapter: 2, how: dies }').every((f) => f.chapter > 2), 'an exit in this book counts from its chapter');
+});
+
+test('final status: a resumed final gate continues from what its round recorded instead of re-reading the book', () => {
+  // book-e2e-long: each hourly resume started the final gate over — a round whose reviews had nothing
+  // blocking and whose revisions were all done was read again in full (30-40 minutes each).
+  const dir = makeBook();
+  const st = () => run(dir, 'final', 'status').json;
+  const rec = (o) => run(dir, 'final', 'record', '--json', JSON.stringify(o)).json;
+  assert.deepEqual(st(), { round: 1, next: 'review', missing: ['manuscript', 'continuity'], open_tasks: [] });
+  rec({ round: 1 });
+  rec({ review: 'manuscript', run: 'm1', blocking: 0 });
+  assert.deepEqual(st(), { round: 1, next: 'review', missing: ['continuity'], open_tasks: [] });
+  rec({ review: 'continuity', run: 'c1', blocking: 2 });
+  assert.equal(st().next, 'create-tasks', 'both reviews in, revision tasks not recorded yet');
+  fs.mkdirSync(path.join(dir, 'work', 'tasks'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'work', 'tasks', 'CH-020.md'), '# CH-020 — Revise\n\n## Acceptance Criteria\n- [ ] x\n');
+  fs.writeFileSync(path.join(dir, 'work', 'tasks', 'CH-021.md'), '# CH-021 — Revise\n\n## Acceptance Criteria\n- [x] x\n\nAll criteria verified 2026-10-20.\n');
+  rec({ tasks: ['CH-020', 'CH-021'] });
+  assert.deepEqual(st(), { round: 1, next: 'revise', missing: [], open_tasks: ['CH-020'] });
+  fs.writeFileSync(path.join(dir, 'work', 'tasks', 'CH-020.md'), '# CH-020 — Revise\n\n## Acceptance Criteria\n- [x] x\n\nAll criteria verified 2026-10-20.\n');
+  assert.equal(st().next, 'next-round', 'a blocking round re-reads after its revisions');
+  rec({ round: 2 });
+  assert.deepEqual(st(), { round: 2, next: 'review', missing: ['manuscript', 'continuity'], open_tasks: [] }, 'a new round starts clean');
+  rec({ review: 'manuscript', run: 'm2', blocking: 0 });
+  rec({ review: 'continuity', run: 'c2', blocking: 0 });
+  rec({ tasks: [] });
+  assert.equal(st().next, 'pass', 'nothing blocked and nothing left to revise: no re-read');
+  assert.equal(run(dir, 'loop', 'get').json.final.round, 2, 'kept in the loop state');
+  assert.equal(run(dir, 'final', 'record', '--json', '{"review": "panel", "run": "x", "blocking": 0}').code, 1);
 });

@@ -97,6 +97,9 @@ test('chunked specialists: chunks in order, handoff stored, next chunk advances'
   const ctx = require('../lib/work').context(dir);
   const meta = review.init({ cwd: dir, runsRoot: ctx.runs, profileId: 'page', kind: 'paths', paths: ['docs'], defaultBranch: 'main', work: 'work', kit: ctx.kit });
   let c = review.chunks({ runsRoot: ctx.runs, profileId: 'page', id: meta.run_id, specialist: 'clarity' });
+  // A starting handoff (a series' previous book) is seeded into the file the first chunk reads.
+  review.seed({ runsRoot: ctx.runs, profileId: 'page', id: meta.run_id, specialist: 'clarity', handoff: { seen: ['prequel'] } });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, c.handoff_file), 'utf8')).handoff, { seen: ['prequel'] });
   assert.equal(c.agent, 'notes:reader');
   assert.deepEqual(c.chunks, [['docs/a.md', 'docs/b.md'], ['docs/c.md', 'docs/onboarding.md']]);
   assert.deepEqual(c.next.files, ['docs/a.md', 'docs/b.md']);
@@ -104,7 +107,10 @@ test('chunked specialists: chunks in order, handoff stored, next chunk advances'
   assert.equal(review.addFindings({ runsRoot: ctx.runs, profileId: 'page', id: meta.run_id, ret: { specialist: 'clarity', pass: 1, findings: [], coverage: cov, chunk: ['docs/a.md', 'docs/b.md'], handoff: { seen: ['a', 'b'] } } }).ok, true);
   c = review.chunks({ runsRoot: ctx.runs, profileId: 'page', id: meta.run_id, specialist: 'clarity' });
   assert.equal(c.next.index, 1);
-  assert.deepEqual(c.handoff, { seen: ['a', 'b'] });
+  assert.throws(() => review.seed({ runsRoot: ctx.runs, profileId: 'page', id: meta.run_id, specialist: 'clarity', handoff: {} }), /seed it before its first/);
+  // The ledger is read from its file by the next chunk's agent, never pasted through the orchestrator.
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, c.handoff_file), 'utf8')).handoff, { seen: ['a', 'b'] });
+  assert.equal(c.handoff, undefined);
   review.addFindings({ runsRoot: ctx.runs, profileId: 'page', id: meta.run_id, ret: { specialist: 'clarity', pass: 1, findings: [], coverage: cov, chunk: ['docs/c.md', 'docs/onboarding.md'], handoff: { seen: ['a', 'b', 'c'] } } });
   assert.equal(review.chunks({ runsRoot: ctx.runs, profileId: 'page', id: meta.run_id, specialist: 'clarity' }).next, null);
 });

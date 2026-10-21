@@ -275,6 +275,41 @@
         "resume": {
           "type": "string",
           "description": "How to continue, shown in the block reason."
+        },
+        "orchestrator_writes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "While the loop runs, the session orchestrating it (no agent) may write only these paths (globs); inline interpreter code is denied too. The loop's units do the work."
+        }
+      }
+    },
+    "models": {
+      "type": "object",
+      "description": "Model tier (sir models route) of each agent the kit ships, by role; the producer agent is implement unless listed.",
+      "additionalProperties": false,
+      "properties": {
+        "orchestrate": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+:[a-z0-9-]+$"
+          }
+        },
+        "implement": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+:[a-z0-9-]+$"
+          }
+        },
+        "check": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+:[a-z0-9-]+$"
+          }
         }
       }
     }

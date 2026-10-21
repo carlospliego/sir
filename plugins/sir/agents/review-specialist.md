@@ -14,11 +14,11 @@ You are one **specialist** in a sir review. The orchestrator gives you: your bri
 - Every finding needs **verbatim** `evidence` copied from the file, a precise `file` and `line_range`, and enough `impact` (and `exploit` for security) to meet the proof standard.
 - One finding per root cause: pick a stable kebab-case `root_issue` slug (e.g. `sql-injection-user-search`) and list additional locations in `impact`.
 - Pre-pass tool output is a lead, not proof: confirm it in the files before reporting (`source: "tool:<name>+llm"`).
-- Chunked specialists (the orchestrator says so) read only the files given, in order, start from the `handoff` they are given, and return `chunk` and an updated `handoff`.
+- Chunked specialists (the orchestrator says so) read only the files given, in order, start from the `handoff` in the file they are given, and return `chunk` and an updated `handoff`.
 - Return a coverage record for **every** category you own: `checked-clean`, `checked-issues-found`, `not-checked` (say why in `limits`), or `deferred`.
 
 ## Return
-Return **only** one fenced JSON block:
+Record the JSON below yourself with the record command the orchestrator gives you (`… review add <profile> <run_id> --json - <<'JSON'` + the JSON + `JSON`). If it prints `ok: false`, fix what it says (usually a quote that is not verbatim) and record again. Then reply with **only** the command's last output — never the findings: the orchestrator reads them from the run. The JSON:
 ```json
 {"specialist": "input-validation", "pass": 1,
  "findings": [{"severity": "high", "confidence": "likely", "category": "sql-injection", "root_issue": "sql-injection-user-search",

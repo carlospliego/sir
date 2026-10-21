@@ -109,8 +109,8 @@ function build(base, opts) {
 }
 
 let count = 0;
-const EVALS = path.join(ROOT, 'evals');
-for (const c of fs.existsSync(EVALS) ? fs.readdirSync(EVALS) : []) {
+// Live-only cases (evals-live/, run only when named) are generated the same way.
+for (const EVALS of ['evals', 'evals-live'].map((d) => path.join(ROOT, d)).filter((d) => fs.existsSync(d))) for (const c of fs.readdirSync(EVALS)) {
   const from = path.join(EVALS, c, 'scaffold.from');
   if (!fs.existsSync(from)) continue;
   const [base, ...opts] = fs.readFileSync(from, 'utf8').trim().split(/\s+/);

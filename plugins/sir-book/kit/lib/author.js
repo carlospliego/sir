@@ -11,14 +11,17 @@ const DRAFT = path.join('.sir', 'runs', 'book', 'author-draft');
 const MODELS = ['opus', 'sonnet', 'haiku', 'inherit'];
 const ID = /^[a-z][a-z0-9-]{0,40}$/;
 
-// The default reader panel (SPEC-v3 §5.8). Briefs live in the kit's review/specialists/panel/.
+// The reader panel catalogue (SPEC-v3 §5.8). Briefs live in the kit's review/specialists/panel/. The lean default
+// panel is the developmental editor and the line editor (plus a target reader per persona); the rest are
+// `on: false` — one id away (`enabled: true`) for a book that needs a genre, authenticity or market read.
+const PERSONA_MODEL = 'opus';
 const DEFAULT_PANEL = [
   { id: 'developmental-editor', title: 'Developmental editor', model: 'opus', categories: ['structure', 'arc', 'stakes', 'pacing', 'promise'] },
-  { id: 'line-editor', title: 'Line editor', model: 'sonnet', categories: ['prose', 'voice', 'clarity', 'rhythm'] },
-  { id: 'copy-editor', title: 'Copy editor', model: 'haiku', categories: ['typo', 'grammar', 'punctuation', 'consistency'] },
-  { id: 'genre-specialist', title: 'Genre specialist', model: 'opus', categories: ['genre-convention', 'reader-expectation'] },
-  { id: 'sensitivity-reader', title: 'Sensitivity & authenticity reader', model: 'opus', categories: ['representation', 'authenticity', 'harm'] },
-  { id: 'acquisitions-editor', title: 'Acquisitions editor', model: 'sonnet', categories: ['hook', 'opening', 'market-fit'] },
+  { id: 'line-editor', title: 'Line editor', model: 'opus', categories: ['prose', 'voice', 'clarity', 'rhythm'] },
+  { id: 'copy-editor', title: 'Copy editor', on: false, model: 'haiku', categories: ['typo', 'grammar', 'punctuation', 'consistency'] },
+  { id: 'genre-specialist', title: 'Genre specialist', on: false, model: 'opus', categories: ['genre-convention', 'reader-expectation'] },
+  { id: 'sensitivity-reader', title: 'Sensitivity & authenticity reader', on: false, model: 'opus', categories: ['representation', 'authenticity', 'harm'] },
+  { id: 'acquisitions-editor', title: 'Acquisitions editor', on: false, model: 'opus', categories: ['hook', 'opening', 'market-fit'] },
 ];
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
@@ -53,7 +56,7 @@ function show(root) {
     style_has_banned: /^##\s+Banned/im.test(a.style || ''),
     draft_dir: DRAFT,
     templates: { author: path.join(kit, 'author.md'), style: path.join(kit, 'style.md'), persona: path.join(kit, 'persona.md'), panel: path.join(kit, 'panel.yaml') },
-    default_panel: DEFAULT_PANEL.map(({ id, title, model }) => ({ id, title, model })),
+    default_panel: DEFAULT_PANEL.map(({ id, title, model, on }) => ({ id, title, model, enabled: on !== false })),
   };
 }
 
@@ -115,7 +118,7 @@ const PANEL_DIR = path.join('.sir', 'runs', 'book', 'panel');
 // generated (role + the panel's shared rules [+ the persona]) under .sir/runs/book/panel/.
 function roster(root, book) {
   const a = load(root);
-  const panel = a.panel || { reviewers: DEFAULT_PANEL.map(({ id, model }) => ({ id, enabled: true, model })) };
+  const panel = a.panel || { reviewers: DEFAULT_PANEL.map(({ id, model, on }) => ({ id, enabled: on !== false, model })) };
   const errors = checkPanel(panel, [path.join(root, 'author')]);
   if (errors.length) throw new Error(errors.join('; '));
   const kitDir = path.join(__dirname, '..', 'review', 'specialists', 'panel');
@@ -137,7 +140,7 @@ function roster(root, book) {
     if (!p) throw new Error(`the spec of ${book.slug} names persona "${id}", which is not in author/personas/`);
     const body = frontmatter(fs.readFileSync(path.join(root, 'author', 'personas', p.file), 'utf8')).body.trim();
     const who = [p.age ? `Age ${p.age}.` : null, p.reads.length ? `Reads: ${p.reads.join(', ')}.` : null, body].filter(Boolean).join('\n\n');
-    out.push({ id: `reader-${id}`, title: `Target reader: ${p.name}`, categories: PERSONA_CATEGORIES, model: panel.persona_model || 'sonnet', agent: 'sir-book:panel-reader', chunk_size: chunk, proof: 'the passage quoted verbatim with its file and line, what this reader feels there, and what would have kept them reading', brief: write(`reader-${id}`, template.replace(/\{\{name\}\}/g, p.name).replace('{{persona}}', who)) });
+    out.push({ id: `reader-${id}`, title: `Target reader: ${p.name}`, categories: PERSONA_CATEGORIES, model: panel.persona_model || PERSONA_MODEL, agent: 'sir-book:panel-reader', chunk_size: chunk, proof: 'the passage quoted verbatim with its file and line, what this reader feels there, and what would have kept them reading', brief: write(`reader-${id}`, template.replace(/\{\{name\}\}/g, p.name).replace('{{persona}}', who)) });
   }
   return out;
 }

@@ -12,14 +12,24 @@ const ROLE_OF = {
   'review-validator': 'check',
 };
 
-function route(config) {
+// A kit routes its own agents too: its producer is a producer (implement) unless the kit names its role,
+// and `models: {implement: [...], check: [...]}` in kit.yaml gives the role of each other agent it ships,
+// or another role to a core agent (the book kit checks with its review specialists).
+function route(config, kit) {
   const m = { orchestrate: 'inherit', implement: 'inherit', check: 'inherit', ...(config.models || {}) };
   const agents = {};
   for (const [agent, role] of Object.entries(ROLE_OF)) agents[`sir:${agent}`] = m[role] === 'inherit' ? null : m[role];
+  const kitRoles = { ...((kit && kit.producer && kit.producer.agent) ? { [kit.producer.agent]: 'implement' } : {}) };
+  for (const [role, list] of Object.entries((kit && kit.models) || {})) for (const a of list || []) kitRoles[a] = role;
+  for (const [agent, role] of Object.entries(kitRoles)) agents[agent] = m[role] === 'inherit' ? null : m[role];
+  // Effort per role (config `effort`): the session's --effort does not reach agents, so a spawn passes it.
+  const e = config.effort || {};
+  const roleOf = { ...Object.fromEntries(Object.entries(ROLE_OF).map(([a, r]) => [`sir:${a}`, r])), ...kitRoles };
+  const effort = Object.fromEntries(Object.entries(roleOf).map(([a, r]) => [a, e[r] || null]));
   const warnings = [];
   if (m.check !== 'inherit' && m.check === m.implement) warnings.push(`check and implement both use "${m.check}": verifiers run on the same model as the code they judge`);
   if (m.check === 'inherit' && m.implement === 'inherit') warnings.push('check is "inherit": verifiers run on the session model; set models.check to a different alias for independent judging');
-  return { tiers: m, agents, warnings, independent: m.check !== 'inherit' && m.check !== m.implement };
+  return { tiers: m, agents, effort, warnings, independent: m.check !== 'inherit' && m.check !== m.implement };
 }
 
 module.exports = { route, ROLE_OF };

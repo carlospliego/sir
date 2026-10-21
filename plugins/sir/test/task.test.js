@@ -130,3 +130,37 @@ test('not-initialized repo gives a clear error', () => {
   assert.equal(r.code, 1);
   assert.match(r.json.error, /sir:init/);
 });
+
+test('CLI: task write with a new title renames the todo entry (no stale "probe" titles)', () => {
+  const dir = initRepo();
+  cli(dir, ['task', 'add', '--title', 'Revise: probe']);
+  const w = cli(dir, ['task', 'write', 'DEMO-001', '--json', JSON.stringify({ ...contract, title: 'Revise: ch-08 flood arithmetic closes' })]);
+  assert.equal(w.code, 0, w.stdout);
+  const e = todo.parse(fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8'))[0];
+  assert.equal(e.title, 'Revise: ch-08 flood arithmetic closes');
+  assert.equal(e.link, 'tasks/DEMO-001.md');
+});
+
+test('CLI: task drop removes an unstarted task (entry and contract), never a started or done one', () => {
+  const dir = initRepo();
+  cli(dir, ['task', 'add', '--json', JSON.stringify(contract)]);
+  cli(dir, ['task', 'add', '--json', JSON.stringify({ ...contract, title: 'Started one' })]);
+  cli(dir, ['task', 'add', '--json', JSON.stringify({ ...contract, title: 'Finished one' })]);
+  const noReason = cli(dir, ['task', 'drop', 'DEMO-001']);
+  assert.equal(noReason.code, 1, 'a drop needs a reason');
+  const d = cli(dir, ['task', 'drop', 'DEMO-001', '--reason', 'created by mistake; the repair happened in DEMO-000']);
+  assert.equal(d.code, 0, d.stdout);
+  assert.ok(!fs.existsSync(path.join(dir, 'work/tasks/DEMO-001.md')));
+  const ids = () => todo.parse(fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8')).map((e) => e.id);
+  assert.deepEqual(ids(), ['DEMO-002', 'DEMO-003']);
+  assert.match(fs.readFileSync(path.join(dir, 'work/dropped.jsonl'), 'utf8'), /"id":"DEMO-001".*created by mistake/);
+  cli(dir, ['task', 'state', 'DEMO-002', '--json', JSON.stringify({ step: 'implementing' })]);
+  assert.match(cli(dir, ['task', 'drop', 'DEMO-002', '--reason', 'x']).json.error, /started/);
+  cli(dir, ['task', 'done', 'DEMO-003']);
+  assert.match(cli(dir, ['task', 'drop', 'DEMO-003', '--reason', 'x']).json.error, /done/);
+  assert.deepEqual(ids(), ['DEMO-002', 'DEMO-003']);
+  // The highest id dropped is not handed out again (commits and traces may name it).
+  cli(dir, ['task', 'add', '--title', 'Highest one']);
+  assert.equal(cli(dir, ['task', 'drop', 'DEMO-004', '--reason', 'duplicate']).code, 0);
+  assert.equal(cli(dir, ['task', 'add', '--title', 'After a drop']).json.id, 'DEMO-005', 'a dropped id is never reused');
+});

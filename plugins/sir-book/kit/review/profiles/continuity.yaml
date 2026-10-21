@@ -1,21 +1,39 @@
 # Final continuity pass: the finished manuscript read IN ORDER, in chunks of chapters, carrying a
-# state ledger from chunk to chunk (the `handoff`), plus a check of every chapter seam.
-# Runs after all revisions; the whole pass re-runs after any fix it causes.
+# state ledger from chunk to chunk (the `handoff`), plus a check of every chapter seam. Three readers each
+# read the whole book for one kind of fact — knowledge and retellings, time, objects and places — because
+# one reader checking everything missed most of the breaks a later round found (evals-live/continuity-recall-real:
+# one reader, 4 chapters a chunk: 2 and 4 of 15; three readers: 4-6; three readers, 2 chapters a chunk: 7 and 9).
+# Runs after all revisions; the whole pass re-runs after any blocking fix. Every upheld finding is revised,
+# low ones too (one left as an author note stays in the finished book), but only medium and up force a
+# re-read: each fresh read finds another low, and the gate would never converge.
 id: continuity
 title: Final continuity pass
 documents: true
 block_on: [critical, high, medium]
+revise_on: [critical, high, medium, low]
 max_passes: 1
-validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
-lite: [continuity, seams]
+validators: { critical: 3, high: 3, medium: 3, low: 1, info: 1 }
+lite: [continuity, timeline, objects, seams]
 lite_auto_max_files: 0
 specialists:
   - id: continuity
     title: In-order read-through
     agent: sir-book:continuity-reader
-    chunk_size: 4
-    categories: [knowledge-leak, location-jump, object-continuity, injury-continuity, relationship-drift, timeline-slip]
-    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line"
+    chunk_size: 2
+    categories: [knowledge-leak, relationship-drift, retelling-drift, dangling-setup]
+    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
+  - id: timeline
+    title: Timeline read-through
+    agent: sir-book:continuity-reader
+    chunk_size: 2
+    categories: [timeline-slip, retelling-drift]
+    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
+  - id: objects
+    title: Objects and places read-through
+    agent: sir-book:continuity-reader
+    chunk_size: 2
+    categories: [object-continuity, location-jump, injury-continuity, retelling-drift]
+    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
   - id: seams
     title: Chapter seams
     agent: sir-book:continuity-reader

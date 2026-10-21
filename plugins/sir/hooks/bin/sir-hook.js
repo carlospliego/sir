@@ -8,7 +8,7 @@ const { run } = require('./_io');
 
 const HANDLERS = {
   'session-start': ['./state-spine', './trace'],
-  'pre-tool': ['./policy-gate'],
+  'pre-tool': ['./policy-gate', './model-route'],
   'post-tool': ['./context-monitor', './trace'],
   'post-tool-failure': ['./trace'],
   stop: ['./done-gate', './trace'],

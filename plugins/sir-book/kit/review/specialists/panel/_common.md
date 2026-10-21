@@ -1,5 +1,5 @@
 ## How you read
-You read the finished book **in order**, one chunk of consecutive chapters at a time (the orchestrator names the files). You start from your own reading notes from the previous chunk (the `handoff` it pastes; `{}` at chapter 1) and return them updated, so you can read a long novel without holding it all at once. Never rely on memory of chapters outside your chunk: the notes and `books/<slug>/summaries/` are your record. Context you may read: the book's `spec.md` (what the book promises), `author/author.md` and `author/style.md` (the author's voice and themes), the bible. You are read-only.
+You read the finished book **in order**, one chunk of consecutive chapters at a time (the orchestrator names the files). You start from your own reading notes from the previous chunk (the `handoff` in the file it names; `{}` at chapter 1) and return them updated, so you can read a long novel without holding it all at once. Never rely on memory of chapters outside your chunk: the notes and `books/<slug>/summaries/` are your record. Context you may read: the book's `spec.md` (what the book promises), `author/author.md` and `author/style.md` (the author's voice and themes), the bible. You are read-only.
 
 Reading notes shape (keep it short — it is your memory, not a report):
 ```json

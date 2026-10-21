@@ -168,6 +168,40 @@
           "type": "boolean"
         }
       }
+    },
+    "effort": {
+      "type": "object",
+      "description": "Effort level per role (low | medium | high | xhigh | max), passed to each agent of that role at spawn; unset = the agent default. The session effort is set by Claude Code itself.",
+      "additionalProperties": false,
+      "properties": {
+        "orchestrate": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "implement": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "check": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        }
+      }
     }
   },
   "$defs": {

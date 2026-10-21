@@ -171,6 +171,18 @@ function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch
   if (profile.documents && kind !== 'paths') throw new Error(`the ${profileId} profile reviews documents: pass --paths (or --spec <slug>)`);
   const extra = require('./packs').reviewSpecialists(require('./repo').mainRoot(cwd) || cwd, profileId, sc.files);
   const rost = roster(profile, sc.files, { lite, extra });
+  // An identical run made moments ago that nothing has written to yet is that review: return it (an
+  // agent re-running init to see more of its output left empty duplicate runs).
+  const profDir = path.join(runsRoot, 'review', profileId);
+  const ids = rost.specialists.map((s) => s.id).join(',');
+  for (const d of (fs.existsSync(profDir) ? fs.readdirSync(profDir) : []).filter((x) => /^\d/.test(x)).sort().reverse().slice(0, 3)) {
+    const files = fs.readdirSync(path.join(profDir, d));
+    if (files.length !== 1 || files[0] !== 'run.json') continue;
+    try {
+      const prev = JSON.parse(fs.readFileSync(path.join(profDir, d, 'run.json'), 'utf8'));
+      if (Date.now() - Date.parse(prev.created) < 30 * 60e3 && JSON.stringify(prev.scope) === JSON.stringify(sc) && prev.lite === rost.lite && prev.specialists.map((s) => s.id).join(',') === ids) return { ...prev, reused: true };
+    } catch { /* not a run */ }
+  }
   // Run ids are timestamps; two runs in the same second get a numeric suffix (never share a dir).
   const stamp = runId();
   let id = stamp;
@@ -310,7 +322,8 @@ function consolidate({ runsRoot, profileId, id }) {
     }
   }
   const ledger = readJsonl(ledgerPath(runsRoot, profileId));
-  const knownKeys = new Set(ledger.map((k) => `${k.root_issue}|${k.file}`));
+  // Known = reported by an earlier run; this run's own report (consolidate re-run after it) never hides its findings.
+  const knownKeys = new Set(ledger.filter((k) => k.first_seen_run !== id).map((k) => `${k.root_issue}|${k.file}`));
   const merged = [...byKey.values()];
   const fresh = merged.filter((f) => !knownKeys.has(`${f.root_issue}|${f.file}`));
   const proofs = Object.fromEntries(meta.specialists.map((s) => [s.id, s.proof]));
@@ -329,7 +342,13 @@ function consolidate({ runsRoot, profileId, id }) {
     return { ...k, status };
   });
   fs.writeFileSync(path.join(dir, 'consolidated.json'), JSON.stringify({ merged, to_validate: toValidate.map((t) => t.id), carried }, null, 2) + '\n');
-  return { to_validate: toValidate, duplicates_merged: all.length - merged.length, known_suppressed: merged.length - fresh.length, carried };
+  // Each finding to validate goes in its own file: a validator reads it there, so the orchestrator never
+  // carries every finding's evidence (and every vote) through its own context.
+  const vdir = path.join(dir, 'validate');
+  fs.mkdirSync(vdir, { recursive: true });
+  const rel = (p) => path.relative(meta.cwd, p);
+  const items = toValidate.map((t) => { const file = path.join(vdir, `${t.id}.json`); fs.writeFileSync(file, JSON.stringify(t, null, 2) + '\n'); return { id: t.id, severity: t.severity, title: t.title, validators_needed: t.validators_needed, finding_file: rel(file) }; });
+  return { to_validate: items, votes_needed: items.reduce((n, t) => n + t.validators_needed, 0), duplicates_merged: all.length - merged.length, known_suppressed: merged.length - fresh.length, carried };
 }
 
 function validate({ runsRoot, profileId, id, votes }) {
@@ -337,11 +356,12 @@ function validate({ runsRoot, profileId, id, votes }) {
   const errs = [];
   for (const v of votes) for (const e of schema.checkDef('returns', 'review-validator', v)) errs.push(`${v.finding_id || '?'}: ${e}`);
   if (errs.length) return { ok: false, errors: errs };
-  const file = path.join(dir, 'validation.jsonl');
-  const rows = readJsonl(file).concat(votes.map((v) => ({ ...v, at: new Date().toISOString() })));
-  writeJsonl(file, rows);
+  // Append-only, one write per call: validators record their own votes, side by side.
+  if (votes.length) fs.appendFileSync(path.join(dir, 'validation.jsonl'), votes.map((v) => JSON.stringify({ ...v, at: new Date().toISOString() })).join('\n') + '\n');
   return { ok: true, recorded: votes.length };
 }
+
+const brief = (f) => ({ id: f.id, severity: f.severity, category: f.category, title: f.title, file: f.file, line_range: f.line_range, specialist: f.specialist });
 
 function report({ runsRoot, profileId, id }) {
   const { dir, meta } = loadRun(runsRoot, profileId, id);
@@ -354,7 +374,8 @@ function report({ runsRoot, profileId, id }) {
   for (const f of findings) {
     const v = votes.filter((x) => x.finding_id === f.id);
     const need = (meta.validators || {})[f.severity] || 1;
-    if (v.length < Math.min(need, 1)) { unvalidated.push(f); continue; }
+    // Short of its votes (a validator crashed or never recorded) is unvalidated, never decided on fewer.
+    if (v.length < need) { unvalidated.push(f); continue; }
     const yes = v.filter((x) => x.upheld).length;
     const ok = yes * 2 > v.length;
     const sevVotes = v.filter((x) => x.upheld && x.severity).map((x) => x.severity);
@@ -371,6 +392,9 @@ function report({ runsRoot, profileId, id }) {
   const completeness = owned.length ? Math.round((checked / owned.length) * 100) : 100;
   const profile = loadProfile(profileId, kitFor(meta.cwd));
   const blocking = upheld.filter((f) => (profile.block_on || []).includes(f.severity));
+  // What a gate revises (revise_on, default block_on); only blocking findings make the gate review again.
+  const reviseOn = profile.revise_on || profile.block_on || [];
+  const revise = upheld.filter((f) => reviseOn.includes(f.severity) || blocking.includes(f));
   const recommendation = blocking.length ? 'block' : upheld.some((f) => f.severity === 'medium') ? 'fix-before-merge' : 'ok';
   writeJsonl(path.join(dir, 'upheld.jsonl'), upheld);
   writeJsonl(path.join(dir, 'rejected-by-validator.jsonl'), rejected);
@@ -395,7 +419,9 @@ function report({ runsRoot, profileId, id }) {
   return {
     report: out, recommendation, completeness_pct: completeness,
     block_on: profile.block_on || [],
-    blocking: blocking.map((f) => ({ id: f.id, severity: f.severity, category: f.category, title: f.title, file: f.file, line_range: f.line_range, specialist: f.specialist })),
+    blocking: blocking.map(brief),
+    revise_on: reviseOn,
+    revise: revise.map(brief),
     counts: Object.fromEntries(SEV.slice().reverse().map((s) => [s, upheld.filter((f) => f.severity === s).length])),
     upheld: upheld.length, rejected: rejected.length, unvalidated: unvalidated.map((f) => f.id),
     carried_still_present: consolidated.carried.filter((c) => c.status === 'still-present').length,
@@ -445,6 +471,18 @@ function renderReport({ meta, upheld, rejected, unvalidated, carried, completene
 
 // Chunked specialists read the scope files IN ORDER, chunk by chunk, carrying a handoff (e.g. a
 // continuity ledger). The CLI keeps the handoff and the chunks done, so the pass survives compaction.
+// A chunked specialist's starting handoff (e.g. a series' previous book's ledger), set before its first chunk.
+function seed({ runsRoot, profileId, id, specialist, handoff }) {
+  const c = chunks({ runsRoot, profileId, id, specialist });
+  if (c.done) throw new Error(`${specialist} has already read ${c.done} chunk(s); seed it before its first`);
+  const { meta } = loadRun(runsRoot, profileId, id);
+  const hf = path.join(meta.cwd, c.handoff_file);
+  const h = JSON.parse(fs.readFileSync(hf, 'utf8'));
+  h.handoff = handoff;
+  fs.writeFileSync(hf, JSON.stringify(h, null, 2) + '\n');
+  return { ok: true, specialist, handoff_file: c.handoff_file };
+}
+
 function chunks({ runsRoot, profileId, id, specialist }) {
   const { dir, meta } = loadRun(runsRoot, profileId, id);
   const spec = meta.specialists.find((s) => s.id === specialist);
@@ -473,7 +511,7 @@ function chunks({ runsRoot, profileId, id, specialist }) {
   }
   const list = h.plan.map((c) => c.files);
   const next = list.findIndex((c) => !h.chunks_done.includes(c[0]));
-  return { specialist: spec.id, agent: spec.agent || 'sir:review-specialist', chunk_size: spec.chunk_size, budget_tokens: spec.chunk_budget_tokens || null, chunks: list, done: h.chunks_done.length, next: next < 0 ? null : { index: next, files: list[next], approx_tokens: h.plan[next].approx_tokens }, handoff: h.handoff || {} };
+  return { specialist: spec.id, agent: spec.agent || 'sir:review-specialist', chunk_size: spec.chunk_size, budget_tokens: spec.chunk_budget_tokens || null, chunks: list, done: h.chunks_done.length, next: next < 0 ? null : { index: next, files: list[next], approx_tokens: h.plan[next].approx_tokens }, handoff_file: path.relative(meta.cwd, hf) };
 }
 
 // Profiles that have review runs on disk (any kit).
@@ -482,4 +520,4 @@ function runProfiles(runsRoot) {
   return fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 }
 
-module.exports = { chunkPlan, jaccard, sameDefect, listProfiles, loadProfile, kitFor, runProfiles, chunks, scope, roster, signalsFor, init, loadRun, latestRun, prepass, addFindings, consolidate, validate, report, ledgerPath, readJsonl, SEV };
+module.exports = { seed, chunkPlan, jaccard, sameDefect, listProfiles, loadProfile, kitFor, runProfiles, chunks, scope, roster, signalsFor, init, loadRun, latestRun, prepass, addFindings, consolidate, validate, report, ledgerPath, readJsonl, SEV };

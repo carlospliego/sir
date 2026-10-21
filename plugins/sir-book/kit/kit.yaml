@@ -11,8 +11,16 @@ producer:
   isolation: branch
   branch: book/draft
   scope_command: "node .sir/kits/book/bin/book-check.js scope {task}"
+# Model tier of each book agent (`sir models route`; the producer, the drafter, is implement by
+# default). Panel readers keep each persona's own model.
+models:
+  # Only the drafter writes prose (implement). The readers and the review specialists judge the book
+  # (check, with the verifiers and validators). The gate runner and the bookkeeping agents (bible, summaries) are mechanical, high-volume
+  # work: orchestrate.
+  check: [sir:review-specialist, sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
+  orchestrate: [sir-book:gate-runner, sir-book:bible-keeper, sir-book:summarizer]
 agents:
-  readonly: [sir-book:continuity-reader, sir-book:panel-reader]
+  readonly: [sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
   confined:
     sir-book:drafter: ["{scope}"]
     sir-book:bible-keeper: ["books/*/bible/**", "series/*/bible/**"]
@@ -59,6 +67,8 @@ policy:
 loop:
   state_file: .sir/runs/book/loop.json
   idle_steps: [stopped, final-passed, awaiting-author, done]
+  # The write loop's orchestrator only records loop state; every fix runs in a gate-runner unit.
+  orchestrator_writes: [".sir/**"]
   resume: "continue /sir-book:write from `book loop get` (results of background agents arrive as notifications; keep going, never end the turn to wait)"
 ship:
   evidence_command: "node .sir/kits/book/bin/book.js receipt --md"

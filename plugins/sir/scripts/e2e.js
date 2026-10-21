@@ -7,10 +7,12 @@
 // drives a real headless session (`claude -p --plugin-dir <sir>`) in a throwaway repo, and
 // scores the same graders. Use `claude plugin eval` on Linux CI; use this locally.
 //
-//   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep] [--parallel N]
+//   node scripts/e2e.js <case> [<case>...] [--model sonnet] [--keep] [--parallel N] [--auto-continue]
 //
 // --continue <workspace>: a case stopped by the account's usage limit is reported as interrupted
 // (not failed) with its workspace and position saved; this resumes it there after the reset.
+// --auto-continue: instead of stopping there, wait for the reset the limit message names (a few minutes
+// past it; every 30 minutes if it names none) and continue, up to --max-waits times (default 12).
 // --parallel N runs up to N cases at once (each in its own child runner and workspace).
 // Long cases stay within their time budget by resuming instead of one long session: frontmatter
 // `step_timeout_seconds` caps each headless session, and `resume: {prompt, until: {path, pattern},
@@ -22,7 +24,8 @@
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call; `reference`: a target shown as ground truth),
 // sessions (interrupted_min: forced interruptions that fired; early_stops_max: sessions that ended on their own while the case's `idle` file
-// condition was not met — a loop that stopped mid-run; resuming must not hide it),
+// file exists and its condition was not met — a loop that stopped mid-run; resuming must not hide it;
+// a planning session before the loop state exists is not one),
 // context (max_peak_tokens, marker + max_growth_per_mark: the main session's context size per turn,
 // read from the trace, and its growth between marker tool calls, e.g. one per chapter).
 
@@ -32,7 +35,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const fm = require('../lib/frontmatter');
 const glob = require('../lib/glob');
-const { results: resultsOf, usageLimited, armedInterrupt } = require('./e2e-steps');
+const { results: resultsOf, usageLimited, armedInterrupt, judgeContent, earlyStop, resetAt, withModels, withEfforts, continueArgs } = require('./e2e-steps');
 
 const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
@@ -43,6 +46,16 @@ const JUDGE = flag('judge-model', 'sonnet');
 const keep = args.includes('--keep');
 const runs = parseInt(flag('runs', '1'), 10);
 const jsonOut = flag('json', null);
+// What a run is made with, for comparing settings: --effort (the session's effort level), --models
+// (implement=opus,check=opus: the case repo's models block), --label (a name for the combination);
+// --log <file> appends one JSON line per run with all of it, its cost, time and grades.
+const effort = flag('effort', null);
+const modelsSpec = flag('models', null);
+// --efforts implement=max,check=max: the case repo's effort block (agents' effort; --effort is the session's).
+const effortsSpec = flag('efforts', null);
+const label = flag('label', null);
+const logOut = flag('log', null);
+try { withModels('', modelsSpec); withEfforts('', effortsSpec); } catch (e) { console.error(e.message); process.exit(2); }
 // Another plugin of this marketplace can run its cases with this runner: --cases-root <plugin dir>
 // (where evals/ lives) and --with-plugin <dir> (repeatable; loaded next to the core).
 const CASES_ROOT = path.resolve(flag('cases-root', ROOT));
@@ -52,7 +65,7 @@ const WITH = args.flatMap((a, i) => (a === '--with-plugin' ? [path.resolve(args[
 const REGRADE = flag('regrade', null) && fs.realpathSync(flag('regrade', null));
 const CONTINUE = flag('continue', null) && fs.realpathSync(flag('continue', null));
 const statePath = (cwd) => path.join(cwd, '..', `${path.basename(cwd)}.state.json`);
-const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel'];
+const VALUED = ['--continue', '--judge-model', '--model', '--runs', '--json', '--cases-root', '--with-plugin', '--regrade', '--parallel', '--max-waits', '--effort', '--efforts', '--models', '--label', '--log'];
 const cases = args.filter((a, i) => !a.startsWith('--') && !VALUED.includes(args[i - 1]));
 const parallel = Math.max(1, parseInt(flag('parallel', '1'), 10) || 1);
 
@@ -98,12 +111,13 @@ function targetText(target, ctx) {
 
 function judge(criteria, content, reference) {
   const ref = reference ? `Reference — the tool output the agent worked from (ground truth; check the content against it):\n\n<reference>\n${reference.slice(-30000)}\n</reference>\n\n` : '';
-  const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\n${ref}Content to grade:\n\n<content>\n${content.slice(-60000)}\n</content>\n\nCheck each criterion against the content in a few short sentences, then end with exactly one final line: VERDICT: PASS or VERDICT: FAIL.`;
+  const prompt = `You are grading an AI agent's work. Criteria:\n\n${criteria}\n\n${ref}Content to grade:\n\n<content>\n${content}\n</content>\n\nCheck each criterion against the content in a few short sentences, then end with exactly one final line: VERDICT: PASS or VERDICT: FAIL.`;
   const votes = [];
   // A judge answer that is neither PASS nor FAIL (a refusal, an API error) is not a vote: retry it
   // once on another model, then report a judge error instead of counting it as FAIL.
   // The verdict comes last, after the reasoning (a verdict-first judge flips its own first word).
-  const ask = (m) => { const r = spawnSync('claude', ['-p', prompt, '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 180000, input: '' }); const v = [...(r.stdout || '').matchAll(/VERDICT:\s*\**\s*(PASS|FAIL)\b/gi)].pop(); return v ? v[1].toUpperCase() : null; };
+  // The prompt goes on stdin (a whole book is past Linux's per-argument limit); a book takes minutes to judge.
+  const ask = (m) => { const r = spawnSync('claude', ['-p', '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 900000, input: prompt }); const v = [...(r.stdout || '').matchAll(/VERDICT:\s*\**\s*(PASS|FAIL)\b/gi)].pop(); return v ? v[1].toUpperCase() : null; };
   for (let i = 0; i < 3; i++) {
     const v = ask(JUDGE) || ask(JUDGE === 'opus' ? 'sonnet' : 'opus');
     if (!v) return { passed: false, judge_error: true, explanation: `judge error: no PASS/FAIL verdict (refusal or API error) after retry; votes so far: ${votes.join(' ') || 'none'}` };
@@ -189,7 +203,11 @@ function grade(g, ctx) {
     }
     // `reference` (a target, e.g. the CLI's output file) is shown to the judge as ground truth, so it
     // checks the reply's figures against it instead of guessing whether they were invented.
-    if (d.type === 'llm') return judge(g.body.trim(), targetText(d.focus || d.target, ctx), d.reference ? targetText(d.reference, ctx) : null);
+    if (d.type === 'llm') {
+      const shown = judgeContent(targetText(d.focus || d.target, ctx), d.focus || d.target);
+      if (shown.error) return { passed: false, judge_error: true, explanation: shown.error };
+      return judge(g.body.trim(), shown.text, d.reference ? targetText(d.reference, ctx) : null);
+    }
     return { passed: false, explanation: `unsupported grader type ${d.type}` };
   } catch (e) {
     return { passed: false, explanation: `grader threw: ${e.message}` };
@@ -205,6 +223,11 @@ function runCase(name) {
   if (!REGRADE && !CONTINUE && fs.existsSync(path.join(dir, 'scaffold.sh'))) {
     const s = spawnSync('bash', [path.join(dir, 'scaffold.sh')], { cwd, encoding: 'utf8' });
     if (s.status !== 0) return { name, score: 0, error: `scaffold failed: ${s.stderr}` };
+    const cfg = path.join(cwd, '.sir', 'config.yaml');
+    if ((modelsSpec || effortsSpec) && fs.existsSync(cfg)) {
+      fs.writeFileSync(cfg, withEfforts(withModels(fs.readFileSync(cfg, 'utf8'), modelsSpec), effortsSpec));
+      spawnSync('git', ['-c', 'user.name=eval', '-c', 'user.email=eval@example.com', 'commit', '-qam', `models: ${modelsSpec || '-'}; effort: ${effortsSpec || '-'}`], { cwd });
+    }
   }
   const tracePath = path.join(cwd, '..', `${path.basename(cwd)}.trace.jsonl`);
   // EnterWorktree/ExitWorktree are unavailable in the eval sandbox but are what real sessions use.
@@ -244,7 +267,7 @@ function runCase(name) {
     const left = deadline - Date.now();
     if (left <= 0) break;
     const claudeArgs = [
-      '-p', st.prompt, ...(session ? ['--resume', session] : []), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model,
+      '-p', st.prompt, ...(session ? ['--resume', session] : []), '--plugin-dir', ROOT, ...WITH.flatMap((p) => ['--plugin-dir', p]), '--model', model, ...(effort ? ['--effort', effort] : []),
       '--max-turns', String(st.max_turns || 30), '--allowedTools', tools,
       '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
     ];
@@ -265,8 +288,9 @@ function runCase(name) {
     const res = resultsOf(r.stdout).map((x) => x.subtype).pop();
     if (int && /e2e-interrupt: matched/.test(r.stderr || '')) fired++;
     const end = int && /e2e-interrupt: matched/.test(r.stderr || '') ? 'interrupted' : r.error && r.error.code === 'ETIMEDOUT' ? 'timeout' : res || (r.signal ? `signal:${r.signal}` : 'no-result');
-    const idle = prompt.data.idle ? (() => { const p = path.join(cwd, prompt.data.idle.path); return fs.existsSync(p) && new RegExp(prompt.data.idle.pattern).test(fs.readFileSync(p, 'utf8')); })() : null;
-    sessions.push({ prompt: st.prompt.split('\n')[0].slice(0, 60), end, idle, early_stop: end === 'success' && idle === false && !st.prompt.startsWith('/compact') && !done() });
+    const readWs = (rel) => { const p = path.join(cwd, rel); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null; };
+    const idle = prompt.data.idle ? (() => { const t = readWs(prompt.data.idle.path); return t == null ? null : new RegExp(prompt.data.idle.pattern).test(t); })() : null;
+    sessions.push({ prompt: st.prompt.split('\n')[0].slice(0, 60), end, idle, early_stop: earlyStop({ end, prompt: st.prompt, idle: prompt.data.idle, read: readWs, done: done() }) });
     // total_cost_usd is cumulative within one invocation: take the step's last result, sum over steps.
     const costs = [...(r.stdout || '').matchAll(/"total_cost_usd":([0-9.]+)/g)].map((x) => parseFloat(x[1]));
     if (costs.length) cost += costs[costs.length - 1];
@@ -314,7 +338,8 @@ function print(res) {
 // --parallel N: each (case, run) in its own child runner; results are printed as each finishes.
 async function runParallel(jobs) {
   const { spawn } = require('child_process');
-  const pass = args.filter((a, i) => !cases.includes(a) && !['--parallel', '--json', '--runs'].includes(a) && !['--parallel', '--json', '--runs'].includes(args[i - 1]));
+  const own = ['--parallel', '--json', '--runs', '--log'];
+  const pass = args.filter((a, i) => !cases.includes(a) && !own.includes(a) && !own.includes(args[i - 1]));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-e2e-par-'));
   let next = 0;
   const worker = async () => {
@@ -333,14 +358,42 @@ async function runParallel(jobs) {
   await Promise.all(Array.from({ length: Math.min(parallel, jobs.length) }, worker));
 }
 
+// --auto-continue: each case stopped by the usage limit waits for the reset, then continues in a
+// child runner (--continue <its workspace>); the child's result replaces the interrupted one.
+async function autoContinue() {
+  const { spawn } = require('child_process');
+  const pass = continueArgs(args, cases);
+  const maxWaits = parseInt(flag('max-waits', '12'), 10);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sir-e2e-wait-'));
+  await Promise.all(summary.map(async (res, i) => {
+    for (let n = 1; summary[i].interrupted && n <= maxWaits; n++) {
+      const at = resetAt(summary[i].interrupted);
+      // SIR_E2E_WAIT_MS overrides the wait (to test this loop with a stub claude).
+      const ms = process.env.SIR_E2E_WAIT_MS ? +process.env.SIR_E2E_WAIT_MS : at ? Math.max(60e3, at.getTime() - Date.now() + 3 * 60e3) : 30 * 60e3;
+      console.log(`\n⏳ ${res.name}: waiting ${Math.round(ms / 60e3)} min for the usage limit${at ? ` (resets ${at.toISOString()})` : ''}, then continuing (wait ${n}/${maxWaits})`);
+      await new Promise((r) => setTimeout(r, ms));
+      const out = path.join(tmp, `${res.name}-${res.run}-${n}.json`);
+      await new Promise((resolve) => spawn(process.execPath, [__filename, res.name, '--continue', summary[i].cwd, ...pass, '--json', out], { stdio: ['ignore', 'inherit', 'inherit'] }).on('close', resolve));
+      let rows = [];
+      try { rows = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { rows = [{ name: res.name, score: 0, error: 'runner crashed while continuing', cwd: summary[i].cwd }]; }
+      const r = rows[0];
+      // The child printed its own result.
+      summary[i] = { ...r, run: res.run, results: (r.graders || []).map((g) => ({ ...g, explanation: g.explanation || '' })) };
+    }
+  }));
+}
+
 async function main() {
   const jobs = cases.flatMap((c) => Array.from({ length: runs }, (_, i) => ({ name: c, run: i + 1 })));
   if (parallel > 1 && jobs.length > 1 && !REGRADE) await runParallel(jobs);
   else for (const j of jobs) { const res = runCase(j.name); res.run = j.run; summary.push(res); print(res); }
+  if (args.includes('--auto-continue') && !REGRADE) await autoContinue();
   finish();
 }
 
 function finish() {
+const made = { label, model, effort, models: modelsSpec, efforts: effortsSpec };
+if (logOut) for (const s of summary) fs.appendFileSync(logOut, JSON.stringify({ at: new Date().toISOString(), ...made, case: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, turns: s.turns, sessions: (s.sessions || []).length, resumes: s.resumes || 0, ctx_peak: s.context ? s.context.peak : null, interrupted: s.interrupted || null, error: s.error || null, cwd: s.cwd, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed })) }) + '\n');
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify(summary.map((s) => ({ name: s.name, run: s.run, score: s.score, cost_usd: s.cost_usd || 0, seconds: s.seconds || 0, error: s.error || null, interrupted: s.interrupted || null, resumes: s.resumes || 0, sessions: s.sessions || [], context: s.context || null, turns: s.turns, cwd: s.cwd, trace: s.trace, last_message: s.last_message, graders: (s.results || []).map((g) => ({ name: g.name, passed: g.passed, explanation: g.explanation })) })), null, 2));
 // Exit 3 = something was interrupted by the usage limit (not a failure; continue it later).
 process.exit(summary.some((s) => s.interrupted) ? 3 : summary.every((s) => s.score === 1) ? 0 : 1);

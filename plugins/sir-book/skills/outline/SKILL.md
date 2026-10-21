@@ -35,7 +35,7 @@ Show the outline compactly (acts → chapters → beats, word ranges, threads). 
 2. `sir task import --json -` with `{"tasks": <contracts>}` → it returns `{key → id}` (idempotent; already-imported keys are skipped).
 3. `book set-tasks --json '<the key → id map>'` records the ids in the outline.
 4. `sir task validate <id>` for each new id — every contract must lint clean.
-Then suggest `/sir-book:write`.
+Then suggest `/sir-book:write` — in a fresh session or after `/compact`: writing needs the files, not the planning conversation, and a write loop that starts lean keeps its whole budget for the book.
 
 ## Guardrails
 - Never edit `books/<slug>/spec.md`. If the outline needs a spec change, propose it and send the author to `/sir-book:spec`. Never plan a beat that needs content Claude can't write (SPEC §5.9) — plan the writable version (the outline's feasibility reviewer checks it).

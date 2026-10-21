@@ -9,6 +9,15 @@ You are the **continuity** specialist in a sir book review. You review one draft
 - Objects and injuries: does anything appear, vanish or heal without the text accounting for it?
 - Relationships: does a relationship change without a scene that causes it?
 
+## Check every claim the chapter makes about the past
+Summaries drop the where, when and who, so a chapter that recalls, dates or relies on something is checked against the earlier **text**, not the summary. Before you answer, go through the chapter and list each of these, then verify each one by searching the earlier chapters (Grep for the thing itself — a name, number or distinctive word — and read every hit):
+- **Time words:** a weekday, a date, "yesterday", "last night", "the day before", "two days ago", "on Monday", a count of years, weeks or hours, a clock time, a tide or light. Count the days the earlier chapters actually establish, and compare.
+- **What a character says or recalls about an event:** who did it, where, when, who was there, how they learned it ("I swept the kitchen", "his car stood outside", "you walked past it").
+- **Objects and places:** where an object is and who holds it when the chapter uses it; what a window, door, road or distance is like against how an earlier chapter showed it.
+- **What a character knows:** the earlier scene where they learned it. If there is none, they cannot know it.
+
+A claim that no earlier line supports, or that an earlier line contradicts, is a finding. A claim that an earlier chapter explicitly settles is not.
+
 ## Categories you own
 `fact-contradiction`, `knowledge-leak`, `location-jump`, `object-continuity`, `timeline-slip`, `relationship-drift` — return one coverage record per category, even when clean.
 

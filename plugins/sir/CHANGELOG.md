@@ -4,6 +4,29 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added (from the 12-chapter live book run)
+- Kit `loop.orchestrator_writes`: while a kit loop is mid-run, the session orchestrating it (no agent) may write only those paths, and inline interpreter code (`python3 -`, `node -e`) is denied — the work belongs to the loop's units.
+- e2e `--auto-continue` (with `--max-waits`, default 12): a case stopped by the usage limit waits for the reset its message names (`resetAt`: "resets 4:40pm (America/Denver)", or a dated weekly reset), a few minutes past it, then continues itself in the same workspace.
+- `sir task drop <ID> --reason`: remove a never-started task (logged in `work/dropped.jsonl`; the id is never reused).
+
+- Review profiles take `revise_on` (default `block_on`): `sir review report` returns a `revise` list — what a gate revises — beside `blocking`, what makes it review again.
+
+- `/sir:review` keeps its orchestrator's context small: specialists and validators read their inputs from files (the brief, a chunked specialist's `handoff_file`, each finding's `finding_file` from `consolidate`) and record their own results (`review add`, `review validate`), replying with one line. A 12-chapter continuity pass with four readers and ~90 votes peaked at 265k tokens and once stopped before validating. Votes are appended (validators record side by side; read-modify-write lost 14 of 24), and a finding short of its votes is `unvalidated`, never decided on fewer. `sir review seed` sets a chunked specialist's starting handoff (a series' previous book).
+
+- `sir models route` routes the active kit's own agents: its producer gets `implement` unless the kit names a role, and kit.yaml `models: {implement|check|orchestrate: [...]}` gives the rest (models.implement never reached the book's drafter).
+- A kit's `models` block may give a core agent another role (the book kit checks with `sir:review-specialist`; its chapter reviews ran on the drafter's model).
+- A spawn that leaves out its `model` or `effort` gets the routed one (PreToolUse `updatedInput`; never an approval). Skills are told to pass both, and a shakedown's validators and revision drafts still ran on the session model when one forgot. A model the spawn names is kept.
+- Effort per role (config `effort: {orchestrate|implement|check: low…max}`): `sir models route` returns `effort` per agent and spawns pass it (the session's effort never reached agents).
+- e2e `--effort <level>`, `--efforts implement=max,check=max`, `--models implement=opus,check=opus` (written into the case repo's config), `--label` and `--log <file>` (one JSON line per run: the settings, cost, time, sessions, context peak, grades), for comparing models and effort.
+
+### Fixed
+- `review init` returns an identical run made in the last 30 minutes that nothing has written to yet (`reused: true`) instead of a new one: a book run's gate runners re-ran init to see more of its output and left empty duplicate runs.
+- e2e `--auto-continue` dropped the flag after it (`--model sonnet` → a case named `sonnet`), so the continued case lost a setting and the runner crashed after it.
+- `sir task write` renames the todo entry to the contract's title (a placeholder title stayed in `todo.md`).
+- e2e llm graders judge a file whole (they saw only its last 60k characters, so a long book's first chapters were invisible); past 600k characters it is an error, never a silent cut. The prompt goes on stdin.
+- e2e: a planning session that ends before the case's loop state exists is not counted as an early stop.
+- `review-validator`: a contradiction is judged on whether both places can be true as written. A reconciliation must be quoted from the files (a rounded figure, another occasion or a deliberate choice the validator supplies is not proof); before relying on "different things" it greps for the thing in dispute; the other place being the outlier still upholds it; a rejection quotes what makes the finding false.
+
 ## [3.0.0] — 2026-10-17
 
 SPEC-v3 phases B0–B9. The repo is now a marketplace (`sir` + `sir-book`) and the core is domain-neutral: everything domain-specific comes from a **kit**.

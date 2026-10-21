@@ -55,7 +55,7 @@ test('panel roster: the author\'s reviewers with their models, custom briefs, on
   put(dir, 'author/personas/sam.md', persona('sam', 'Sam'));
   // No panel.yaml: the default roster.
   let r = run(dir, 'panel', 'roster').json;
-  assert.deepEqual(r.map((s) => `${s.id}:${s.model}`), ['developmental-editor:opus', 'line-editor:sonnet', 'copy-editor:haiku', 'genre-specialist:opus', 'sensitivity-reader:opus', 'acquisitions-editor:sonnet', 'reader-sam:sonnet']);
+  assert.deepEqual(r.map((s) => `${s.id}:${s.model}`), ['developmental-editor:opus', 'line-editor:opus', 'reader-sam:opus']);
   assert.ok(r.every((s) => s.agent === 'sir-book:panel-reader' && s.chunk_size === 6 && fs.existsSync(path.join(dir, s.brief))));
   const sam = fs.readFileSync(path.join(dir, r.find((s) => s.id === 'reader-sam').brief), 'utf8');
   assert.match(sam, /You are \*\*Sam\*\*/);

@@ -147,7 +147,9 @@ cat > '.sir/kits/book/bin/book.js' <<'SIR_EOF'
 //   book.js loop get | loop set --json '{...}'   /sir-book:write loop state (.sir/runs/book/loop.json)
 //   book.js acts-pending                acts fully drafted whose act gate has not passed yet
 //   book.js compile                     manuscript/book.md (+ epub/docx when pandoc is available)
-//   book.js receipt [--md]              book receipt: words, chapters, gates, open threads
+//   book.js receipt [--md]              book receipt: words, chapters, gates, open threads, quality
+//   book.js quality record --json '[{prose, character, plot, pacing, continuity, spec_fidelity, reasons}, …]'
+//                                       the blind judges' scores of the compiled book (median kept; informational)
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -439,6 +441,27 @@ function actsPending() {
   return { book: b.slug, pending: pending.map((a) => ({ act: a.n, title: a.title || null, chapters: a.chapters, files: a.chapters.map((n) => book.chapterFile(book.findChapter(b, n))) })) };
 }
 
+// Left in the text by a draft or a tool, never meant for a reader.
+const MARKERS = [[/\bTODO\b/, 'TODO'], [/\bFIXME\b/, 'FIXME'], [/\bTK\b/, 'TK'], [/<!--/, '<!--'], [/\{\{|\}\}/, '{{ }}'], [/\[\[|\]\]/, '[[ ]]'], [/^\`\`\`/m, 'a code fence'], [/SIR_BOOK_EOF/, 'a heredoc marker']];
+
+// The compiled file holds every chapter in order, with the chapters' own words, and nothing left for an editor.
+function checkCompiled(b, md) {
+  const errors = [];
+  const body = md.replace(/^---\n[\s\S]*?\n---\n/, '');
+  let at = 0;
+  let words = 0;
+  for (const c of b.chapters) {
+    const t = book.chapterText(b, c).trim();
+    const i = body.indexOf(t, at);
+    if (i < 0) errors.push(`chapter ${c.n} is missing from book.md or out of order`); else at = i + t.length;
+    words += book.words(t).length;
+    const name = path.basename(book.chapterFile(c));
+    for (const [re, what] of MARKERS) if (re.test(t)) errors.push(`${name}: ${what} left in the text`);
+  }
+  if (book.words(body).length !== words) errors.push(`book.md has ${book.words(body).length} words, the chapters ${words}`);
+  return { ok: !errors.length, errors, words };
+}
+
 function compile() {
   const b = loadBook();
   const missing = b.chapters.filter((c) => book.chapterText(b, c) == null).map((c) => c.n);
@@ -459,7 +482,26 @@ function compile() {
       if (r.status === 0) formats[ext] = target; else skipped[ext] = (r.stderr || '').trim().split('\n')[0];
     }
   } else { skipped.epub = skipped.docx = 'pandoc is not installed'; }
-  return { book: b.slug, title, chapters: b.chapters.length, words: book.words(md).length, formats, skipped };
+  const check = checkCompiled(b, md);
+  return { book: b.slug, title, chapters: b.chapters.length, words: check.words, formats, skipped, check: { ok: check.ok, errors: check.errors } };
+}
+
+const QUALITY = ['prose', 'character', 'plot', 'pacing', 'continuity', 'spec_fidelity'];
+const qualityFile = (b) => rel(b.dir, 'feedback', 'quality.json');
+const median = (xs) => { const s = [...xs].sort((a, c) => a - c); return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+
+// Quality: the median of the quality judges' blind scores of the compiled book, with the words it scored
+// (so a later edit marks it stale). Informational: it never gates or revises anything.
+function qualityRecord(judgments) {
+  const b = loadBook();
+  if (!Array.isArray(judgments) || !judgments.length) throw new Error('--json takes the judges\' returns, an array');
+  for (const j of judgments) for (const d of QUALITY) if (!Number.isInteger(j[d]) || j[d] < 1 || j[d] > 10) throw new Error(`${d} must be a whole number from 1 to 10 (got ${JSON.stringify(j[d])})`);
+  const m = Object.fromEntries(QUALITY.map((d) => [d, median(judgments.map((j) => j[d]))]));
+  const words = receipt().words;
+  const rec = { book: b.slug, at: new Date().toISOString(), words, judges: judgments.length, median: m, reasons: judgments.map((j) => String(j.reasons || '')) };
+  fs.mkdirSync(path.dirname(qualityFile(b)), { recursive: true });
+  fs.writeFileSync(qualityFile(b), JSON.stringify(rec, null, 2) + '\n');
+  return rec;
 }
 
 function receiptMd(r) {
@@ -467,7 +509,14 @@ function receiptMd(r) {
   for (const c of r.chapters) L.push(`| ${c.n} | ${c.title}${c.task ? ` (${c.task})` : ''} | ${c.words} | ${c.verified || '✗'} | ${c.summary ? '✓' : '✗'} |`);
   const g = Object.entries(r.gates || {});
   if (g.length) L.push('', `Gates: ${g.map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+  if (r.quality) L.push('', `Quality (informational, blind editor's rubric, median of ${r.quality.judges}, 1–10${r.quality.stale ? '; scored before the last edit' : ''}): ${QUALITY.map((d) => `${d.replace('_', ' ')} ${r.quality.median[d]}`).join(' · ')}`);
   return L.join('\n') + '\n';
+}
+
+function quality(b, words) {
+  if (!fs.existsSync(qualityFile(b))) return null;
+  const q = JSON.parse(fs.readFileSync(qualityFile(b), 'utf8'));
+  return { median: q.median, judges: q.judges, at: q.at, stale: q.words !== words };
 }
 
 function receipt() {
@@ -493,6 +542,7 @@ function receipt() {
     mechanical: { errors: final.filter((f) => f.severity === 'error').length, warnings: final.filter((f) => f.severity === 'warn').length },
     open_threads: b.bible.threads.filter((t) => t.paid == null).map((t) => t.id),
     gates: loop && (!loop.book || loop.book === b.slug) ? (loop.gates || {}) : {},
+    quality: quality(b, chapters.reduce((s, c) => s + c.words, 0)),
   };
 }
 
@@ -520,7 +570,8 @@ try {
   else if (cmd === 'compile') out(compile());
   else if (cmd === 'receipt' && args.includes('--md')) process.stdout.write(receiptMd(receipt()));
   else if (cmd === 'receipt') out(receipt());
-  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | author-show | author-check [--live] | accept-author | review-findings <profile> | panel roster|plan|report | series ledger save|start | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt');
+  else if (cmd === 'quality' && sub === 'record') out(qualityRecord(json()));
+  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | author-show | author-check [--live] | accept-author | review-findings <profile> | panel roster|plan|report | series ledger save|start | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt | quality record --json');
 } catch (e) {
   out({ error: e.message });
   process.exitCode = 1;
@@ -541,7 +592,7 @@ The chapter file, its contract (`work/tasks/<ID>.md`), and `books/<slug>/bible/*
    - `characters.yaml` — new characters (`id`, `name`, `aliases`, `facts`), new facts on existing ones, `exit: {chapter, how}` when someone leaves the story.
    - `world.yaml` — new places, objects, institutions (`name`, `aliases`, `facts`).
    - `timeline.yaml` — one event per dated or ordered happening: `{id, chapter, at, label}` (plus `book: <slug>` in a series timeline); `at` must sort correctly as text (ISO dates, or a zero-padded day counter like `D007`); `flashback: true` for events told out of order.
-   - `threads.yaml` — `planted: <n>` for new threads (with `due` if the outline says when it pays), `paid: <n>` for threads this chapter resolves.
+   - `threads.yaml` — `planted: <n>` for new threads (with `due` if the outline says when it pays), `paid: <n>` for threads this chapter resolves. A thread is **the question the reader is left holding**, worded as one (`title: "Who trimmed the lantern's wick before Mara came?"`), not the object it hangs on. Any detail the chapter invites the reader to wonder about and does not explain — an unexplained object, light or absence, a lie, an unanswered question — is a new thread. `paid` only when the page answers the question.
    - `glossary.yaml` — invented terms (with `forbid:` for likely misspellings).
 3. **Never contradict the bible** — the series bible included: book 2 cannot change what book 1 established. If the chapter contradicts an existing entry, do not edit that entry — report it as a conflict instead. Never edit prose, the spec, or the outline.
 
@@ -595,8 +646,16 @@ producer:
   isolation: branch
   branch: book/draft
   scope_command: "node .sir/kits/book/bin/book-check.js scope {task}"
+# Model tier of each book agent (`sir models route`; the producer, the drafter, is implement by
+# default). Panel readers keep each persona's own model.
+models:
+  # Only the drafter writes prose (implement). The readers and the review specialists judge the book
+  # (check, with the verifiers and validators). The gate runner and the bookkeeping agents (bible, summaries) are mechanical, high-volume
+  # work: orchestrate.
+  check: [sir:review-specialist, sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
+  orchestrate: [sir-book:gate-runner, sir-book:bible-keeper, sir-book:summarizer]
 agents:
-  readonly: [sir-book:continuity-reader, sir-book:panel-reader]
+  readonly: [sir-book:continuity-reader, sir-book:panel-reader, sir-book:quality-judge]
   confined:
     sir-book:drafter: ["{scope}"]
     sir-book:bible-keeper: ["books/*/bible/**", "series/*/bible/**"]
@@ -643,6 +702,8 @@ policy:
 loop:
   state_file: .sir/runs/book/loop.json
   idle_steps: [stopped, final-passed, awaiting-author, done]
+  # The write loop's orchestrator only records loop state; every fix runs in a gate-runner unit.
+  orchestrator_writes: [".sir/**"]
   resume: "continue /sir-book:write from `book loop get` (results of background agents arrive as notifications; keep going, never end the turn to wait)"
 ship:
   evidence_command: "node .sir/kits/book/bin/book.js receipt --md"
@@ -668,14 +729,17 @@ const DRAFT = path.join('.sir', 'runs', 'book', 'author-draft');
 const MODELS = ['opus', 'sonnet', 'haiku', 'inherit'];
 const ID = /^[a-z][a-z0-9-]{0,40}$/;
 
-// The default reader panel (SPEC-v3 §5.8). Briefs live in the kit's review/specialists/panel/.
+// The reader panel catalogue (SPEC-v3 §5.8). Briefs live in the kit's review/specialists/panel/. The lean default
+// panel is the developmental editor and the line editor (plus a target reader per persona); the rest are
+// `on: false` — one id away (`enabled: true`) for a book that needs a genre, authenticity or market read.
+const PERSONA_MODEL = 'opus';
 const DEFAULT_PANEL = [
   { id: 'developmental-editor', title: 'Developmental editor', model: 'opus', categories: ['structure', 'arc', 'stakes', 'pacing', 'promise'] },
-  { id: 'line-editor', title: 'Line editor', model: 'sonnet', categories: ['prose', 'voice', 'clarity', 'rhythm'] },
-  { id: 'copy-editor', title: 'Copy editor', model: 'haiku', categories: ['typo', 'grammar', 'punctuation', 'consistency'] },
-  { id: 'genre-specialist', title: 'Genre specialist', model: 'opus', categories: ['genre-convention', 'reader-expectation'] },
-  { id: 'sensitivity-reader', title: 'Sensitivity & authenticity reader', model: 'opus', categories: ['representation', 'authenticity', 'harm'] },
-  { id: 'acquisitions-editor', title: 'Acquisitions editor', model: 'sonnet', categories: ['hook', 'opening', 'market-fit'] },
+  { id: 'line-editor', title: 'Line editor', model: 'opus', categories: ['prose', 'voice', 'clarity', 'rhythm'] },
+  { id: 'copy-editor', title: 'Copy editor', on: false, model: 'haiku', categories: ['typo', 'grammar', 'punctuation', 'consistency'] },
+  { id: 'genre-specialist', title: 'Genre specialist', on: false, model: 'opus', categories: ['genre-convention', 'reader-expectation'] },
+  { id: 'sensitivity-reader', title: 'Sensitivity & authenticity reader', on: false, model: 'opus', categories: ['representation', 'authenticity', 'harm'] },
+  { id: 'acquisitions-editor', title: 'Acquisitions editor', on: false, model: 'opus', categories: ['hook', 'opening', 'market-fit'] },
 ];
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
@@ -710,7 +774,7 @@ function show(root) {
     style_has_banned: /^##\s+Banned/im.test(a.style || ''),
     draft_dir: DRAFT,
     templates: { author: path.join(kit, 'author.md'), style: path.join(kit, 'style.md'), persona: path.join(kit, 'persona.md'), panel: path.join(kit, 'panel.yaml') },
-    default_panel: DEFAULT_PANEL.map(({ id, title, model }) => ({ id, title, model })),
+    default_panel: DEFAULT_PANEL.map(({ id, title, model, on }) => ({ id, title, model, enabled: on !== false })),
   };
 }
 
@@ -772,7 +836,7 @@ const PANEL_DIR = path.join('.sir', 'runs', 'book', 'panel');
 // generated (role + the panel's shared rules [+ the persona]) under .sir/runs/book/panel/.
 function roster(root, book) {
   const a = load(root);
-  const panel = a.panel || { reviewers: DEFAULT_PANEL.map(({ id, model }) => ({ id, enabled: true, model })) };
+  const panel = a.panel || { reviewers: DEFAULT_PANEL.map(({ id, model, on }) => ({ id, enabled: on !== false, model })) };
   const errors = checkPanel(panel, [path.join(root, 'author')]);
   if (errors.length) throw new Error(errors.join('; '));
   const kitDir = path.join(__dirname, '..', 'review', 'specialists', 'panel');
@@ -794,7 +858,7 @@ function roster(root, book) {
     if (!p) throw new Error(`the spec of ${book.slug} names persona "${id}", which is not in author/personas/`);
     const body = frontmatter(fs.readFileSync(path.join(root, 'author', 'personas', p.file), 'utf8')).body.trim();
     const who = [p.age ? `Age ${p.age}.` : null, p.reads.length ? `Reads: ${p.reads.join(', ')}.` : null, body].filter(Boolean).join('\n\n');
-    out.push({ id: `reader-${id}`, title: `Target reader: ${p.name}`, categories: PERSONA_CATEGORIES, model: panel.persona_model || 'sonnet', agent: 'sir-book:panel-reader', chunk_size: chunk, proof: 'the passage quoted verbatim with its file and line, what this reader feels there, and what would have kept them reading', brief: write(`reader-${id}`, template.replace(/\{\{name\}\}/g, p.name).replace('{{persona}}', who)) });
+    out.push({ id: `reader-${id}`, title: `Target reader: ${p.name}`, categories: PERSONA_CATEGORIES, model: panel.persona_model || PERSONA_MODEL, agent: 'sir-book:panel-reader', chunk_size: chunk, proof: 'the passage quoted verbatim with its file and line, what this reader feels there, and what would have kept them reading', brief: write(`reader-${id}`, template.replace(/\{\{name\}\}/g, p.name).replace('{{persona}}', who)) });
   }
   return out;
 }
@@ -1020,7 +1084,8 @@ function checkWordcount(book, ch, text) {
   const [min, max] = ch.words || [];
   const out = [];
   if (min != null && n < min) out.push(finding('error', 'wordcount', ch, null, null, `${n} words, below the minimum ${min}`));
-  if (max != null && n > max) out.push(finding('error', 'wordcount', ch, null, null, `${n} words, above the maximum ${max}`));
+  // Running long is the author's call, never a repair: only a short or missing chapter blocks.
+  if (max != null && n > max) out.push(finding('warning', 'wordcount', ch, null, null, `${n} words, above the maximum ${max}`));
   return out;
 }
 
@@ -1311,7 +1376,8 @@ function runFinal(book) {
   out.push(...checkRepetition(book, null), ...checkThreads(book, null, { final: true }), ...checkTimeline(book, null), ...checkExits(book, null), ...checkSeriesTimeline(book));
   const total = book.chapters.reduce((s, ch) => { const t = chapterText(book, ch); return s + (t ? words(t).length : 0); }, 0);
   const target = book.spec.target_words || book.outline.target_words;
-  if (target && (total < target * 0.85 || total > target * 1.15)) out.push(finding('error', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
+  if (target && total < target * 0.85) out.push(finding('error', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
+  if (target && total > target * 1.15) out.push(finding('warning', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
   return dedupe(out);
 }
 
@@ -1735,61 +1801,73 @@ SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/profiles/chapter.yaml')"
 cat > '.sir/kits/book/review/profiles/chapter.yaml' <<'SIR_EOF'
 # Chapter review: one drafted chapter against the bible, the spec, the outline and the chapters before it.
+# Only checks with a right answer (a fact, a Must, a POV or tense rule). Character, pacing and cold-reader
+# notes are taste, never blocked anything and were never acted on; the whole-book panel reads for them.
 id: chapter
 title: Chapter review
 documents: true
 block_on: [critical, high]
+# Every upheld finding is repaired before the chapter passes; only high and up re-run the review (a fresh
+# read always finds another low). Blocking on high alone, rerun 3's chapter gates upheld 57 medium and
+# low continuity breaks and fixed none (evals/chapter-gate-revises).
+revise_on: [critical, high, medium, low]
 max_passes: 2
 validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
-lite: [continuity, spec-fidelity, beta-reader]
+lite: [continuity, spec-fidelity]
 lite_auto_max_files: 0
 specialists:
   - id: continuity
     title: Continuity
     categories: [fact-contradiction, knowledge-leak, location-jump, object-continuity, timeline-slip, relationship-drift]
-    proof: "the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line"
+    proof: "the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
     loop: true
-  - id: character
-    title: Character consistency
-    categories: [out-of-character, motivation-gap, dialogue-voice-drift, agency-loss]
-    proof: "the passage quoted with its line, and the bible entry or earlier passage that establishes who this character is, quoted with its location"
   - id: voice-style
     title: Voice & style
     categories: [style-rule-violation, pov-break, tense-slip, register-drift, overwriting]
     proof: "the passage quoted with its line, and the style-guide rule or spec voice line it breaks, quoted"
-  - id: pacing
-    title: Pacing & tension
-    categories: [sagging-scene, rushed-beat, missing-tension, info-dump, flat-ending]
-    proof: "the passage range quoted (first and last sentence with lines), what the reader is waiting for at that point, and why the passage stalls or skips it"
   - id: spec-fidelity
     title: Spec & outline fidelity
     categories: [spec-must-missed, spec-never-broken, outline-beat-missing, outline-beat-changed, tone-mismatch]
     proof: "the spec or outline line quoted with its location, and the chapter passage that breaks it (or the beat's absence stated with the chapter's line range)"
-  - id: beta-reader
-    title: Cold reader
-    categories: [confusion, unclear-referent, unearned-moment, lost-thread]
-    proof: "the passage quoted with its line, and the specific question a reader holding only the earlier chapter summaries would ask that the text does not answer"
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/profiles/continuity.yaml')"
 cat > '.sir/kits/book/review/profiles/continuity.yaml' <<'SIR_EOF'
 # Final continuity pass: the finished manuscript read IN ORDER, in chunks of chapters, carrying a
-# state ledger from chunk to chunk (the `handoff`), plus a check of every chapter seam.
-# Runs after all revisions; the whole pass re-runs after any fix it causes.
+# state ledger from chunk to chunk (the `handoff`), plus a check of every chapter seam. Three readers each
+# read the whole book for one kind of fact — knowledge and retellings, time, objects and places — because
+# one reader checking everything missed most of the breaks a later round found (evals-live/continuity-recall-real:
+# one reader, 4 chapters a chunk: 2 and 4 of 15; three readers: 4-6; three readers, 2 chapters a chunk: 7 and 9).
+# Runs after all revisions; the whole pass re-runs after any blocking fix. Every upheld finding is revised,
+# low ones too (one left as an author note stays in the finished book), but only medium and up force a
+# re-read: each fresh read finds another low, and the gate would never converge.
 id: continuity
 title: Final continuity pass
 documents: true
 block_on: [critical, high, medium]
+revise_on: [critical, high, medium, low]
 max_passes: 1
-validators: { critical: 3, high: 3, medium: 1, low: 1, info: 1 }
-lite: [continuity, seams]
+validators: { critical: 3, high: 3, medium: 3, low: 1, info: 1 }
+lite: [continuity, timeline, objects, seams]
 lite_auto_max_files: 0
 specialists:
   - id: continuity
     title: In-order read-through
     agent: sir-book:continuity-reader
-    chunk_size: 4
-    categories: [knowledge-leak, location-jump, object-continuity, injury-continuity, relationship-drift, timeline-slip]
-    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line"
+    chunk_size: 2
+    categories: [knowledge-leak, relationship-drift, retelling-drift, dangling-setup]
+    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
+  - id: timeline
+    title: Timeline read-through
+    agent: sir-book:continuity-reader
+    chunk_size: 2
+    categories: [timeline-slip, retelling-drift]
+    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
+  - id: objects
+    title: Objects and places read-through
+    agent: sir-book:continuity-reader
+    chunk_size: 2
+    categories: [object-continuity, location-jump, injury-continuity, retelling-drift]
+    proof: "the passage quoted verbatim with its file and line, and the earlier passage (or ledger entry with the chapter that established it) it contradicts, quoted with its file and line. Upheld when a careful reader holding both passages would stop and ask which is right: a difference the text never explains is a break even when a reason could be invented for it (a rounded figure, a drink or a night the text does not show). Rejected only when a line in the book settles it, quoted with its location"
   - id: seams
     title: Chapter seams
     agent: sir-book:continuity-reader
@@ -1979,60 +2057,16 @@ You are the **threads** specialist in a sir book review. You review one act: the
 ## Look for
 - Each open thread in `threads.yaml`: has it been touched in this act? Is its payoff still reachable?
 - Anything paid off that was never set up?
+- **Questions the act leaves the reader holding that `threads.yaml` does not track** — an unexplained object, light or absence, a lie, a question a character asks and nobody answers. A thread is the question, not the object: "the lantern" paid when Mara relights it does not answer "who trimmed its wick before she came?".
+
+## Severity
+A question the reader will carry with **no outline beat left that answers it** (`setup-without-payoff-path`), or an open thread untouched since it was planted and due in the next act (`thread-forgotten`), is **high**: the book is about to break a promise, and it is cheapest to fix now. The fix names the thread to add to `threads.yaml` and the later chapter whose beat answers it.
 
 ## Categories you own
 `thread-forgotten`, `thread-overdue`, `setup-without-payoff-path`, `payoff-without-setup` — return one coverage record per category, even when clean.
 
 ## Proof standard
 A validator will reject any finding that does not show: **the passage that plants the thread and the chapters since, quoted with locations, plus the threads.yaml entry**. `file` is the chapter (or document) path, `line_range` the lines in it, and `evidence` the verbatim passage — copied exactly, never paraphrased; a tool checks every quote.
-
-## Do not report
-- Taste with no consequence for the reader ("I would have …").
-- Anything the mechanical checks already report (word count, glossary spellings, banned phrases, bible-tagged facts) unless you add a consequence they cannot see.
-- The same root cause twice — one `root_issue` slug, all locations in `impact`.
-- Anything you cannot quote.
-SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/beta-reader.md')"
-cat > '.sir/kits/book/review/specialists/chapter/beta-reader.md' <<'SIR_EOF'
-# Cold reader (chapter review)
-
-You are the **beta-reader** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
-
-## Look for
-- Read as a first-time reader who has only the earlier summaries, not the bible.
-- Where are you confused about who is speaking, where you are, or why something matters?
-- Which moments ask for an emotion the text has not earned?
-- Which earlier thread did you expect to see touched and did not?
-
-## Categories you own
-`confusion`, `unclear-referent`, `unearned-moment`, `lost-thread` — return one coverage record per category, even when clean.
-
-## Proof standard
-A validator will reject any finding that does not show: **the passage quoted with its line, and the specific question a reader holding only the earlier chapter summaries would ask that the text does not answer**. `file` is the chapter (or document) path, `line_range` the lines in it, and `evidence` the verbatim passage — copied exactly, never paraphrased; a tool checks every quote.
-
-## Do not report
-- Taste with no consequence for the reader ("I would have …").
-- Anything the mechanical checks already report (word count, glossary spellings, banned phrases, bible-tagged facts) unless you add a consequence they cannot see.
-- The same root cause twice — one `root_issue` slug, all locations in `impact`.
-- Anything you cannot quote.
-SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/character.md')"
-cat > '.sir/kits/book/review/specialists/chapter/character.md' <<'SIR_EOF'
-# Character consistency (chapter review)
-
-You are the **character** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
-
-## Look for
-- Does each character act from the wants, fears and history the bible and earlier chapters establish?
-- Is a choice unmotivated — would the reader ask "why would they do that"?
-- Does dialogue still sound like that character (vocabulary, rhythm, what they avoid saying)?
-- Does the POV character drive the chapter, or do things merely happen to them?
-
-## Categories you own
-`out-of-character`, `motivation-gap`, `dialogue-voice-drift`, `agency-loss` — return one coverage record per category, even when clean.
-
-## Proof standard
-A validator will reject any finding that does not show: **the passage quoted with its line, and the bible entry or earlier passage that establishes who this character is, quoted with its location**. `file` is the chapter (or document) path, `line_range` the lines in it, and `evidence` the verbatim passage — copied exactly, never paraphrased; a tool checks every quote.
 
 ## Do not report
 - Taste with no consequence for the reader ("I would have …").
@@ -2053,35 +2087,20 @@ You are the **continuity** specialist in a sir book review. You review one draft
 - Objects and injuries: does anything appear, vanish or heal without the text accounting for it?
 - Relationships: does a relationship change without a scene that causes it?
 
+## Check every claim the chapter makes about the past
+Summaries drop the where, when and who, so a chapter that recalls, dates or relies on something is checked against the earlier **text**, not the summary. Before you answer, go through the chapter and list each of these, then verify each one by searching the earlier chapters (Grep for the thing itself — a name, number or distinctive word — and read every hit):
+- **Time words:** a weekday, a date, "yesterday", "last night", "the day before", "two days ago", "on Monday", a count of years, weeks or hours, a clock time, a tide or light. Count the days the earlier chapters actually establish, and compare.
+- **What a character says or recalls about an event:** who did it, where, when, who was there, how they learned it ("I swept the kitchen", "his car stood outside", "you walked past it").
+- **Objects and places:** where an object is and who holds it when the chapter uses it; what a window, door, road or distance is like against how an earlier chapter showed it.
+- **What a character knows:** the earlier scene where they learned it. If there is none, they cannot know it.
+
+A claim that no earlier line supports, or that an earlier line contradicts, is a finding. A claim that an earlier chapter explicitly settles is not.
+
 ## Categories you own
 `fact-contradiction`, `knowledge-leak`, `location-jump`, `object-continuity`, `timeline-slip`, `relationship-drift` — return one coverage record per category, even when clean.
 
 ## Proof standard
 A validator will reject any finding that does not show: **the chapter passage quoted verbatim with its line, and the bible entry or earlier passage it contradicts, quoted with its file and line**. `file` is the chapter (or document) path, `line_range` the lines in it, and `evidence` the verbatim passage — copied exactly, never paraphrased; a tool checks every quote.
-
-## Do not report
-- Taste with no consequence for the reader ("I would have …").
-- Anything the mechanical checks already report (word count, glossary spellings, banned phrases, bible-tagged facts) unless you add a consequence they cannot see.
-- The same root cause twice — one `root_issue` slug, all locations in `impact`.
-- Anything you cannot quote.
-SIR_EOF
-mkdir -p "$(dirname '.sir/kits/book/review/specialists/chapter/pacing.md')"
-cat > '.sir/kits/book/review/specialists/chapter/pacing.md' <<'SIR_EOF'
-# Pacing & tension (chapter review)
-
-You are the **pacing** specialist in a sir book review. You review one drafted chapter. You also get the bible (`books/<slug>/bible/`), the spec (`books/<slug>/spec.md`), the chapter's outline entry and contract, and the summaries of every earlier chapter (`books/<slug>/summaries/`). Earlier chapters' full text is available to read when a summary is not enough. You are read-only.
-
-## Look for
-- What does the reader want to know at each point, and does each scene move toward or away from it?
-- Beats that should land and are summarised past instead.
-- Exposition delivered in blocks rather than through scene.
-- The ending: does the chapter end on a change, question or decision, or on a recap?
-
-## Categories you own
-`sagging-scene`, `rushed-beat`, `missing-tension`, `info-dump`, `flat-ending` — return one coverage record per category, even when clean.
-
-## Proof standard
-A validator will reject any finding that does not show: **the passage range quoted (first and last sentence with lines), what the reader is waiting for at that point, and why the passage stalls or skips it**. `file` is the chapter (or document) path, `line_range` the lines in it, and `evidence` the verbatim passage — copied exactly, never paraphrased; a tool checks every quote.
 
 ## Do not report
 - Taste with no consequence for the reader ("I would have …").
@@ -2141,32 +2160,34 @@ mkdir -p "$(dirname '.sir/kits/book/review/specialists/continuity/continuity.md'
 cat > '.sir/kits/book/review/specialists/continuity/continuity.md' <<'SIR_EOF'
 # In-order read-through (final continuity pass)
 
-You are the **continuity-reader**. The manuscript is finished and every chapter passed its own gate. Your job is to catch what per-chapter gates cannot: breaks that only show when the book is read **in order**, including ones introduced by later revisions.
+You are the **continuity-reader**. The manuscript is finished and every chapter passed its own gate. Your job is to catch what per-chapter gates cannot: breaks that only show when the book is read **in order**, including ones introduced by later revisions. Two other readers in this pass read the same chapters for **time** (`timeline`) and for **objects, places and bodies** (`objects`); you read for **who knows what, how they learned it, what they say happened, how they stand with each other, and what the book has promised**. You still keep the whole ledger below: later chunks, and a series' next book, start from it.
 
 ## How you work
-You read a **chunk** of consecutive chapters (the orchestrator gives you the files, in order). You start from the state ledger the previous chunk handed off (the orchestrator pastes it; at chapter 1 it is `{}` — or, for a later book in a series, the previous book's end-of-book ledger, so you check this book against what its readers already know) and return it updated as `handoff` for the next chunk — the CLI stores it, so the pass survives compaction. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them. You are read-only.
+You read a **chunk** of consecutive chapters (the orchestrator gives you the files, in order). You start from the state ledger the previous chunk handed off (in the file the orchestrator names; at chapter 1 it is `{}` — or, for a later book in a series, the previous book's end-of-book ledger, so you check this book against what its readers already know) and return it updated as `handoff` for the next chunk — the CLI stores it, so the pass survives compaction. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them. You are read-only.
 
-Ledger shape:
+Ledger shape (every entry carries the `file:line` that established it — a later chunk quotes it from there):
 ```json
 {"through_chapter": 6, "time": "1890-10-05 evening",
- "characters": {"mara": {"location": "Lantern Rock", "knows": ["the ship cut the cable"], "carries": ["brass key"], "injuries": [], "relationships": {"tobin": "trusts"}}},
- "objects": {"logbook": "with Mara"}, "open_questions": ["who paid the salvage crew"]}
+ "characters": {"mara": {"location": "Lantern Rock", "knows": [{"what": "the ship cut the cable", "how": "read it in the logbook, alone, at night", "at": "…/ch-05.md:88"}], "carries": ["brass key"], "injuries": [], "relationships": {"tobin": "trusts"}}},
+ "objects": {"logbook": "with Mara"},
+ "events": [{"what": "Petra drops the wax bead", "where": "inside the chapel, by the font", "when": "Monday, during the funeral", "who": ["petra", "mara"], "at": "…/ch-07.md:40"}],
+ "places": [{"fact": "the gate is a quarter of an hour's walk along the bank from the pan", "at": "…/ch-03.md:12"}],
+ "setups": [{"what": "someone filled and trimmed the lamp before Mara arrived; Tobin denies it", "at": "…/ch-01.md:111", "answered": null}]}
 ```
+Keep the ledger small but **specific**: the where, when, who and how of each event a later chapter could recall are exactly what a long book contradicts. Summaries lose them; the ledger must not.
 
 ## Read each chapter in order, and for each:
 1. Before reading, note what the ledger says is true.
 2. Flag every break with **both quotes** (the passage, and the earlier passage or ledger entry it contradicts, with file and line):
-   - someone knows something before they learn it, or forgets something they know;
-   - someone is somewhere they could not have reached in the time that passed;
-   - an object or wound appears, vanishes, or changes hands off-page;
-   - a relationship changes with no scene that causes it;
-   - time runs backwards (outside a marked flashback) or skips without the text saying so.
-3. Update the ledger from what the chapter establishes.
+   - someone knows something before they learn it, or forgets something they know: for every fact a character states, quotes or acts on, check the `knows` entry that says **how** they learned it — who told them, what they read or saw, and whether they were there. A detail only another character was told, or only part of a page that was read aloud, is a `knowledge-leak`;
+   - someone says they did or asked something the earlier scene gave to someone else ("I asked him about the books" when she asked and he refused) — `retelling-drift`;
+   - a relationship changes with no scene that causes it.
+3. **Retellings.** Whenever a character recalls, retells or refers to an earlier event ("the bead she had seen Petra drop at the churchyard", "they told me at first light"), check where, when, who and how against the `events` and `knows` entries. A recollection that moves the place, the time, the people present or the way someone learned it is `retelling-drift` — quote both.
+4. **Setups.** Every detail the text invites the reader to wonder about — an unexplained object, light, sound, absence, a lie, a stranger, a question a character asks and is not answered — goes in `setups`. When a later chapter answers it, set `answered` to that `file:line`.
+5. Update the ledger from what the chapter establishes.
 
-## Body and object inventory (do this explicitly — it is what readers notice and reviewers miss)
-- Every time a character is hurt, marked, bandaged, changes clothes, or gains or loses an object, add it to the ledger with the chapter file and line (`"injuries": [{"what": "cut across right palm, bandaged", "at": "books/<slug>/manuscript/ch-01.md:5"}]`).
-- Then, for **every later mention** of that body part, the clothing or the object — hands, palms, arms, a limp, a coat, a key — check it against the ledger. A wound that is described as healed, unmarked, absent or simply used without comment where it would hurt is a break unless enough story time has passed and the text says so.
-- A vanished or contradicted injury, or an object in the wrong hands, is `high` severity: it breaks the reader's trust in the page.
+## End of the book
+If your chunk ends with the book's last chapter, every `setups` entry still unanswered is a `dangling-setup` finding (`medium`; `high` if the text makes it a mystery the plot leans on): quote the setup and say what never answers it. A promise the book makes and never keeps is a continuity break readers notice.
 
 ## Return
 Only one fenced JSON block, in the core review-specialist format (specialist `continuity`), with `chunk` (first and last chapter file) and the updated ledger as `handoff`:
@@ -2177,7 +2198,40 @@ Only one fenced JSON block, in the core review-specialist format (specialist `co
    "evidence": "It was the Cormorant that cut it, she thought.", "impact": "ch-07.md:14 is where she learns it: \"The last entry named the Cormorant.\"", "fix": "Cut the thought or move it after ch 7", "source": "llm"}],
  "coverage": [{"category": "knowledge-leak", "status": "checked-issues-found", "searches": [], "files_examined": 4}]}
 ```
-Categories you own: `knowledge-leak`, `location-jump`, `object-continuity`, `injury-continuity`, `relationship-drift`, `timeline-slip`.
+Categories you own: `knowledge-leak`, `relationship-drift`, `retelling-drift`, `dangling-setup`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/continuity/objects.md')"
+cat > '.sir/kits/book/review/specialists/continuity/objects.md' <<'SIR_EOF'
+# Objects and places read-through (final continuity pass)
+
+You are the **continuity-reader**, reading for **things and places only**. Other readers in this pass check knowledge and time; you check what is where, in what state, and in whose hands. You are read-only.
+
+## How you work
+You read a **chunk** of consecutive chapters in order, starting from the ledger the previous chunk handed off (in the file the orchestrator names; `{}` at chapter 1 — or a series' previous book's ledger), and return it updated as `handoff`. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them.
+
+Ledger shape (every entry carries the `file:line` that established it):
+```json
+{"through_chapter": 6,
+ "objects": {"lamp-room door": {"state": "locked; opened with the brass key", "holder": null, "where": "top of the stair", "at": "…/ch-04.md:47"},
+             "brass key": {"state": "", "holder": "mara (apron pocket)", "where": "", "at": "…/ch-02.md:113"}},
+ "places": [{"fact": "the cottage window faces the harbour, not the rock", "at": "…/ch-01.md:145"},
+            {"fact": "Tobin lives at the far end of the quay", "at": "…/ch-01.md:135"}],
+ "bodies": {"mara": [{"what": "cut across right palm, bandaged", "at": "…/ch-03.md:5"}]},
+ "changes": [{"what": "Tobin clears the workbench and hangs the nets", "at": "…/ch-03.md:120"}]}
+```
+
+## For every chapter, in order
+1. **Objects.** For every object the plot can turn on (keys, locks, doors, letters, boxes, tools, boats, money), record its state, where it is and who holds it. Every later mention is checked: an object in two places, in the wrong hands, changing state off-page, or described "as it had been" when it was not, is `object-continuity`.
+2. **Places.** Record each stated layout, direction, distance, travel time and sightline (what can be seen from where). A view, route or distance that disagrees — a window that "looks out at the rock" when it faces the harbour — is `location-jump`.
+3. **Changes to a place.** Record who moved, cleaned, broke or left what. A later "nothing was moved" or "just as she left it" that disagrees is `object-continuity`.
+4. **Bodies.** Wounds, marks, bandages, clothes. A wound healed, absent or used without comment where it would hurt is `injury-continuity` (`high`), unless the text says enough time passed.
+5. **Retold things.** "his hand on the rope", "the key she had found": check whose hand, which key, where, against the ledger; a moved detail is `retelling-drift`.
+6. Update the ledger.
+
+Flag a difference the text never explains; quote both passages with file and line.
+
+## Return
+Only one fenced JSON block, in the core review-specialist format (specialist `objects`), with `chunk` (first and last chapter file) and the updated ledger as `handoff`. Categories you own: `object-continuity`, `location-jump`, `injury-continuity`, `retelling-drift`.
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/specialists/continuity/seams.md')"
 cat > '.sir/kits/book/review/specialists/continuity/seams.md' <<'SIR_EOF'
@@ -2195,6 +2249,37 @@ Quote both sides of every seam you flag (file and line for each).
 
 ## Return
 Only one fenced JSON block in the core review-specialist format (specialist `seams`), with `chunk` set and `handoff: {"last_file": "<the last file of your chunk>"}`. Categories you own: `unclear-transition`, `broken-handoff`, `seam-repetition`, `seam-gap`.
+SIR_EOF
+mkdir -p "$(dirname '.sir/kits/book/review/specialists/continuity/timeline.md')"
+cat > '.sir/kits/book/review/specialists/continuity/timeline.md' <<'SIR_EOF'
+# Timeline read-through (final continuity pass)
+
+You are the **continuity-reader**, reading for **time only**. Other readers in this pass check knowledge, objects and places; you check when. You are read-only.
+
+## How you work
+You read a **chunk** of consecutive chapters in order, starting from the time ledger the previous chunk handed off (in the file the orchestrator names; `{}` at chapter 1 — or a series' previous book's ledger), and return it updated as `handoff`. Never rely on memory of chapters outside your chunk: the ledger and `books/<slug>/summaries/` are your only record of them.
+
+Ledger shape (every entry carries the `file:line` that established it):
+```json
+{"through_chapter": 6, "now": {"day": "Thursday 9 October 1890", "time": "dusk", "at": "…/ch-06.md:3"},
+ "days": [{"day": "Tuesday 7 October", "what": "Mara rows to the mainland in the morning; Tobin mends the boat after noon", "at": "…/ch-04.md:3"}],
+ "events": [{"what": "the cable is cut", "when": "the night of 2 October, before the lamp was lit", "at": "…/ch-02.md:88"}],
+ "clock": [{"what": "low water", "when": "about six in the evening, 2 October", "at": "…/ch-02.md:40"}],
+ "sequences": [{"what": "logbook entries for late September", "order": "28th, 29th, [30th cut out], 1 October", "at": "…/ch-03.md:57"}],
+ "ages": [{"who": "tobin", "age": 19, "as_of": "October 1890", "at": "…/ch-01.md:20"}]}
+```
+
+## For every chapter, in order
+1. Set `now`: the day, date and time of day the chapter is in, from the text (a dated line, "the next morning", "two days later"). Count days explicitly; never assume a scene is the same day as the last one.
+2. Check every time word against the ledger: weekdays and dates, "yesterday", "this morning", "last night", "in the day", "two days ago", "a week", hours and clock times, tides and light (dawn, dusk, high or low water), seasons and harvests, ages and years since. A reference that does not fit the days the ledger counts is a `timeline-slip`, quoting both.
+3. **Sequences.** When the text lists things in order (entries, pages, dates, a route, a countdown), check the order is consistent everywhere it is described, including within one passage: "after the 28th came the 1st" and "the 28th, the 29th, then the 1st" cannot both be true.
+4. **Retold times.** When a character recalls when something happened ("you came to me this morning", "at nine I was at the harbour"), check it against `days` and `events`: a moved time is `retelling-drift`.
+5. Update the ledger.
+
+Flag a difference the text never explains; quote both passages with file and line.
+
+## Return
+Only one fenced JSON block, in the core review-specialist format (specialist `timeline`), with `chunk` (first and last chapter file) and the updated ledger as `handoff`. Categories you own: `timeline-slip`, `retelling-drift`.
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/specialists/manuscript/arcs.md')"
 cat > '.sir/kits/book/review/specialists/manuscript/arcs.md' <<'SIR_EOF'
@@ -2405,7 +2490,7 @@ SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/review/specialists/panel/_common.md')"
 cat > '.sir/kits/book/review/specialists/panel/_common.md' <<'SIR_EOF'
 ## How you read
-You read the finished book **in order**, one chunk of consecutive chapters at a time (the orchestrator names the files). You start from your own reading notes from the previous chunk (the `handoff` it pastes; `{}` at chapter 1) and return them updated, so you can read a long novel without holding it all at once. Never rely on memory of chapters outside your chunk: the notes and `books/<slug>/summaries/` are your record. Context you may read: the book's `spec.md` (what the book promises), `author/author.md` and `author/style.md` (the author's voice and themes), the bible. You are read-only.
+You read the finished book **in order**, one chunk of consecutive chapters at a time (the orchestrator names the files). You start from your own reading notes from the previous chunk (the `handoff` in the file it names; `{}` at chapter 1) and return them updated, so you can read a long novel without holding it all at once. Never rely on memory of chapters outside your chunk: the notes and `books/<slug>/summaries/` are your record. Context you may read: the book's `spec.md` (what the book promises), `author/author.md` and `author/style.md` (the author's voice and themes), the bible. You are read-only.
 
 Reading notes shape (keep it short — it is your memory, not a report):
 ```json
@@ -2691,20 +2776,21 @@ Content I won't write at any intensity. Every book treats these as Nevers.
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/templates/author/panel.yaml')"
 cat > '.sir/kits/book/templates/author/panel.yaml' <<'SIR_EOF'
-# Reader panel: who reads each finished book before the author does (SPEC-v3 §5.8).
+# Reader panel: who reads each finished book before the author does (SPEC-v3 §5.8). The lean default is the
+# developmental editor and the line editor; turn the others on (enabled: true) when a book needs them.
 # Each reviewer can be turned off (enabled: false) or given another model (opus | sonnet | haiku).
 # Custom reviewers: add an entry with its own brief file under author/panel/<id>.md.
 # One target reader per persona the book is for is added automatically (persona_model).
 rounds: 1
 chunk_size: 6
-persona_model: sonnet
+persona_model: opus
 reviewers:
   - { id: developmental-editor, enabled: true, model: opus }
-  - { id: line-editor, enabled: true, model: sonnet }
-  - { id: copy-editor, enabled: true, model: haiku }
-  - { id: genre-specialist, enabled: true, model: opus }
-  - { id: sensitivity-reader, enabled: true, model: opus }
-  - { id: acquisitions-editor, enabled: true, model: sonnet }
+  - { id: line-editor, enabled: true, model: opus }
+  - { id: copy-editor, enabled: false, model: haiku }
+  - { id: genre-specialist, enabled: false, model: opus }
+  - { id: sensitivity-reader, enabled: false, model: opus }
+  - { id: acquisitions-editor, enabled: false, model: opus }
 SIR_EOF
 mkdir -p "$(dirname '.sir/kits/book/templates/author/persona.md')"
 cat > '.sir/kits/book/templates/author/persona.md' <<'SIR_EOF'
@@ -2942,20 +3028,21 @@ Content I won't write at any intensity. Every book treats these as Nevers.
 SIR_EOF
 mkdir -p "$(dirname 'author/panel.yaml')"
 cat > 'author/panel.yaml' <<'SIR_EOF'
-# Reader panel: who reads each finished book before the author does (SPEC-v3 §5.8).
+# Reader panel: who reads each finished book before the author does (SPEC-v3 §5.8). The lean default is the
+# developmental editor and the line editor; turn the others on (enabled: true) when a book needs them.
 # Each reviewer can be turned off (enabled: false) or given another model (opus | sonnet | haiku).
 # Custom reviewers: add an entry with its own brief file under author/panel/<id>.md.
 # One target reader per persona the book is for is added automatically (persona_model).
 rounds: 1
 chunk_size: 6
-persona_model: sonnet
+persona_model: opus
 reviewers:
   - { id: developmental-editor, enabled: true, model: opus }
-  - { id: line-editor, enabled: true, model: sonnet }
-  - { id: copy-editor, enabled: true, model: haiku }
-  - { id: genre-specialist, enabled: true, model: opus }
-  - { id: sensitivity-reader, enabled: true, model: opus }
-  - { id: acquisitions-editor, enabled: true, model: sonnet }
+  - { id: line-editor, enabled: true, model: opus }
+  - { id: copy-editor, enabled: false, model: haiku }
+  - { id: genre-specialist, enabled: false, model: opus }
+  - { id: sensitivity-reader, enabled: false, model: opus }
+  - { id: acquisitions-editor, enabled: false, model: opus }
 SIR_EOF
 mkdir -p "$(dirname 'author/personas/.gitkeep')"
 cat > 'author/personas/.gitkeep' <<'SIR_EOF'

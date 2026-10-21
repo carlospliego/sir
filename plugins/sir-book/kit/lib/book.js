@@ -192,7 +192,8 @@ function checkWordcount(book, ch, text) {
   const [min, max] = ch.words || [];
   const out = [];
   if (min != null && n < min) out.push(finding('error', 'wordcount', ch, null, null, `${n} words, below the minimum ${min}`));
-  if (max != null && n > max) out.push(finding('error', 'wordcount', ch, null, null, `${n} words, above the maximum ${max}`));
+  // Running long is the author's call, never a repair: only a short or missing chapter blocks.
+  if (max != null && n > max) out.push(finding('warning', 'wordcount', ch, null, null, `${n} words, above the maximum ${max}`));
   return out;
 }
 
@@ -483,7 +484,8 @@ function runFinal(book) {
   out.push(...checkRepetition(book, null), ...checkThreads(book, null, { final: true }), ...checkTimeline(book, null), ...checkExits(book, null), ...checkSeriesTimeline(book));
   const total = book.chapters.reduce((s, ch) => { const t = chapterText(book, ch); return s + (t ? words(t).length : 0); }, 0);
   const target = book.spec.target_words || book.outline.target_words;
-  if (target && (total < target * 0.85 || total > target * 1.15)) out.push(finding('error', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
+  if (target && total < target * 0.85) out.push(finding('error', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
+  if (target && total > target * 1.15) out.push(finding('warning', 'wordcount', null, null, null, `the manuscript is ${total} words; the target is ${target} (±15%)`));
   return dedupe(out);
 }
 

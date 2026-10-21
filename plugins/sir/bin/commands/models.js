@@ -5,7 +5,8 @@ const trace = require('../../lib/trace');
 
 module.exports = ({ cmd, out, cwdOf }) => {
   cmd('models route', 'Model per sir agent (null = inherit): pass it as the Agent tool "model" parameter', (args, flags) => {
-    out(models.route(work.context(cwdOf(flags)).config));
+    const ctx = work.context(cwdOf(flags));
+    out(models.route(ctx.config, ctx.kit));
   });
   cmd('models used', 'Models actually used by subagents, from traces: models used [--task ID]', (args, flags) => {
     const ctx = work.context(cwdOf(flags));
