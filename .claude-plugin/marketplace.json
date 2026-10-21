@@ -3,11 +3,11 @@
   "owner": {
     "name": "Carlos Pliego"
   },
-  "description": "The sir harness marketplace: a domain-neutral core harness plus domain kits.",
+  "description": "sir: a stack-agnostic software-development harness for Claude Code.",
   "plugins": [
     {
       "name": "sir",
-      "source": "./plugins/sir",
+      "source": "./",
       "description": "Domain-neutral work harness: task contracts, independent verification, policy gate, review engine, and gated shipping. Bundles the software kit.",
       "version": "3.0.0"
     }

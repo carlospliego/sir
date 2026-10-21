@@ -205,7 +205,22 @@ function lintKits() {
   }
 }
 
+// The repo root is also its own one-plugin marketplace: the entry points at "./" with the manifest's name and version.
+function lintMarketplace() {
+  const f = path.join(ROOT, '.claude-plugin', 'marketplace.json');
+  if (!fs.existsSync(f)) return;
+  const read = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+  const m = read(f);
+  const mf = read(path.join(ROOT, '.claude-plugin', 'plugin.json'));
+  const e = (m.plugins || [])[0];
+  if (!e || m.plugins.length !== 1 || e.source !== './') report(f, 'must list exactly one plugin, with source "./"');
+  else if (e.name !== mf.name || e.version !== mf.version) report(f, `entry ${e.name}@${e.version} must match plugin.json ${mf.name}@${mf.version}`);
+  const pkg = read(path.join(ROOT, 'package.json'));
+  if (pkg.version !== mf.version) report(path.join(ROOT, 'package.json'), `version ${pkg.version} must match plugin.json ${mf.version}`);
+}
+
 lintSkills();
+lintMarketplace();
 if (CORE) { lintPacks(); lintKits(); lintNeutral(); }
 lintAgents();
 lintHooks();
