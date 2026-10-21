@@ -18,6 +18,8 @@
 //   book.js set-tasks --json '{...}'    record {key: task id} from `sir task import` in the outline
 //   book.js chunks [--size N]           manuscript files in reading order, in chunks
 //   book.js loop get | loop set --json '{...}'   /sir-book:write loop state (.sir/runs/book/loop.json)
+//   book.js final record --json '{...}' | final status   the final gate's round as it goes, and what a resumed
+//                                       final gate does next (review | create-tasks | revise | next-round | pass)
 //   book.js acts-pending                acts fully drafted whose act gate has not passed yet
 //   book.js compile                     manuscript/book.md (+ epub/docx when pandoc is available)
 //   book.js receipt [--md]              book receipt: words, chapters, gates, open threads, quality
@@ -305,6 +307,33 @@ function loopSet(patch) {
   return next;
 }
 
+// The final gate's round (loop.json `final`), so a resumed gate continues instead of re-reading the book:
+// {round: n} starts a round; {review: manuscript|continuity, run, blocking} records a finished review;
+// {tasks: [...]} the round's revision tasks, once all are created.
+const FINAL_REVIEWS = ['manuscript', 'continuity'];
+function finalRecord(o) {
+  const cur = (loopGet() || {}).final || { round: 1, reviews: {}, tasks: null };
+  let next = cur;
+  if (o.round != null) next = o.round === cur.round ? cur : { round: o.round, reviews: {}, tasks: null };
+  if (o.review != null) {
+    if (!FINAL_REVIEWS.includes(o.review)) throw new Error(`review must be one of ${FINAL_REVIEWS.join(', ')}`);
+    next = { ...next, reviews: { ...next.reviews, [o.review]: { run: o.run || null, blocking: o.blocking || 0 } } };
+  }
+  if (o.tasks != null) next = { ...next, tasks: o.tasks };
+  return loopSet({ final: next }).final;
+}
+function taskVerified(id) {
+  return ['tasks', 'done'].some((d) => { const f = rel('work', d, `${id}.md`); return fs.existsSync(f) && /^All criteria verified \d{4}-\d{2}-\d{2}/m.test(fs.readFileSync(f, 'utf8')); });
+}
+function finalStatus() {
+  const fin = (loopGet() || {}).final || { round: 1, reviews: {}, tasks: null };
+  const missing = FINAL_REVIEWS.filter((r) => !fin.reviews[r]);
+  const open = (fin.tasks || []).filter((t) => !taskVerified(t));
+  const blocking = FINAL_REVIEWS.some((r) => fin.reviews[r] && fin.reviews[r].blocking > 0);
+  const next = missing.length ? 'review' : fin.tasks == null ? 'create-tasks' : open.length ? 'revise' : blocking ? 'next-round' : 'pass';
+  return { round: fin.round, next, missing, open_tasks: open };
+}
+
 // Acts whose chapters are all drafted but whose act gate is not recorded as passed in the loop.
 function actsPending() {
   const b = loadBook();
@@ -439,12 +468,14 @@ try {
   else if (cmd === 'chunks') out(chunks(parseInt(flag('size') || '4', 10)));
   else if (cmd === 'loop' && sub === 'get') out(loopGet() || {});
   else if (cmd === 'loop' && sub === 'set') out(loopSet(json()));
+  else if (cmd === 'final' && sub === 'record') out(finalRecord(json()));
+  else if (cmd === 'final' && sub === 'status') out(finalStatus());
   else if (cmd === 'acts-pending') out(actsPending());
   else if (cmd === 'compile') out(compile());
   else if (cmd === 'receipt' && args.includes('--md')) process.stdout.write(receiptMd(receipt()));
   else if (cmd === 'receipt') out(receipt());
   else if (cmd === 'quality' && sub === 'record') out(qualityRecord(json()));
-  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | author-show | author-check [--live] | accept-author | review-findings <profile> | panel roster|plan|report | series ledger save|start | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | acts-pending | compile | receipt | quality record --json');
+  else throw new Error('usage: book.js new --title T [--slug S] [--series S] | use <slug> | books | author-show | author-check [--live] | accept-author | review-findings <profile> | panel roster|plan|report | series ledger save|start | accept-spec | outline-check | contracts | set-tasks --json | chunks [--size N] | loop get|set | final record|status | acts-pending | compile | receipt | quality record --json');
 } catch (e) {
   out({ error: e.message });
   process.exitCode = 1;

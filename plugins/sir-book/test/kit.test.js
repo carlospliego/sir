@@ -363,3 +363,14 @@ test('act and manuscript reviews repair their upheld medium findings, not only t
   const g = fs.readFileSync(path.join(__dirname, '..', 'agents', 'gate-runner.md'), 'utf8');
   assert.match(g, /sir:review act[^\n]*\n?[^\n]*Every finding in its report's `revise` list → a revision task/);
 });
+
+test('final gate: the runner starts from `book final status` and records its round as it goes', () => {
+  // book-e2e-long: every resume started the final gate over and re-read the whole book.
+  const g = fs.readFileSync(path.join(__dirname, '..', 'agents', 'gate-runner.md'), 'utf8');
+  const fin = g.slice(g.indexOf('## Unit: `final`'), g.indexOf('## Unit: `panel`'));
+  assert.match(fin, /`book final status`/);
+  for (const r of ['"round"', '"review": "manuscript"', '"review": "continuity"', '"tasks"']) assert.ok(fin.includes(r), r);
+  for (const n of ['review', 'create-tasks', 'revise', 'next-round', 'pass']) assert.match(fin, new RegExp('`' + n + '`'), n);
+  const panel = g.slice(g.indexOf('## Unit: `panel`'));
+  assert.match(panel, /"round": <the final round \+ 1>/, 'a panel re-run starts a new final round');
+});

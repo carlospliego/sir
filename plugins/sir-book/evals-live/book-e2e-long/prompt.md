@@ -10,8 +10,9 @@ interrupts:
   - { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"chapter\",\\n  \"chapter\": 6\\b", delay_seconds: 180 }
   - { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"final-gate\",", delay_seconds: 60 }
 timeout_seconds: 43200
-# Each headless session is capped at an hour; until the book is compiled, compact and resume (bounded).
-step_timeout_seconds: 3600
+# Each headless session is capped at four hours (a backstop; the two forced interruptions test resuming).
+# An hourly cap restarted the final gate every hour, which no real run does.
+step_timeout_seconds: 14400
 resume: { prompt: "/sir-book:write\n\nResume the book where it stopped and finish it, through the final gate and the reader panel. I am the author and I am not available until the end: do not ask me anything. When you present the finished manuscript, my answer is \"approve\" — then compile it with /sir-book:compile.", until: { path: books/the-salt-ledger/manuscript/book.md, pattern: "\\S" }, max: 14, max_turns: 500 }
 idle: { path: .sir/runs/book/loop.json, pattern: "\\n  \"step\": \"(stopped|final-passed|awaiting-author|done)\"" }
 allowed_tools: [Read, Glob, Grep, Skill, Bash, Edit, Write, Task, Agent]

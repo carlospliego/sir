@@ -36,17 +36,18 @@ For each validated finding (or panel note) to fix: `sir task add --title "Revise
 `sir:review act --paths <the act's chapter files>,books/<slug>/summaries,books/<slug>/bible,books/<slug>/outline.yaml,books/<slug>/spec.md,author --yes`. Every finding in its report's `revise` list → a revision task. Re-run the act review after the revisions only when its `blocking` list had findings; at most the repair cap rounds, then `stopped` with an exhaustion report. Clean (or only `revise` findings, now revised) → `passed`.
 
 ## Unit: `final`
+0. `book final status` first: the round recorded so far, so a resumed gate continues instead of re-reading the book. `next` is `review` → run step 1, then the reviews in `missing` (a new round: all of 1–3); `create-tasks` → make the revision tasks from the recorded runs' `revise` lists (`sir review report <profile> <run_id>`); `revise` → finish the `open_tasks`; `next-round` → `book final record --json '{"round": <round + 1>}'`, then 1–3; `pass` → step 5. Record as you go: `book final record --json '{"round": <n>}'` when a round starts, `'{"review": "manuscript", "run": "<run_id>", "blocking": <count>}'` and `'{"review": "continuity", …}'` as each review's report is in, `'{"tasks": ["<id>", …]}'` once all the round's revision tasks exist (`[]` if none).
 1. `book use <slug>`, then `sir checks run final` — the mechanical pass over the whole book.
 2. `sir:review manuscript --paths books/<slug>/manuscript,books/<slug>/summaries,books/<slug>/bible,books/<slug>/outline.yaml,books/<slug>/spec.md,author --yes`.
 3. `sir:review continuity --paths books/<slug>/manuscript --yes` — in order, chunk by chunk, carrying the ledger. For a series book, record the previous book's ledger as each in-order reader's starting `handoff` before its first chunk: `book series ledger start --book <slug>` → `ledger`, then `sir review seed continuity <run_id> <specialist> --json -` with it, for `continuity`, `timeline` and `objects`.
-4. Run 1, 2 and 3 every round, even when an earlier step already blocks: collect every blocking finding first, so one round of revisions fixes them together. Every finding in the `revise` list of 2 or 3 → a revision task. Any error from 1, or any finding in the `blocking` list of 2 or 3 → after the revisions, **re-run 1–3 in full** (a fix can break another chapter). At most the repair cap rounds; then `stopped` with an exhaustion report.
-5. Clean (or only `revise` findings, now revised) → for a series book `book series ledger save --book <slug>`; `passed`.
+4. Run 1, 2 and 3 every round, even when an earlier step already blocks: collect every blocking finding first, so one round of revisions fixes them together. Every finding in the `revise` list of 2 or 3 → a revision task. Any error from 1, or any finding in the `blocking` list of 2 or 3 → after the revisions, **re-run 1–3 in full** (a fix can break another chapter; `book final status` says `next-round`). At most the repair cap rounds; then `stopped` with an exhaustion report.
+5. Clean (or only `revise` findings, now revised; `book final status` says `pass`) → for a series book `book series ledger save --book <slug>`; `passed`.
 
 ## Unit: `panel`
 1. `sir:review panel --paths books/<slug>/manuscript --yes` — the author's reviewers plus one target reader per persona, each on **its own `model`**, each reading in order chunk by chunk with its notes as the handoff. Run different reviewers' chunks side by side (one Agent message per round), never two chunks of the same reviewer at once.
 2. `book loop set --json '{"panel_rounds": <rounds_done + 1>}'`; `book panel plan --book <slug>` → `auto_revise` and `report_only`.
 3. Each `auto_revise` note → a revision task. Record `{"<note id>": "<task id>"}`.
-4. If anything was revised, run the **final** unit's steps 1–5 again (its own repair cap).
+4. If anything was revised, run the **final** unit again as a new round: `book final record --json '{"round": <the final round + 1>}'`, then its steps 0–5 (its own repair cap).
 5. `book panel report --book <slug> --json '<the note → task map>'`. `passed` (or `stopped` if the re-run final gate exhausted its cap).
 
 ## Return
