@@ -1,2 +1,0 @@
-threads:
-  - { id: t-boat, title: "Her father's boat", planted: 1, due: 2, paid: 2 }

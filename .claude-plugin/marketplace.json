@@ -10,12 +10,6 @@
       "source": "./plugins/sir",
       "description": "Domain-neutral work harness: task contracts, independent verification, policy gate, review engine, and gated shipping. Bundles the software kit.",
       "version": "3.0.0"
-    },
-    {
-      "name": "sir-book",
-      "source": "./plugins/sir-book",
-      "description": "Write a fiction book end to end from your spec: story bible, outline, chapter contracts, a gate between every chapter, act and whole-book gates, and a final in-order continuity pass. Requires sir.",
-      "version": "3.0.0"
     }
   ]
 }

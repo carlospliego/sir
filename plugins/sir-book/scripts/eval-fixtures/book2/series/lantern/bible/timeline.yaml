@@ -1,4 +1,0 @@
-events:
-  - { id: relight, book: lantern-keeper, chapter: 3, at: 1990-10-13, label: Mara relights the lantern }
-  - { id: word, book: the-second-tide, chapter: 1, at: 1991-03-02, label: Tobin brings word of the hearing }
-  - { id: caulking, book: the-second-tide, chapter: 2, at: 1991-03-03, label: Mara and Tobin caulk the boat }

@@ -1,5 +1,7 @@
 # SPEC v3 — sir marketplace: a domain-neutral core + `sir-book`
 
+> **2026-10-21:** `sir-book` was removed from this marketplace; book writing is being rebuilt from scratch in its own repo. The domain-neutral core parts of this spec still apply. The book sections are kept as history.
+
 | Field | Value |
 |---|---|
 | Status | **Done** (2026-10-18) — B0–B14 built and validated live. B9: book-e2e passes every gate through the reader panel with both forced interruptions (mid-gate in chapter 2, mid final gate), about 2.5k context growth per chapter; baselines committed for both plugins (core 19/19, book 15/15), no v2 regression |
