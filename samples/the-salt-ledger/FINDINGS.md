@@ -51,15 +51,15 @@ Checking is about 85% of the spend. Drafting is about 7%.
 
 | # | Change | Saving per 12-chapter book | How to confirm |
 |---|---|---|---|
-| 1 | After the panel's edits, re-check only the edited chapters and their neighbours, from the continuity ledger saved at that point, instead of re-running the whole final gate. | about $80–90 | A break planted in a panel edit is still caught. |
-| 2 | Final-gate rounds after the first re-read only the changed chapters and their neighbours. Round 1 stays a full read. | about $30–40 per extra round | `continuity-recall-real`, and a case where a revision breaks a neighbouring chapter. |
+| 1 | After the panel's edits, re-check only the edited chapters and their neighbours, from the continuity ledger saved at that point, instead of re-running the whole final gate. | about $35–45 | A break planted in a panel edit is still caught. |
+| 2 | Final-gate rounds after the first re-read only the changed chapters and their neighbours. Round 1 stays a full read. | about $15–20 per extra round | `continuity-recall-real`, and a case where a revision breaks a neighbouring chapter. |
 | 3 | One validator takes every finding in the same chapters, with the same number of independent votes, instead of one agent per finding. | about $25–35 | `validator-contradictions`, `chapter-gate-catches` |
 | 4 | One verifier and one refuter per task, instead of one per acceptance criterion. | about $20–25 | The core verify evals |
 | 5 | Medium effort for validators and acceptance-criteria checks; the continuity readers stay on high. | about $15–30 (uncertain) | The same evals, at medium against high |
 | 6 | Panel: drop the "info" notes (34 of 71) before validation, and cap the author report at the top 15. | about $8; a readable report | — |
 | — | Already done: a resumed final gate continues its round instead of starting over. | about $30 | Unit and lint tests |
 
-**Together:** roughly $390 down to $200–230 per 12-chapter book, with the same first full read and the same repair rules.
+**Together:** roughly $390 down to $240–270 per 12-chapter book, with the same first full read and the same repair rules. One full continuity read costs about $22–25 for the readers and $5–10 for validation; the manuscript review is about $9 a round. The detailed design for 1 and 2 is in [`plans/targeted-rechecks.md`](../../plans/targeted-rechecks.md).
 
 **Two cheap quality changes, made before or outside the prose:**
 - **An agency check in the outline review.** In both test books the judges said the solution arrives through confessions and witness speeches rather than the heroine's own discovery. Plot and character were the lowest scores.
