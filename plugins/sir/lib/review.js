@@ -171,6 +171,18 @@ function init({ cwd, runsRoot, profileId, kind, paths, base, lite, defaultBranch
   if (profile.documents && kind !== 'paths') throw new Error(`the ${profileId} profile reviews documents: pass --paths (or --spec <slug>)`);
   const extra = require('./packs').reviewSpecialists(require('./repo').mainRoot(cwd) || cwd, profileId, sc.files);
   const rost = roster(profile, sc.files, { lite, extra });
+  // An identical run made moments ago that nothing has written to yet is that review: return it (an
+  // agent re-running init to see more of its output left empty duplicate runs).
+  const profDir = path.join(runsRoot, 'review', profileId);
+  const ids = rost.specialists.map((s) => s.id).join(',');
+  for (const d of (fs.existsSync(profDir) ? fs.readdirSync(profDir) : []).filter((x) => /^\d/.test(x)).sort().reverse().slice(0, 3)) {
+    const files = fs.readdirSync(path.join(profDir, d));
+    if (files.length !== 1 || files[0] !== 'run.json') continue;
+    try {
+      const prev = JSON.parse(fs.readFileSync(path.join(profDir, d, 'run.json'), 'utf8'));
+      if (Date.now() - Date.parse(prev.created) < 30 * 60e3 && JSON.stringify(prev.scope) === JSON.stringify(sc) && prev.lite === rost.lite && prev.specialists.map((s) => s.id).join(',') === ids) return { ...prev, reused: true };
+    } catch { /* not a run */ }
+  }
   // Run ids are timestamps; two runs in the same second get a numeric suffix (never share a dir).
   const stamp = runId();
   let id = stamp;

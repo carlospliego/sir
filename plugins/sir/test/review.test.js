@@ -156,6 +156,8 @@ test('consolidate merges near-duplicates across lenses (same file, overlapping l
 test('regression: two runs started in the same second never share a run directory', () => {
   const dir = repoWithCode();
   const a = run(dir);
+  // Started (an identical run nothing has written to is reused instead).
+  fs.writeFileSync(path.join(dir, '.sir', 'runs', 'review', 'security', a.run_id, 'x.findings.jsonl'), '');
   const b = run(dir);
   assert.notEqual(a.run_id, b.run_id);
   assert.equal(review.latestRun(require('../lib/repo').runsDir(dir), 'security'), b.run_id);
@@ -176,4 +178,23 @@ test('validators record their own votes side by side: every vote is kept', async
   const rows = fs.readFileSync(path.join(dir, '.sir', 'runs', 'review', 'security', m.run_id, 'validation.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   assert.equal(rows.length, 24);
   assert.deepEqual(new Set(rows.map((r) => r.finding_id)).size, 24);
+});
+
+test('review init: an identical run created moments ago and not started yet is reused, not duplicated', () => {
+  // A book run's gate runners called `review init` twice for one review (re-running to see more of the
+  // output, or inside a loop with `chunks`), leaving empty runs beside the real one.
+  const { initRepo, git, cli } = require('./helpers');
+  const dir = initRepo({ 'src/a.js': 'exports.a = 1;\n' });
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'init');
+  const a = cli(dir, ['review', 'init', 'code', '--all', '--full']).json;
+  const b = cli(dir, ['review', 'init', 'code', '--all', '--full']).json;
+  assert.equal(b.run_id, a.run_id);
+  assert.equal(b.reused, true);
+  assert.equal(fs.readdirSync(path.join(dir, '.sir', 'runs', 'review', 'code')).filter((d) => /^\d/.test(d)).length, 1);
+  cli(dir, ['review', 'add', 'code', a.run_id, '--json', JSON.stringify({ specialist: 'correctness', findings: [], coverage: [] })]);
+  const c = cli(dir, ['review', 'init', 'code', '--all', '--full']).json;
+  assert.notEqual(c.run_id, a.run_id, 'a started run is never reused');
+  assert.equal(c.reused, undefined);
+  const d = cli(dir, ['review', 'init', 'code', '--all', '--full', '--lite']).json;
+  assert.notEqual(d.run_id, c.run_id, 'a different roster is a different review');
 });

@@ -20,6 +20,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - e2e `--effort <level>`, `--efforts implement=max,check=max`, `--models implement=opus,check=opus` (written into the case repo's config), `--label` and `--log <file>` (one JSON line per run: the settings, cost, time, sessions, context peak, grades), for comparing models and effort.
 
 ### Fixed
+- `review init` returns an identical run made in the last 30 minutes that nothing has written to yet (`reused: true`) instead of a new one: a book run's gate runners re-ran init to see more of its output and left empty duplicate runs.
 - e2e `--auto-continue` dropped the flag after it (`--model sonnet` → a case named `sonnet`), so the continued case lost a setting and the runner crashed after it.
 - `sir task write` renames the todo entry to the contract's title (a placeholder title stayed in `todo.md`).
 - e2e llm graders judge a file whole (they saw only its last 60k characters, so a long book's first chapters were invisible); past 600k characters it is an error, never a silent cut. The prompt goes on stdin.
