@@ -10,10 +10,3 @@ Ideas that are worth doing but are not scheduled. Each entry says what, why, and
 - **Open questions:** reliable live token counts mid-turn (transcript usage lags one turn); budgets for parallel subagents (sum vs. per-agent); how to keep it from blocking a human-approved long task repeatedly.
 - **Status:** deferred from v2 by the project owner (2026-10-17).
 
-
-## Non-fiction book kit
-
-- **What:** A kit for non-fiction books whose bible is a claims/sources ledger instead of characters, timeline and threads.
-- **Why:** v3 ships fiction first; non-fiction needs different continuity: every factual claim must trace to a source.
-- **Sketch:** `sources.yaml` + claim tags in the manuscript; a mechanical check that each tagged claim cites a known source; a fact-check reviewer replacing the continuity reviewer. Should need only a new `kit.yaml`, bible schemas and specialists — a test that the v3 kit format is really general.
-- **Status:** deferred from v3 by the project owner (2026-10-17).

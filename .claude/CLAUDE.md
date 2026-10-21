@@ -4,7 +4,6 @@ This repo is a Claude Code **marketplace** (`.claude-plugin/marketplace.json`) h
 
 ## Plugins
 - `plugins/sir/` — the core harness: domain-neutral engine (contracts, verification, review engine, policy gate, state spine, traces, metrics, ship) plus the bundled software kit in `kits/software/`.
-- `plugins/sir-book/` — the book kit: writes a fiction book from the author's spec with chapter, act and final gates. Depends on `sir`.
 
 ## Layout (per plugin)
 - `skills/<name>/SKILL.md` — user-facing workflows (`/<plugin>:<name>`); `skills/_shared/` holds included references, not a skill.

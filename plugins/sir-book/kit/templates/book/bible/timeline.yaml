@@ -1,2 +1,0 @@
-# Events in story order. `at` must sort as text (ISO dates or D001-style day counters). flashback: true for out-of-order telling.
-events: []

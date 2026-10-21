@@ -1,4 +1,0 @@
-threads:
-  - { id: t-letter, title: Father's letter, planted: 1, due: 3 }
-  - { id: t-key, title: The brass key, planted: 1, due: 2 }
-  - { id: t-croft, title: Who cut the cable, planted: 1, due: 3 }
