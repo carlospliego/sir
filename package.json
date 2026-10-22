@@ -1,7 +1,7 @@
 {
   "name": "sir-plugin",
   "private": true,
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Development tooling for the sir Claude Code plugin (no runtime dependencies).",
   "license": "MIT",
   "engines": {
