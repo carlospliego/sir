@@ -42,28 +42,15 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
       base = st.base_commit || base;
     }
     const lite = flags.lite ? true : flags.full ? false : null;
-    const profiles = review.listProfiles(c.ctx.kit);
-    const profileId = args[0] || (profiles.includes('code') ? 'code' : null);
-    if (!profileId) throw new Error(`name a review profile (kit ${c.ctx.kit.id}: ${profiles.join(', ')})`);
-    const meta = review.init({ cwd: where, runsRoot: c.runs, profileId, kind, paths, base, lite, defaultBranch: c.defaultBranch, work: c.work, kit: c.ctx.kit, context: c.ctx.config.context || {} });
+    const profileId = args[0] || 'code';
+    const meta = review.init({ cwd: where, runsRoot: c.runs, profileId, kind, paths, base, lite, defaultBranch: c.defaultBranch, work: c.work });
     out({ run_id: meta.run_id, ...(meta.reused ? { reused: true } : {}), profile: meta.profile, scope: { kind: meta.scope.kind, base: meta.scope.base, files: meta.scope.files.length, list: meta.scope.files.slice(0, 50) },
-      lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief, agent: s.agent || 'sir:review-specialist', ...(s.model ? { model: s.model } : {}), ...(s.chunk_size ? { chunk_size: s.chunk_size } : {}) })), skipped: meta.skipped,
+      lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief })), skipped: meta.skipped,
       prepass: meta.prepass.map((p) => ({ name: p.name, available: p.available, relevant: p.relevant })), estimate: meta.estimate, known_root_issues: meta.known_root_issues, cwd: meta.cwd });
   });
 
-  cmd('review profiles', 'Review profiles the active kit provides', (args, flags) => {
-    const c = ctxOf(cwdOf(flags));
-    out({ kit: c.ctx.kit.id, profiles: review.listProfiles(c.ctx.kit) });
-  });
-
-  cmd('review chunks', 'Chunks for a chunked specialist, in order, with the stored handoff and the next chunk: review chunks <profile> <run_id> <specialist>', (args, flags) => {
-    const c = ctxOf(cwdOf(flags));
-    out(review.chunks({ runsRoot: c.runs, profileId: args[0], id: args[1] || review.latestRun(c.runs, args[0]), specialist: args[2] }));
-  });
-
-  cmd('review seed', 'Set a chunked specialist starting handoff before its first chunk: review seed <profile> <run_id> <specialist> --json -', (args, flags) => {
-    const c = ctxOf(cwdOf(flags));
-    out(review.seed({ runsRoot: c.runs, profileId: args[0], id: args[1], specialist: args[2], handoff: parseJsonInput(flags, readInput) }));
+  cmd('review profiles', 'Review profiles sir provides', () => {
+    out({ profiles: review.listProfiles() });
   });
 
   cmd('review prepass', 'Run available deterministic tools for a run: review prepass <profile> <run_id>', (args, flags) => {

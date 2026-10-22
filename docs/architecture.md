@@ -7,6 +7,7 @@ hooks/       SessionStart (state spine), PreToolUse (policy gate), PostToolUse (
              Stop (done gate, trace), SubagentStop (return validator, trace)
 bin/sir.js   deterministic CLI: everything that can be computed is computed here, not by the model
 lib/         zero-dependency modules (yaml, schema, shell parser, policy, task/todo, verify, review, plan, ship, trace, retro)
+review/      review profiles and specialist briefs (code, security, spec, plan)
 policy/      the rule registry (single source of truth; docs and tests are generated/executed from it)
 schemas/     JSON Schemas for every data contract (config, policy, task, acs, finding, coverage, receipt, trace, returns, tasks)
 evals/       eval cases (prompt + graders + generated scaffold) — run by `claude plugin eval` or scripts/e2e.js

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Removed (sir is one software plugin again; the next release is 4.0.0)
+- The kit layer: `kit.yaml`, `kits/software/`, vendored `.sir/kits/<id>/`, `sir kit`, `/sir:init --kit` and the `kit` config key. Stack detection is `lib/stack.js`, review profiles and briefs are `review/`, and the AC anchors, trivial-change rule and review exclusions live with the code that uses them.
+- What only non-software kits used: quote judging (`verify.judge: quote`, `sir verify quote-check`, `quote_check` in acs records), chunked review specialists (`sir review chunks`, `sir review seed`, `chunk`/`handoff` returns, `context.chunk_share`/`chunk_max_files`), roster commands, per-specialist agents and models, branch isolation with gate checkpoints (`sir git work-branch`, `sir git checkpoint`), gate steps, kit loops (Stop-hook block, orchestrator write confinement), kit policy, spine and ship evidence commands, and kit agent routing in `sir models route`.
+- The marketplace monorepo: the repo root is the plugin and its own one-plugin marketplace (`source: "./"`); install is unchanged (`/plugin marketplace add carlospliego/sir`, `/plugin install sir@sir`).
+
 ### Added (from the 12-chapter live book run)
 - Kit `loop.orchestrator_writes`: while a kit loop is mid-run, the session orchestrating it (no agent) may write only those paths, and inline interpreter code (`python3 -`, `node -e`) is denied — the work belongs to the loop's units.
 - e2e `--auto-continue` (with `--max-waits`, default 12): a case stopped by the usage limit waits for the reset its message names (`resetAt`: "resets 4:40pm (America/Denver)", or a dated weekly reset), a few minutes past it, then continues itself in the same workspace.

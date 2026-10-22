@@ -2,20 +2,18 @@
 const path = require('path');
 const work = require('../../lib/work');
 const checks = require('../../lib/checks');
-const kits = require('../../lib/kits');
+const { CHECKS } = require('../../lib/stack');
 
 const NAME = /^[a-z][a-z0-9_-]{0,30}$/;
 
-// `all` = the kit's task-gate checks when it lists them, else every configured check.
+// `all` = every configured check.
 function namesFor(ctx, args) {
   if (args[0] && args[0] !== 'all') return args;
-  const g = kits.gate(ctx.kit, 'task');
-  if (g && Array.isArray(g.checks)) return g.checks;
   return Object.keys(configuredOf(ctx));
 }
 
-// The kit's check names are defaults (null = not configured); .sir/config.yaml wins.
-function configuredOf(ctx) { return { ...(ctx.kit.checks || {}), ...(ctx.config.checks || {}) }; }
+// The standard check names are defaults (null = not configured); .sir/config.yaml wins.
+function configuredOf(ctx) { return { ...Object.fromEntries(CHECKS.map((c) => [c, null])), ...(ctx.config.checks || {}) }; }
 
 module.exports = ({ cmd, out, cwdOf }) => {
   cmd('checks run', 'Run configured checks: checks run <name…|all> [--cwd DIR] [--task ID] ({task} in a command is the task id)', (args, flags) => {

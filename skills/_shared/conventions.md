@@ -16,7 +16,7 @@ Every sir skill follows these rules. Skills link here instead of restating them.
 - Get today's date from the CLI or `date +%F`; never type a date from memory.
 
 ## Model routing
-- Before spawning sir agents, run `sir models route` once. For every Agent call to an agent the route lists (`sir:*`, or the active kit's own agents), pass `model: <agents["<plugin>:<name>"]>` when it is not null; omit `model` when it is null (inherit). Likewise pass `effort: <effort["<plugin>:<name>"]>` when it is not null (the repo's `effort` config chose it), and omit it otherwise.
+- Before spawning sir agents, run `sir models route` once. For every Agent call to an agent the route lists (`sir:*`), pass `model: <agents["sir:<name>"]>` when it is not null; omit `model` when it is null (inherit). Likewise pass `effort: <effort["sir:<name>"]>` when it is not null (the repo's `effort` config chose it), and omit it otherwise.
 - Producers (implementer, fix-author, surveyor, review-specialist) use the `implement` tier; judges (ac-verifier, ac-refuter, review-validator) use the `check` tier — the judge is chosen separately from the producer. Mention a `warnings` entry to the user once.
 
 ## Asking the user

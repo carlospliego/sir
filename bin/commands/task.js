@@ -25,7 +25,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     if (hasContract) {
       // Validate the contract before reserving an id, so a bad contract never leaves a dangling entry.
       const probe = task.parse(task.render({ ...inp, id: `${ctx.config.project.prefix}-${'9'.repeat(ctx.config.project.id_digits)}` }));
-      const pre = task.lint(probe, { vocabulary: ctx.kit.vocabulary });
+      const pre = task.lint(probe);
       if (pre.errors.length && !flags.force) {
         out({ ok: false, errors: pre.errors, warnings: pre.warnings, hint: 'fix the contract (or pass --force to save it as a draft)' });
         return 1;
@@ -41,7 +41,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
         file = path.join(ctx.workDir, link);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, task.render({ ...inp, id }));
-        lint = task.lint(task.parse(fs.readFileSync(file, 'utf8')), { expectId: id, vocabulary: ctx.kit.vocabulary });
+        lint = task.lint(task.parse(fs.readFileSync(file, 'utf8')), { expectId: id });
       }
       return { ok: true, id, todo: path.relative(ctx.root, ctx.paths.todo), file: file && path.relative(ctx.root, file), lint };
     };
@@ -67,7 +67,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const probeId = `${ctx.config.project.prefix}-${'9'.repeat(ctx.config.project.id_digits)}`;
     const bad = [];
     for (const t of list) {
-      const l = task.lint(task.parse(task.render({ ...t, depends_on: [], id: probeId })), { vocabulary: ctx.kit.vocabulary });
+      const l = task.lint(task.parse(task.render({ ...t, depends_on: [], id: probeId })));
       if (l.errors.length) bad.push({ key: t.key, errors: l.errors });
     }
     if (bad.length && !flags.force) { out({ ok: false, invalid: bad }); return 1; }
@@ -102,7 +102,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const existing = work.taskFile(ctx, id);
     if (existing && !flags.replace) throw new Error(`${path.relative(ctx.root, existing)} exists; pass --replace to overwrite`);
     const rendered = task.render({ title: entry.title, ...inp, id });
-    const lint = task.lint(task.parse(rendered), { expectId: id, vocabulary: ctx.kit.vocabulary });
+    const lint = task.lint(task.parse(rendered), { expectId: id });
     if (lint.errors.length && !flags.force) { out({ ok: false, ...lint }); return 1; }
     const file = path.join(ctx.paths.tasks, `${id}.md`);
     fs.mkdirSync(ctx.paths.tasks, { recursive: true });

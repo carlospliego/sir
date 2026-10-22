@@ -27,12 +27,6 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     return res.all_pass ? 0 : 3;
   });
 
-  cmd('verify quote-check', 'Is a quoted passage verbatim in a file (near a line)? verify quote-check --file F [--line N] --quote "..." [--cwd DIR]', (args, flags) => {
-    const r = require('../../lib/quote').check({ cwd: cwdOf(flags), file: flags.file, line: flags.line ? parseInt(flags.line, 10) : null, quote: typeof flags.quote === 'string' ? flags.quote : '' });
-    out(r);
-    return r.ok ? 0 : 1;
-  });
-
   cmd('verify history', 'All recorded verification runs for a task', (args, flags) => {
     out(verify.readAcs(work.context(cwdOf(flags)), args[0]));
   });

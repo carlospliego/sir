@@ -8,7 +8,7 @@ The agent that produced the work never judges its own acceptance criteria (ACs).
 - `verifier+refuter` — the default (steps 2–4).
 - `trivial` — only when the plan says `trivial: true` (≤1 changed doc file, ≤10 lines). One verifier, no refuter (`refuter: "skipped"`).
 
-It also returns `cwd` (the work directory), `changed.files`, and `judge` — `quote` means the kit judges by verbatim passages (e.g. prose): every PASS must carry the exact `quote` it rests on.
+It also returns `cwd` (the work directory) and `changed.files`.
 
 > Model routing: pass each agent's model from `sir models route` (see [conventions](conventions.md#model-routing)).
 
@@ -17,7 +17,6 @@ Spawn one `sir:ac-verifier` agent per non-enumerate AC, **all in a single messag
 - the single AC text and its index (never the sibling ACs);
 - the task Goal (one paragraph);
 - the working directory (`cwd`) and the changed-file list;
-- when `judge` is `quote`: "This kit judges by quote — a PASS needs the verbatim passage in `quote`; a tool checks it.";
 - "Return only the JSON block your instructions specify."
 
 Validate each return: `sir return check ac-verifier --json '<agent output>'`. A malformed return counts as UNCLEAR. Do not repair it yourself.
@@ -42,7 +41,7 @@ sir verify record <ID> --json - <<'JSON'
 JSON
 ```
 Add `"partial": true` when re-verifying only some ACs; earlier verdicts for the others are kept.
-The CLI flips the AC checkboxes, writes `<ID>.acs.json`, and stamps `All criteria verified <date>.` only when every AC passes. It rejects a PASS without evidence or without a refuter outcome. When `judge` is `quote`, it re-checks every PASS quote against the file: a missing, paraphrased or misplaced quote is recorded as **FAIL** (`quote_check: failed`) — treat it like any failing AC (repair loop, or re-verify).
+The CLI flips the AC checkboxes, writes `<ID>.acs.json`, and stamps `All criteria verified <date>.` only when every AC passes. It rejects a PASS without evidence or without a refuter outcome.
 
 ## 6. UNCLEAR stops
 Any UNCLEAR: stop and ask the user, showing the AC and why it could not be checked. Suggest a sharper wording. Never treat UNCLEAR as PASS.

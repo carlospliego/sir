@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "properties": {
     "id": { "type": "string", "minLength": 1 },
-    "profile": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Review profile id (from the active kit)" },
+    "profile": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Review profile id" },
     "specialist": { "type": "string", "minLength": 1 },
     "source": { "type": "string", "description": "llm | tool:<name> | tool:<name>+llm" },
     "severity": { "enum": ["critical", "high", "medium", "low", "info"] },

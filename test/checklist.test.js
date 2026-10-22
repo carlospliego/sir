@@ -104,7 +104,7 @@ test('Q8 there is a hard ceiling on repeats before escalation', () => {
   const cfg = JSON.parse(read('schemas/config.schema.json'));
   assert.equal(cfg.properties.verify.properties.repair_cap.maximum, 5);
   assert.match(read('skills/_shared/exhaustion-report.md'), /stop/i);
-  for (const p of ['code', 'security', 'spec', 'plan']) assert.ok(yaml.parse(read(`kits/software/review/profiles/${p}.yaml`)).max_passes <= 3);
+  for (const p of ['code', 'security', 'spec', 'plan']) assert.ok(yaml.parse(read(`review/profiles/${p}.yaml`)).max_passes <= 3);
   const gate = require('../hooks/bin/done-gate');
   assert.equal(gate.decide({ stop_hook_active: true, cwd: ROOT }), null, 'stop gate blocks at most once');
   assert.equal(require('../hooks/bin/return-validator').decide({ stop_hook_active: true, agent_type: 'sir:surveyor', last_assistant_message: 'x' }), null);
@@ -146,8 +146,6 @@ test('Q12 there is a way back if the result is wrong', () => {
   assert.ok(r.required.includes('rollback_point'));
   assert.ok(r.properties.rollback_point.required.includes('base_commit'));
   assert.match(read('skills/do/SKILL.md'), /Never push, stash, or merge/);
-  // Branch-isolated kits get a rollback point per passed gate — never on the default branch.
-  assert.match(read('lib/checkpoint.js'), /refusing to checkpoint on the default branch/);
   assert.match(read('lib/fix.js'), /revert\(\)/, 'fix reverts what it created on failure');
 });
 

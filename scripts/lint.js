@@ -9,8 +9,8 @@
 //   - hooks/hooks.json references scripts that exist
 //   - schemas/*.json parse and only use keywords lib/schema.js implements
 //   - policy/*.yaml validates against schemas/policy.schema.json
-//   - bundled kits validate against schemas/kit.schema.json; kit ids match their directory
-//   - neutrality: no stack or domain literals in core files outside kits/ (the software kit owns them)
+//   - the one-plugin marketplace entry matches plugin.json and package.json
+//   - stack-agnostic: no stack literals outside lib/stack.js, review/ and packs/
 //   - hygiene: no absolute user paths, no dated model ids, no BSD-only `sed -i ''`,
 //     and every relative markdown link resolves
 
@@ -20,11 +20,7 @@ const fm = require('../lib/frontmatter');
 const yaml = require('../lib/yaml');
 const schema = require('../lib/schema');
 
-// --plugin <dir>: lint another plugin of this marketplace with the shared rules (skills, agents,
-// hooks, hygiene) — the core-only rules (policy, packs, kits, neutrality) run only on the core.
-const pluginArg = process.argv.indexOf('--plugin');
-const ROOT = pluginArg > 0 ? path.resolve(process.argv[pluginArg + 1]) : path.resolve(__dirname, '..');
-const CORE = pluginArg < 0;
+const ROOT = path.resolve(__dirname, '..');
 const problems = [];
 const rel = (p) => path.relative(ROOT, p);
 const report = (file, msg) => problems.push(`${rel(file)}: ${msg}`);
@@ -133,7 +129,7 @@ function lintPolicy() {
   }
 }
 
-const SHIPPED = ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates', 'policy', 'schemas', 'docs', 'packs', 'kits', 'kit', 'README.md'];
+const SHIPPED = ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates', 'policy', 'schemas', 'docs', 'packs', 'review', 'README.md'];
 const SELF = path.join(ROOT, 'scripts', 'lint.js');
 
 function lintHygiene() {
@@ -177,31 +173,19 @@ function lintPacks() {
   }
 }
 
-// The core is domain-neutral: stack literals live in kits/ (and packs/). Exceptions are safety
-// detectors (the policy engine recognises publish/global-install commands of every ecosystem).
+// Stack-agnostic: stack literals live in lib/stack.js (detection), review/ and packs/. The policy
+// engine is exempt: it recognises publish/global-install commands of every ecosystem.
 const STACK_LITERAL = /\b(npm|npx|pnpm|yarn|pytest|jest|cargo|eslint|ruff|mypy|tsc|pyproject\.toml|package\.json|go\.mod|Gemfile|pom\.xml|node_modules|unit tests?)\b/i;
-const NEUTRAL_EXEMPT = new Set(['lib/policy.js']);
+const NEUTRAL_EXEMPT = new Set(['lib/policy.js', 'lib/stack.js']);
 function lintNeutral() {
   for (const d of ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates']) {
     for (const file of walk(path.join(ROOT, d), (f) => /\.(md|js|json|yaml)$/.test(f))) {
       if (NEUTRAL_EXEMPT.has(rel(file))) continue;
       fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
         const m = STACK_LITERAL.exec(line);
-        if (m) report(file, `line ${i + 1}: stack literal "${m[1]}" in the core; move it into a kit (kits/software/) or a pack`);
+        if (m) report(file, `line ${i + 1}: stack literal "${m[1]}" outside lib/stack.js; move it there or into a pack`);
       });
     }
-  }
-}
-
-function lintKits() {
-  const kits = require('../lib/kits');
-  for (const d of fs.existsSync(kits.BUILTIN) ? fs.readdirSync(kits.BUILTIN) : []) {
-    const dir = path.join(kits.BUILTIN, d);
-    if (!fs.statSync(dir).isDirectory()) continue;
-    try {
-      const k = kits.readKit(dir, 'builtin');
-      if (k.id !== d) report(path.join(dir, 'kit.yaml'), `id "${k.id}" must equal directory name "${d}"`);
-    } catch (e) { report(path.join(dir, 'kit.yaml'), e.message); }
   }
 }
 
@@ -221,7 +205,8 @@ function lintMarketplace() {
 
 lintSkills();
 lintMarketplace();
-if (CORE) { lintPacks(); lintKits(); lintNeutral(); }
+lintPacks();
+lintNeutral();
 lintAgents();
 lintHooks();
 lintSchemas();

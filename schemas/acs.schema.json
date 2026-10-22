@@ -31,8 +31,7 @@
                 "file": { "type": ["string", "null"] },
                 "line": { "type": ["integer", "null"] },
                 "attempts": { "type": "integer", "minimum": 0 },
-                "quote": { "type": ["string", "null"] },
-                "quote_check": { "enum": ["passed", "failed", null] }
+                "quote": { "type": ["string", "null"] }
               }
             }
           }

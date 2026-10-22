@@ -8,7 +8,7 @@
     {
       "name": "sir",
       "source": "./",
-      "description": "Domain-neutral work harness: task contracts, independent verification, policy gate, review engine, and gated shipping. Bundles the software kit.",
+      "description": "Stack-agnostic software-development harness: task contracts, independent verification, policy gate, review engine, and gated shipping.",
       "version": "3.0.0"
     }
   ]

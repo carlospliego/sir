@@ -1,6 +1,6 @@
 ---
 name: review
-description: Multi-agent review with a validated, severity-ranked report. Profiles come from the active kit (sir review profiles); the software kit has "code" (correctness, design, performance, maintainability, testing, API contract, security basics), "security" (secrets, dependencies, injection, authn/authz, data exposure, plus CI, IaC, container, frontend, LLM-agent and concurrency specialists chosen by what is in scope), "spec" (adversarial review of a requirements doc) and "plan" (a plan and its tasks against their spec and the real repo). Runs available linters/scanners first, fans out read-only specialists, has independent validators uphold or reject every finding against a proof standard, and remembers known findings across re-reviews. Never edits code. Use when the user asks for a code review, security review, audit, or "review my changes / this PR / this task".
+description: Multi-agent review with a validated, severity-ranked report. Profiles: "code" (correctness, design, performance, maintainability, testing, API contract, security basics), "security" (secrets, dependencies, injection, authn/authz, data exposure, plus CI, IaC, container, frontend, LLM-agent and concurrency specialists chosen by what is in scope), "spec" (adversarial review of a requirements doc) and "plan" (a plan and its tasks against their spec and the real repo). Runs available linters/scanners first, fans out read-only specialists, has independent validators uphold or reject every finding against a proof standard, and remembers known findings across re-reviews. Never edits code. Use when the user asks for a code review, security review, audit, or "review my changes / this PR / this task".
 argument-hint: "[<profile>] [--all | --paths a,b | --task ID | --spec SLUG] [--lite | --full] [--yes]"
 allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git diff*), Bash(git log*), Bash(git status*), Bash(git show*)
 ---
@@ -21,10 +21,10 @@ Show one box: profile, scope (kind, file count, base), specialists (with which l
 ## Step 3 — Deterministic pre-pass
 `sir review prepass <profile> <run_id>`. Tools compute, agents judge: these results are leads for the specialists, never findings by themselves.
 
-> Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)). A roster entry with its own `model` (set by the profile or its repo roster) runs on that model instead.
+> Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
 
 ## Step 4 — Specialists (parallel, read-only)
-**Agents read their inputs from files and record their own results** — you pass paths and get back one line, so a long review never fills your context. Spawn every agent in the **foreground** (`run_in_background: false`): several in one message still run side by side, and only their replies come back — a background agent adds a launch message, a notification and status updates each, which across ~100 agents fills your context. Spawn one agent per roster entry — the entry's `agent` (default `sir:review-specialist`) — **all in one message**, except chunked specialists (below). Each prompt contains:
+**Agents read their inputs from files and record their own results** — you pass paths and get back one line, so a long review never fills your context. Spawn every agent in the **foreground** (`run_in_background: false`): several in one message still run side by side, and only their replies come back — a background agent adds a launch message, a notification and status updates each, which across ~100 agents fills your context. Spawn one `sir:review-specialist` per roster entry, **all in one message**. Each prompt contains:
 - the path of its brief (`brief` from Step 1): "Read your brief at <path> first";
 - the working directory (`cwd` from Step 1) and the scope file list;
 - the pre-pass summaries relevant to that lens (from `prepass.json`);
@@ -33,8 +33,6 @@ Show one box: profile, scope (kind, file count, base), specialists (with which l
 - "pass = 1", and its record command with the full CLI path: *"Record your JSON yourself: `node \"<sir.js>\" review add <profile> <run_id> --json - <<'JSON'` … `JSON`. If it prints `ok: false`, fix what it says and record again. Reply with only the command's last output."*
 
 Never paste an agent's findings into a command yourself. A reply that is not `ok` after the agent's own retries: re-spawn it once with the errors; a second failure means that specialist's categories stay "not reported" in coverage.
-
-**Chunked specialists** (roster entries with `chunk_size`, e.g. a book's in-order continuity reader) read the scope **in order**, one chunk at a time, carrying state forward. Loop: `sir review chunks <profile> <run_id> <specialist>` → if `next` is null, that specialist is done; otherwise spawn its `agent` with the brief path, `next.files` (in order), `handoff_file` ("start from the `handoff` in <path>"; never paste the ledger) and its record command; it records its own return (the CLI stores the new `handoff` and marks the chunk done); repeat. One chunk at a time per specialist — never two chunks of the same specialist in parallel, never from memory of an earlier chunk; different chunked specialists may read side by side (one Agent message per round). After a compaction, `sir review chunks` tells you where to continue.
 
 **Loop-until-dry** (specialists marked `loop`): while `loop_done` is false, spawn that specialist again with the scope file list in a different order and "pass = <n>; these root issues are already found: <list>; look for different ones". Stop when `loop_done` is true (a pass found nothing new, or `max_passes` reached).
 

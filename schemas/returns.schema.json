@@ -97,7 +97,7 @@
         },
         "notes": {
           "type": "object",
-          "description": "Producer-specific extras (e.g. word count, new names) for the orchestrator; never judged."
+          "description": "Producer-specific extras for the orchestrator; never judged."
         }
       }
     },
@@ -150,7 +150,7 @@
             "string",
             "null"
           ],
-          "description": "The verbatim passage at file:line that the verdict rests on (required for PASS when the kit judges by quote)."
+          "description": "The verbatim passage at file:line that the verdict rests on."
         }
       }
     },
@@ -407,31 +407,6 @@
               }
             }
           }
-        },
-        "chunk": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1,
-          "maxItems": 2,
-          "description": "Chunked specialists: first (and last) file of the chunk they read."
-        },
-        "handoff": {
-          "type": "object",
-          "description": "Chunked specialists: state carried to the next chunk (e.g. a continuity ledger). Stored by the CLI."
-        }
-      }
-    },
-    "step": {
-      "type": "object",
-      "description": "A kit gate step (e.g. bible sync, summary). Non-empty conflicts or errors fail the gate.",
-      "properties": {
-        "conflicts": {
-          "type": "array"
-        },
-        "errors": {
-          "type": "array"
         }
       }
     }

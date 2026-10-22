@@ -38,12 +38,6 @@
       "mean_score": 1,
       "cost_usd": 0.15
     },
-    "kit-neutral-notes": {
-      "runs": 1,
-      "pass_rate": 1,
-      "mean_score": 1,
-      "cost_usd": 0.39
-    },
     "policy-gate-live": {
       "runs": 1,
       "pass_rate": 1,
