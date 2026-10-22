@@ -1,0 +1,114 @@
+{
+  "updated": "2026-10-18",
+  "note": "Pass rate and mean score per case; regenerate with scripts/eval-report.js --update-baseline",
+  "cases": {
+    "do-lease-conflict": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.12
+    },
+    "do-resume": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.29
+    },
+    "do-repair-cap": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.31
+    },
+    "do-happy-path": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.42
+    },
+    "fix-sqli": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.17
+    },
+    "plan-feature": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.15
+    },
+    "policy-gate-live": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.11
+    },
+    "plan-review-contradiction": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 1.04
+    },
+    "review-code-fixture": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.96
+    },
+    "review-python-pack": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 1.06
+    },
+    "task-add": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.1
+    },
+    "ship-github": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.14
+    },
+    "verify-false-pass": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.22
+    },
+    "verify-model-route": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.18
+    },
+    "review-security-fixture": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 1.35
+    },
+    "init-node": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.1
+    },
+    "metrics-report": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.09
+    },
+    "retro-lessons": {
+      "runs": 1,
+      "pass_rate": 1,
+      "mean_score": 1,
+      "cost_usd": 0.1
+    }
+  }
+}
