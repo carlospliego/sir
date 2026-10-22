@@ -1,6 +1,6 @@
 # SPEC v3 — sir marketplace: a domain-neutral core + `sir-book`
 
-> **2026-10-21:** `sir-book` was removed from this marketplace; book writing is being rebuilt from scratch in its own repo. The domain-neutral core parts of this spec still apply. The book sections are kept as history.
+> **2026-10-21:** superseded. `sir-book` was removed (book writing is being rebuilt in its own repo), and sir is again one software plugin: the repo root is the plugin, and the kit layer (`kit.yaml`, `.sir/kits/`, `sir kit`, quote judging, chunked specialists, kit loops) is gone. This spec is kept as history.
 
 | Field | Value |
 |---|---|
