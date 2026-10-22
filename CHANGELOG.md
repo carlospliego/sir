@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Removed
+- `.github/workflows/evals.yml`, the weekly Linux eval run. It never ran: an unquoted colon in a step name made the file invalid YAML, so every push recorded a failed run, and the repo has no `ANTHROPIC_API_KEY`. Run evals locally with `npm run eval` or `scripts/e2e.js`.
+
 ## [4.0.0] — 2026-10-21
 
 sir is one software plugin again: the book kit and the kit layer are gone, and the repo root is the plugin.
