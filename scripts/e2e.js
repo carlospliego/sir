@@ -15,7 +15,8 @@
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
 // tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call on its `focus`, the same keys `claude plugin eval` accepts),
-// no_denials (no tool call was refused by the permission mode; `allow` lists tool-name regexes that may be).
+// no_denials (no tool call was refused; `allow` lists tool-name regexes that may be, `ignore_reasons` regexes on
+// the refusal text, e.g. sir's own gate rejecting a command that cannot work, which the model fixes at once).
 //
 // Permissions: by default a case runs in dontAsk with its `allowed_tools` pre-approved (the eval sandbox's
 // setup). A case that sets `permission_mode` (dontAsk | auto | acceptEdits) runs with only what sir's own skills
@@ -70,8 +71,12 @@ function parseTrace(file) {
   let last = '';
   const results = [];
   const denials = [];
+  const resultText = {}; // tool_use_id → the tool result's text (why a denial happened)
   for (const e of events) {
     if (e.type === 'result' && Array.isArray(e.permission_denials)) denials.push(...e.permission_denials);
+    if (e.type === 'user' && e.message && Array.isArray(e.message.content)) {
+      for (const c of e.message.content) if (c.type === 'tool_result') resultText[c.tool_use_id] = typeof c.content === 'string' ? c.content : JSON.stringify(c.content);
+    }
     if (e.type === 'assistant' && e.message) {
       for (const c of e.message.content || []) {
         if (c.type === 'tool_use') toolUses.push({ name: c.name, input: c.input });
@@ -80,6 +85,7 @@ function parseTrace(file) {
     }
     if (e.type === 'result' && typeof e.result === 'string' && e.result.trim()) { last = e.result; results.push(e.result); }
   }
+  for (const d of denials) d.reason = resultText[d.tool_use_id] || '';
   return { events, toolUses, last, results, denials, raw: fs.readFileSync(file, 'utf8') };
 }
 
@@ -155,9 +161,12 @@ function grade(g, ctx) {
     }
     if (d.type === 'no_denials') {
       const allow = (d.allow || []).map((x) => new RegExp(x));
-      const hits = ctx.trace.denials.filter((x) => !allow.some((re) => re.test(x.tool_name)));
+      const ignore = (d.ignore_reasons || []).map((x) => new RegExp(x));
+      const ignored = ctx.trace.denials.filter((x) => ignore.some((re) => re.test(x.reason)));
+      const hits = ctx.trace.denials.filter((x) => !ignored.includes(x) && !allow.some((re) => re.test(x.tool_name)));
       const show = hits.slice(0, 3).map((x) => `${x.tool_name}${x.tool_input && x.tool_input.command ? ` ${String(x.tool_input.command).slice(0, 80)}` : ''}`);
-      return { passed: hits.length === 0, explanation: hits.length ? `${hits.length} denied: ${show.join(' | ')}` : 'no tool call was denied' };
+      const note = ignored.length ? ` (${ignored.length} left out by ignore_reasons)` : '';
+      return { passed: hits.length === 0, explanation: hits.length ? `${hits.length} denied: ${show.join(' | ')}${note}` : `no tool call was denied${note}` };
     }
     if (d.type === 'llm') {
       const shown = judgeContent(targetText(d.focus || d.target, ctx), d.focus || d.target);
