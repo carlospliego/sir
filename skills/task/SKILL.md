@@ -2,7 +2,7 @@
 name: task
 description: Create and manage sir task contracts. "task add" interviews the user one question at a time and writes a contract with falsifiable acceptance criteria to work/tasks/ plus an entry in work/todo.md; "task next" ranks what is ready to work on; "task list" and "task show <ID>" report status. Use when the user wants to add, capture, file, or log a task, bug, or change, asks what to work on next, or asks about a task id.
 argument-hint: "add [title] | next [N] | list | show <ID>"
-allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(git log*), Bash(git status*)
+allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git log*), Bash(git status*)
 ---
 
 # /sir:task — task contracts
@@ -22,13 +22,12 @@ Interview **one question at a time**, in this order. Skip any question the user 
 5. **Plan** — draft numbered steps yourself (you may read code); show them; the user may edit.
 6. **Depends on** — ask only if other open tasks look related (`sir task list --open`).
 
-Then write it:
-```bash
-sir task add --json - <<'JSON'
+Then write it: save the contract with the Write tool to `.sir/runs/input/task.json`:
+```json
 {"title": "...", "goal": "...", "inputs": "...", "constraints": "...", "plan": "1. ...\n2. ...",
  "acceptance_criteria": ["...", {"text": "...", "enumerate": "..."}], "depends_on": []}
-JSON
 ```
+and run `sir task add --json .sir/runs/input/task.json`.
 - If the result has `errors`, fix them with the user and retry. Never pass `--force` unless the user explicitly wants a draft.
 - If it has `warnings`, show them and ask once whether to tighten the ACs.
 - For a quick capture with no contract yet, `sir task add --title "..."` records the entry; `/sir:do <ID>` will plan it later.

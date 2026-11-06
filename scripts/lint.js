@@ -85,10 +85,11 @@ function lintSkillWrites(file, name, data) {
   // Skills run the CLI as `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" …` (skills/_shared/conventions.md). The rule
   // must match that quoted form exactly: `Bash(node *sir.js *)` never did (a quote sits between sir.js and the
   // space), so every CLI call went to a permission prompt or the auto-mode classifier.
-  if (!tools.includes(SIR_CLI_RULE)) report(file, `allowed-tools must list ${SIR_CLI_RULE}`);
-  for (const t of tools) if (/^Bash\(node \*sir\.js/.test(t)) report(file, `${t} does not match the quoted CLI path; use ${SIR_CLI_RULE}`);
+  for (const r of SIR_CLI_RULES) if (!tools.includes(r)) report(file, `allowed-tools must list ${r}`);
+  for (const t of tools) if (/^Bash\(node \*sir\.js/.test(t)) report(file, `${t} does not match the quoted CLI path; use ${SIR_CLI_RULES.join(' and ')}`);
 }
-const SIR_CLI_RULE = 'Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)';
+// Both forms: models often drop the quotes when the path has no spaces (seen in a live hands-off run).
+const SIR_CLI_RULES = ['Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)', 'Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)'];
 
 function lintSkills() {
   const dir = path.join(ROOT, 'skills');

@@ -14,7 +14,13 @@
 // account's usage limit is reported as interrupted (exit 3), not failed.
 //
 // Grader support: regex (target last_message | results | trace | {source: file, path}), file_exists (path glob, min, exists),
-// tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call on its `focus`, the same keys `claude plugin eval` accepts).
+// tool_used (tool, input_match, min, max), llm (judged by a separate `claude -p` call on its `focus`, the same keys `claude plugin eval` accepts),
+// no_denials (no tool call was refused by the permission mode; `allow` lists tool-name regexes that may be).
+//
+// Permissions: by default a case runs in dontAsk with its `allowed_tools` pre-approved (the eval sandbox's
+// setup). A case that sets `permission_mode` (dontAsk | auto | acceptEdits) runs with only what sir's own skills
+// grant plus exactly the `allowed_tools` it lists (nothing added), as a real hands-off session does: that is how a permission rule that
+// never matches (or a write the auto-mode classifier refuses) shows up.
 
 const fs = require('fs');
 const os = require('os');
@@ -63,7 +69,9 @@ function parseTrace(file) {
   const toolUses = [];
   let last = '';
   const results = [];
+  const denials = [];
   for (const e of events) {
+    if (e.type === 'result' && Array.isArray(e.permission_denials)) denials.push(...e.permission_denials);
     if (e.type === 'assistant' && e.message) {
       for (const c of e.message.content || []) {
         if (c.type === 'tool_use') toolUses.push({ name: c.name, input: c.input });
@@ -72,7 +80,7 @@ function parseTrace(file) {
     }
     if (e.type === 'result' && typeof e.result === 'string' && e.result.trim()) { last = e.result; results.push(e.result); }
   }
-  return { events, toolUses, last, results, raw: fs.readFileSync(file, 'utf8') };
+  return { events, toolUses, last, results, denials, raw: fs.readFileSync(file, 'utf8') };
 }
 
 function targetText(target, ctx) {
@@ -145,6 +153,12 @@ function grade(g, ctx) {
       const max = d.max != null ? d.max : Infinity;
       return { passed: n >= min && n <= max, explanation: `${d.tool} called ${n}x (expected ${min}..${max})` };
     }
+    if (d.type === 'no_denials') {
+      const allow = (d.allow || []).map((x) => new RegExp(x));
+      const hits = ctx.trace.denials.filter((x) => !allow.some((re) => re.test(x.tool_name)));
+      const show = hits.slice(0, 3).map((x) => `${x.tool_name}${x.tool_input && x.tool_input.command ? ` ${String(x.tool_input.command).slice(0, 80)}` : ''}`);
+      return { passed: hits.length === 0, explanation: hits.length ? `${hits.length} denied: ${show.join(' | ')}` : 'no tool call was denied' };
+    }
     if (d.type === 'llm') {
       const shown = judgeContent(targetText(d.focus || d.target, ctx), d.focus || d.target);
       if (shown.error) return { passed: false, judge_error: true, explanation: shown.error };
@@ -172,6 +186,9 @@ function runCase(name) {
   const tracePath = path.join(cwd, '..', `${path.basename(cwd)}.trace.jsonl`);
   // EnterWorktree/ExitWorktree are unavailable in the eval sandbox but are what real sessions use.
   const tools = [...(prompt.data.allowed_tools || []), 'EnterWorktree', 'ExitWorktree'].join(',');
+  // A case with its own permission_mode gets only what sir's skills grant plus exactly its allowed_tools.
+  const own = prompt.data.permission_mode ? (prompt.data.allowed_tools || []) : null;
+  const permArgs = ['--permission-mode', prompt.data.permission_mode || 'dontAsk', ...(own ? (own.length ? ['--allowedTools', own.join(',')] : []) : ['--allowedTools', tools])];
   const start = Date.now();
   // A case may ship stub binaries (e.g. a gh stub) in evals/<case>/bin; they shadow real ones.
   const stubBin = path.join(dir, 'bin');
@@ -181,8 +198,7 @@ function runCase(name) {
   if (!REGRADE) {
     const claudeArgs = [
       '-p', prompt.body.trim(), '--plugin-dir', ROOT, '--model', model, ...(effort ? ['--effort', effort] : []),
-      '--max-turns', String(prompt.data.max_turns || 30), '--allowedTools', tools,
-      '--permission-mode', 'dontAsk', '--output-format', 'stream-json', '--verbose',
+      '--max-turns', String(prompt.data.max_turns || 30), ...permArgs, '--output-format', 'stream-json', '--verbose',
     ];
     const r = spawnSync('claude', claudeArgs, { cwd, env: runEnv, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout = r.stdout || '';

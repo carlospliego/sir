@@ -34,7 +34,8 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
   cmd('return check', `Validate a subagent return: return check <${AGENTS.join('|')}> --json <text-or-json>`, (args, flags) => {
     const agent = args[0];
     if (!AGENTS.includes(agent)) throw new Error(`unknown agent "${agent}"`);
-    const raw = flags.json === '-' ? require('fs').readFileSync(0, 'utf8') : flags.json;
+    const fsm = require('fs');
+    const raw = flags.json === '-' ? fsm.readFileSync(0, 'utf8') : typeof flags.json === 'string' && !flags.json.trim().startsWith('{') && fsm.existsSync(flags.json) ? fsm.readFileSync(flags.json, 'utf8') : flags.json;
     let value;
     try { value = typeof raw === 'string' ? extractJson(raw) : raw; } catch (e) { out({ ok: false, errors: [`not JSON: ${e.message}`] }); return 1; }
     const errors = schema.checkDef('returns', agent, value);

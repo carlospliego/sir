@@ -18,6 +18,7 @@ This repo is one Claude Code plugin, **sir**, a software-development harness. Th
 - Every bug fix starts with a failing test or eval case.
 
 ## Commands (repo root)
-- `npm run lint && npm test` — lint and unit tests (must pass before every commit).
+- `npm run lint && npm test` — lint, unit tests and the deterministic e2e suite in `test/e2e/` (must pass before every commit).
 - `npm run validate` — `claude plugin validate --strict` for the plugin and its marketplace.
-- `npm run e2e` — live headless sessions (costs tokens).
+- `npm run e2e` — live headless sessions (costs tokens). `npm run e2e:hands-off` runs plan → do in auto mode with only the permissions sir's skills grant.
+- `npm run release -- <patch|minor|major>` — the only way to change the version (installed projects update when it changes). It runs `npm run release:check` first: clean main = origin/main, CI green on GitHub for that commit, lint/tests/validate, the live hands-off cases. CI fails any other PR that changes the version.

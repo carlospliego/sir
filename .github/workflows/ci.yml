@@ -16,8 +16,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Lint and unit tests
-        run: npm run lint && npm test
+      - name: Lint
+        run: npm run lint
+      # test/e2e/ runs here too: the whole lifecycle through the real CLI and hook dispatcher, and the
+      # contracts between skills, agents, hooks and the code they call.
+      - name: Unit and end-to-end tests
+        run: npm test
       - name: Validate the plugin and marketplace
         if: matrix.node == '22'
         run: |
@@ -27,3 +31,9 @@ jobs:
         run: |
           node scripts/build-eval-scaffolds.js
           git diff --exit-code -- evals evals-live
+      # Installed projects update when the version changes, so only the release gate may change it.
+      - name: Version changes only through the release gate
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch -q --depth=1 origin "${{ github.base_ref }}"
+          node scripts/release.js guard "origin/${{ github.base_ref }}"

@@ -2,7 +2,7 @@
 name: metrics
 description: Report sir's impact metrics for this repo - throughput, cycle times, first-pass verification rate, repairs per task, cost per accepted change, spec-to-plan time, review validation precision, repeat-incident rate, and policy friction - always as speed/quality pairs computed from sir's own records. Read-only. Use when the user asks how sir (or the team's agentic workflow) is doing, for KPIs, ROI, throughput, quality trends, or "is this working?".
 argument-hint: "[--days N]"
-allowed-tools: Read, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)
+allowed-tools: Read, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)
 ---
 
 # /sir:metrics — paired KPIs from sir's records
