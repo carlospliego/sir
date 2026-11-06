@@ -54,11 +54,48 @@ test('context.decide: warns once per level, repeats critical', () => {
   d = ctx.decide(18, d.state, o); assert.equal(d.warn, true);
 });
 
-test('context-monitor: reads transcript usage and warns below threshold', () => {
-  const dir = initRepo();
+function transcriptWith(usedTokens, model = 'some-model') {
   const t = path.join(tmpdir(), 'transcript.jsonl');
-  const usage = { input_tokens: 10, cache_read_input_tokens: 140000, cache_creation_input_tokens: 0, output_tokens: 1000 };
-  fs.writeFileSync(t, JSON.stringify({ type: 'user', message: { content: 'hi' } }) + '\n' + JSON.stringify({ type: 'assistant', message: { model: 'some-model', usage } }) + '\n');
+  const usage = { input_tokens: 10, cache_read_input_tokens: usedTokens - 1010, cache_creation_input_tokens: 0, output_tokens: 1000 };
+  fs.writeFileSync(t, JSON.stringify({ type: 'user', message: { content: 'hi' } }) + '\n' + JSON.stringify({ type: 'assistant', message: { model, usage } }) + '\n');
+  return t;
+}
+function cleanCtx(sid) { for (const f of [ctx.statePath(sid), ctx.bridgePath(sid)]) try { fs.unlinkSync(f); } catch { /* none */ } }
+
+test('context-monitor: no window known → no transcript estimate (no false "stop work" on bigger windows)', () => {
+  // Regression: with no statusline and no configured window, the hook assumed 200k tokens and told a
+  // session with a larger window it had ~0% left. An assumed window must not produce warnings.
+  const dir = initRepo();
+  const sid = `test-nowin-${process.pid}-${Date.now()}`;
+  try {
+    const r = hook('context-monitor.js', { session_id: sid, transcript_path: transcriptWith(199000), cwd: dir, tool_name: 'Read' });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, '');
+    assert.equal(ctx.fromTranscript(transcriptWith(199000), null), null);
+  } finally { cleanCtx(sid); }
+});
+
+test('context-monitor: a [1m] model name is a known window', () => {
+  const est = ctx.fromTranscript(transcriptWith(500000, 'opus[1m]'), null);
+  assert.equal(est.window, 1000000);
+  assert.equal(est.remaining_pct, 50);
+});
+
+test('context-monitor: silent inside subagents', () => {
+  // Subagent tool calls carry agent_id/agent_type; their figures are not the subagent's own context.
+  const sid = `test-sub-${process.pid}-${Date.now()}`;
+  fs.writeFileSync(ctx.bridgePath(sid), JSON.stringify({ remaining_pct: 3, ts: Date.now() }));
+  try {
+    const r = hook('context-monitor.js', { session_id: sid, transcript_path: '/nonexistent', cwd: os.tmpdir(), tool_name: 'Read', agent_id: 'a1', agent_type: 'Explore' });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.stdout, '');
+  } finally { cleanCtx(sid); }
+});
+
+test('context-monitor: reads transcript usage against the configured window and warns below threshold', () => {
+  const dir = initRepo();
+  fs.appendFileSync(path.join(dir, '.sir/config.yaml'), 'context:\n  window_tokens: 200000\n');
+  const t = transcriptWith(141010);
   const sid = `test-${process.pid}-${Date.now()}`;
   try {
     const r = hook('context-monitor.js', { session_id: sid, transcript_path: t, cwd: dir, tool_name: 'Read' });

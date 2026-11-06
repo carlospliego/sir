@@ -115,7 +115,7 @@
             "null"
           ],
           "minimum": 10000,
-          "description": "Context window used only when no live statusline reading is available. Null = infer (default 200000; 1000000 for [1m] models)."
+          "description": "Context window used only when no live statusline reading is available. Null = known only for [1m] models (1000000); otherwise there is no estimate and no warning, since a guessed window gives false alarms."
         }
       }
     },

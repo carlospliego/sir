@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- False "context running out" warnings. Without sir's statusline, the context monitor measured the transcript against an assumed 200,000-token window, so a session with a larger window was told it had ~0% left and to stop work. It now estimates only against a window it knows (`context.window_tokens`, or a `[1m]` model) and stays silent otherwise; the statusline from `/sir:init` gives the live figure. It is also silent inside subagents, whose tool calls carry the session's figures, not their own.
+
 ### Removed
 - `.github/workflows/evals.yml`, the weekly Linux eval run. It never ran: an unquoted colon in a step name made the file invalid YAML, so every push recorded a failed run, and the repo has no `ANTHROPIC_API_KEY`. Run evals locally with `npm run eval` or `scripts/e2e.js`.
 
