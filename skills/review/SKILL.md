@@ -2,7 +2,7 @@
 name: review
 description: Multi-agent review with a validated, severity-ranked report. Profiles: "code" (correctness, design, performance, maintainability, testing, API contract, security basics), "security" (secrets, dependencies, injection, authn/authz, data exposure, plus CI, IaC, container, frontend, LLM-agent and concurrency specialists chosen by what is in scope), "spec" (adversarial review of a requirements doc) and "plan" (a plan and its tasks against their spec and the real repo). Runs available linters/scanners first, fans out read-only specialists, has independent validators uphold or reject every finding against a proof standard, and remembers known findings across re-reviews. Never edits code. Use when the user asks for a code review, security review, audit, or "review my changes / this PR / this task".
 argument-hint: "[<profile>] [--all | --paths a,b | --task ID | --spec SLUG] [--lite | --full] [--yes]"
-allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git diff*), Bash(git log*), Bash(git status*), Bash(git show*)
+allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(git diff*), Bash(git log*), Bash(git status*), Bash(git show*)
 ---
 
 # /sir:review — validated multi-agent review

@@ -2,7 +2,7 @@
 name: do
 description: Execute a sir task end to end. Plans it first if no valid contract exists; otherwise surveys, asks blocking questions once, works in an isolated git worktree, makes the change, runs the configured checks and independent verification of every acceptance criterion, repairs within a capped number of attempts, writes a change receipt, and marks the task done. Never commits or pushes. Resumes interrupted runs. Use when the user says "do", "work on", "implement", "start", or "pick up" a task id, or "do the next task".
 argument-hint: "<ID> [<ID>...] | next [N]"
-allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git fetch*), Bash(git pull --ff-only*), Bash(git worktree*), Bash(git rev-parse*)
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git fetch*), Bash(git pull --ff-only*), Bash(git worktree*), Bash(git rev-parse*)
 ---
 
 # /sir:do — execute a task contract

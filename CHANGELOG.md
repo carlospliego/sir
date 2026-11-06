@@ -5,7 +5,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Fixed
+- Every skill's rule for the sir CLI, `Bash(node *sir.js *)`, never matched how skills run it (`node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" …`): the quote between `sir.js` and the space broke the match. So every CLI call in every skill asked for permission in default mode and went to the classifier in auto mode. The rule is now `Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)`, which also allows only the plugin's own CLI, and lint requires it. Found with a headless `dontAsk` run, where `git status` was allowed and the CLI call was denied. `/sir:ship` also lists `git rev-parse`.
 - False "context running out" warnings. Without sir's statusline, the context monitor measured the transcript against an assumed 200,000-token window, so a session with a larger window was told it had ~0% left and to stop work. It now estimates only against a window it knows (`context.window_tokens`, or a `[1m]` model) and stays silent otherwise; the statusline from `/sir:init` gives the live figure. It is also silent inside subagents, whose tool calls carry the session's figures, not their own.
+
+### Changed
+- `/sir:do`, `/sir:init`, `/sir:plan` and `/sir:retro` list `Write` and `Edit` in `allowed-tools`, so their file writes no longer wait on the session's permission mode (no edit prompt per file in default mode). Lint classifies every skill as writing with Claude's tools or only through the sir CLI, and checks its `allowed-tools` match.
 
 ### Removed
 - `.github/workflows/evals.yml`, the weekly Linux eval run. It never ran: an unquoted colon in a step name made the file invalid YAML, so every push recorded a failed run, and the repo has no `ANTHROPIC_API_KEY`. Run evals locally with `npm run eval` or `scripts/e2e.js`.
