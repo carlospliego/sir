@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- `/sir:do`, `/sir:init`, `/sir:plan` and `/sir:retro` list `Write` and `Edit` in `allowed-tools`, so their file writes no longer wait on the session's permission mode (no edit prompt per file in default mode). Lint classifies every skill as writing with Claude's tools or only through the sir CLI, and checks its `allowed-tools` match.
+
 ### Removed
 - `.github/workflows/evals.yml`, the weekly Linux eval run. It never ran: an unquoted colon in a step name made the file invalid YAML, so every push recorded a failed run, and the repo has no `ANTHROPIC_API_KEY`. Run evals locally with `npm run eval` or `scripts/e2e.js`.
 
