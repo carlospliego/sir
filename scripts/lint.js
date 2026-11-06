@@ -82,7 +82,13 @@ function lintSkillWrites(file, name, data) {
   } else {
     report(file, 'add this skill to WRITES_WITH_TOOLS or WRITES_WITH_CLI in scripts/lint.js');
   }
+  // Skills run the CLI as `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" …` (skills/_shared/conventions.md). The rule
+  // must match that quoted form exactly: `Bash(node *sir.js *)` never did (a quote sits between sir.js and the
+  // space), so every CLI call went to a permission prompt or the auto-mode classifier.
+  if (!tools.includes(SIR_CLI_RULE)) report(file, `allowed-tools must list ${SIR_CLI_RULE}`);
+  for (const t of tools) if (/^Bash\(node \*sir\.js/.test(t)) report(file, `${t} does not match the quoted CLI path; use ${SIR_CLI_RULE}`);
 }
+const SIR_CLI_RULE = 'Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)';
 
 function lintSkills() {
   const dir = path.join(ROOT, 'skills');

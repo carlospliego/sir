@@ -2,7 +2,7 @@
 name: plan
 description: Plan work before any code is written. "plan feature <slug>" runs gated phases - read-only context sweep, discovery questions, spec.md (user stories with falsifiable acceptance criteria), plan.md (approach, risks, test strategy), tasks.json (dependency-ordered tasks covering every criterion) - checks traceability, then imports the tasks as /sir:do-ready contracts. "plan initiative <slug>" writes project, architecture, roadmap and verification docs for larger efforts. Never writes code. Use when the user wants to plan, spec, scope, design, or break down a feature, epic, or project.
 argument-hint: "feature <slug> | initiative <slug>"
-allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node *sir.js *), Bash(git log*), Bash(git ls-files*), Bash(git show*)
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(git log*), Bash(git ls-files*), Bash(git show*)
 ---
 
 # /sir:plan — spec → plan → tasks, gated

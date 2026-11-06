@@ -2,7 +2,7 @@
 name: init
 description: Set up sir in the current repository. Detects the stack and proposes test/lint/typecheck/build/format checks, then scaffolds .sir/ (config, policy, lessons) and the work/ task index. Safe to re-run; it only fills gaps. Use when the user says "set up sir", "initialize sir", "sir init", or wants to start using sir in a repo.
 argument-hint: "[--yes]"
-allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node *sir.js *), Bash(git status*), Bash(git rev-parse*), Bash(gh auth status*)
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(git status*), Bash(git rev-parse*), Bash(gh auth status*)
 ---
 
 # /sir:init — set up sir in this repo

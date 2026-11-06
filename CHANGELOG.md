@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- Every skill's rule for the sir CLI, `Bash(node *sir.js *)`, never matched how skills run it (`node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" …`): the quote between `sir.js` and the space broke the match. So every CLI call in every skill asked for permission in default mode and went to the classifier in auto mode. The rule is now `Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)`, which also allows only the plugin's own CLI, and lint requires it. Found with a headless `dontAsk` run, where `git status` was allowed and the CLI call was denied. `/sir:ship` also lists `git rev-parse`.
+
 ### Changed
 - `/sir:do`, `/sir:init`, `/sir:plan` and `/sir:retro` list `Write` and `Edit` in `allowed-tools`, so their file writes no longer wait on the session's permission mode (no edit prompt per file in default mode). Lint classifies every skill as writing with Claude's tools or only through the sir CLI, and checks its `allowed-tools` match.
 
