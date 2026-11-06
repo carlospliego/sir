@@ -2,7 +2,7 @@
 name: retro
 description: Turn recurring failures into permanent fixes. Mines sir's own records (policy decisions, traces, verification history, receipts, review ledgers) plus corrections from this session, classifies each signal with the failure-class map (missing context, wrong tool, bad output, repeated loop, unsafe action, lost decision, unknown), and proposes exactly one fix per signal - a test, an enumerate gate, a policy rule, a skill or CLAUDE.md line, or a path-keyed lesson. Applies only what the user approves. Use after a task, a rough session, or periodically, when the user says retro, lessons learned, "why does this keep happening", or "improve the harness".
 argument-hint: "[--since YYYY-MM-DD]"
-allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git log*)
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git log*)
 ---
 
 # /sir:retro — fix the class of failure, not the run

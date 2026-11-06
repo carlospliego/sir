@@ -32,14 +32,14 @@ For each REFUTED, read the cited `file:line` and check the claim:
 CONFIRMED → PASS with `refuter: "confirmed"`. Never upgrade a FAIL or UNCLEAR from the verifier yourself.
 
 ## 5. Record
-```bash
-sir verify record <ID> --json - <<'JSON'
+Write the verdicts with the Write tool to `.sir/runs/input/verify-<ID>.json`:
+```json
 {"results": [
   {"index": 1, "verdict": "PASS", "method": "verifier+refuter", "refuter": "confirmed", "evidence": "...", "file": "src/x.js", "line": 12, "quote": "<the verifier's verbatim passage>"},
   {"index": 2, "verdict": "PASS", "method": "enumerate", "refuter": null, "evidence": "exit 0 (log: ...)"}
 ]}
-JSON
 ```
+then record them: `sir verify record <ID> --json .sir/runs/input/verify-<ID>.json`.
 Add `"partial": true` when re-verifying only some ACs; earlier verdicts for the others are kept.
 The CLI flips the AC checkboxes, writes `<ID>.acs.json`, and stamps `All criteria verified <date>.` only when every AC passes. It rejects a PASS without evidence or without a refuter outcome.
 

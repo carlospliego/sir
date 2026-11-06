@@ -3,7 +3,7 @@ name: ship
 description: Ship finished, verified sir work to GitHub. Creates a ship branch (never commits to the default branch), merges task worktrees with --no-ff, archives done tasks, updates the changelog and version files, commits with a message you approve, verifies everything from disk, pushes, opens a pull request whose body carries each task's evidence block, and confirms the three shipped predicates (remote head = local, PR exists, versions consistent). Use when the user says ship, release, open a PR, wrap up, or publish finished tasks.
 argument-hint: "[--bump patch|minor|major] [--version X] [--branch NAME] [--draft]"
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
+allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git rev-parse*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
 ---
 
 # /sir:ship — verified work → pull request

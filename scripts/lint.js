@@ -5,6 +5,7 @@
 //
 //   - skills/*/SKILL.md and agents/*.md frontmatter parses and uses known keys
 //   - skill names match their directory; descriptions are present and within limits
+//   - skills that write files with Claude's tools list Write and Edit in allowed-tools; CLI-only skills do not
 //   - agents declare an explicit tools allowlist
 //   - hooks/hooks.json references scripts that exist
 //   - schemas/*.json parse and only use keywords lib/schema.js implements
@@ -59,6 +60,37 @@ function parseFrontmatter(file) {
   }
 }
 
+// Every skill is classified by how it writes files. A skill that writes with Claude's own Write/Edit tools
+// must list both in allowed-tools, so its writes do not wait on the session's permission mode. A skill that writes only through
+// the sir CLI must not list them. A new skill has to be added to one of the two sets.
+const WRITES_WITH_TOOLS = new Set(['do', 'init', 'plan', 'retro']);
+const WRITES_WITH_CLI = new Set(['fix', 'metrics', 'review', 'ship', 'task', 'verify']);
+
+function allowedTools(data) {
+  const raw = data['allowed-tools'];
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(/,(?![^(]*\))/);
+  return list.map((t) => String(t).trim()).filter(Boolean);
+}
+
+function lintSkillWrites(file, name, data) {
+  const tools = allowedTools(data);
+  const has = (t) => tools.some((x) => x === t || x.startsWith(`${t}(`));
+  if (WRITES_WITH_TOOLS.has(name)) {
+    for (const t of ['Write', 'Edit']) if (!has(t)) report(file, `writes files with Claude's tools, so allowed-tools must list ${t}`);
+  } else if (WRITES_WITH_CLI.has(name)) {
+    for (const t of ['Write', 'Edit']) if (has(t)) report(file, `writes only through the sir CLI, so allowed-tools must not list ${t}`);
+  } else {
+    report(file, 'add this skill to WRITES_WITH_TOOLS or WRITES_WITH_CLI in scripts/lint.js');
+  }
+  // Skills run the CLI as `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" …` (skills/_shared/conventions.md). The rule
+  // must match that quoted form exactly: `Bash(node *sir.js *)` never did (a quote sits between sir.js and the
+  // space), so every CLI call went to a permission prompt or the auto-mode classifier.
+  for (const r of SIR_CLI_RULES) if (!tools.includes(r)) report(file, `allowed-tools must list ${r}`);
+  for (const t of tools) if (/^Bash\(node \*sir\.js/.test(t)) report(file, `${t} does not match the quoted CLI path; use ${SIR_CLI_RULES.join(' and ')}`);
+}
+// Both forms: models often drop the quotes when the path has no spaces (seen in a live hands-off run).
+const SIR_CLI_RULES = ['Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)', 'Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)'];
+
 function lintSkills() {
   const dir = path.join(ROOT, 'skills');
   if (!fs.existsSync(dir)) return;
@@ -74,6 +106,7 @@ function lintSkills() {
     if (typeof data.description !== 'string' || data.description.length < 40) report(file, 'description missing or shorter than 40 chars');
     else if (data.description.length + (data.when_to_use || '').length > 1536) report(file, 'description + when_to_use exceed 1536 chars');
     if (data.model && !MODEL_ALIASES.has(data.model)) report(file, `model must be an alias (${[...MODEL_ALIASES].join('|')})`);
+    lintSkillWrites(file, name, data);
     const lines = body.split('\n').length;
     if (lines > 400) report(file, `SKILL.md body is ${lines} lines; move detail into sibling files (limit 400)`);
   }

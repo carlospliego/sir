@@ -7,12 +7,8 @@ Every sir skill follows these rules. Skills link here instead of restating them.
   `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" <group> <command> ...` (the skill text shows the resolved path — use it as shown; never search the disk for it).
 - Write the full `node "<path>/bin/sir.js"` in each command, or define a function: `sir() { node "<path>/bin/sir.js" "$@"; }`. Never store it in a variable (`S="node …"; $S` fails in zsh, which does not split variables).
 - Commands print JSON. A JSON `{"error": ...}` or non-zero exit means stop and report it; do not work around it.
-- Pass structured input with `--json -` and a quoted heredoc so nothing is shell-expanded:
-  ```bash
-  node "<plugin>/bin/sir.js" task add --json - <<'JSON'
-  {"title": "..."}
-  JSON
-  ```
+- Pass structured input as a file: write the JSON with the Write tool to `.sir/runs/input/<name>.json`, then pass that path: `node "<plugin>/bin/sir.js" task add --json .sir/runs/input/task.json`. Never pass JSON on stdin or through a heredoc: inside a worktree session Claude Code refuses multi-line commands it cannot check, and in auto mode each one is a harder call for the classifier. Short JSON with no single quotes may go inline: `--json '{"step": "verifying"}'`.
+- One simple command per Bash call: no `cd … &&` chains. Use `--cwd <dir>` on sir commands and `git -C <dir>` for git.
 - Get today's date from the CLI or `date +%F`; never type a date from memory.
 
 ## Model routing
@@ -27,6 +23,7 @@ Every sir skill follows these rules. Skills link here instead of restating them.
 - Never invent facts the user must supply (business intent, acceptance thresholds, credentials).
 
 ## Writing
+- Create and change files with the Write and Edit tools, never through the shell (`cat > f`, `echo … >`, `tee`, heredocs): those are the calls a hands-off run gets stopped on.
 - Never overwrite an existing user file silently. The CLI refuses; if you must replace, ask first and pass `--replace`.
 - Only the orchestrating session writes shared files (`work/todo.md`, task contracts, `.sir/`). Subagents return data.
 - Never commit except in `/sir:ship` and `/sir:fix`. Never push, force-push, or stash outside them.

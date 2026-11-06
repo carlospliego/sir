@@ -2,7 +2,7 @@
 name: verify
 description: Independently verify a sir task's acceptance criteria. Runs human-authored enumerate gates, then one read-only verifier agent per criterion plus an adversarial refuter for every PASS, records verdicts with evidence, and checks off only what was proven. Use when the user asks to verify, check, or prove a task's acceptance criteria, or asks "is <ID> done?".
 argument-hint: "<ID>"
-allowed-tools: Read, Glob, Grep, Bash(node *sir.js *), Bash(git diff*), Bash(git status*)
+allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git diff*), Bash(git status*)
 ---
 
 # /sir:verify — prove the acceptance criteria

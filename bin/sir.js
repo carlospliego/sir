@@ -28,7 +28,12 @@ function parseArgs(argv) {
 function readInput(flags) {
   const src = flags.json;
   if (src === undefined) return null;
-  const text = src === '-' || src === true ? fs.readFileSync(0, 'utf8') : (fs.existsSync(src) ? fs.readFileSync(src, 'utf8') : src);
+  const isFile = typeof src === 'string' && src !== '-' && fs.existsSync(src);
+  // A path that is not there (not inline JSON) is a missing file, not malformed JSON.
+  if (typeof src === 'string' && !isFile && src !== '-' && !/^\s*[[{"]/.test(src) && /(^[./~]|\.json$)/.test(src)) {
+    throw new Error(`--json: no such file ${src} (write it with the Write tool first; in a worktree session, write it inside the worktree)`);
+  }
+  const text = src === '-' || src === true ? fs.readFileSync(0, 'utf8') : (isFile ? fs.readFileSync(src, 'utf8') : src);
   try { return JSON.parse(text); } catch (e) { throw new Error(`--json input is not valid JSON: ${e.message}`); }
 }
 

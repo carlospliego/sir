@@ -8,6 +8,9 @@ const config = require('../../lib/config');
 
 function decide(input) {
   if (!input.session_id) return null;
+  // Inside a subagent the session's figures are not the subagent's own context; warning there only
+  // tells a fresh agent to stop.
+  if (input.agent_id || input.agent_type) return null;
   let cfg = config.DEFAULTS;
   try { const l = config.load(input.cwd || process.cwd(), { strict: false }); if (l) cfg = l.config; } catch { /* defaults */ }
   const est = ctxmod.fromBridge(input.session_id) || ctxmod.fromTranscript(input.transcript_path, cfg.context.window_tokens);
