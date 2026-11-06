@@ -31,9 +31,3 @@ jobs:
         run: |
           node scripts/build-eval-scaffolds.js
           git diff --exit-code -- evals evals-live
-      # Installed projects update when the version changes, so only the release gate may change it.
-      - name: Version changes only through the release gate
-        if: github.event_name == 'pull_request'
-        run: |
-          git fetch -q --depth=1 origin "${{ github.base_ref }}"
-          node scripts/release.js guard "origin/${{ github.base_ref }}"

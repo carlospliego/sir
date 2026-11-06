@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+'use strict';
+// Run before opening a pull request: everything CI runs, plus the live hands-off case CI cannot run
+// (it needs a Claude session and costs tokens; --no-live skips it and says so).
+//
+//   node scripts/pr-check.js [--no-live]
+//
+// Exit 0 = ready for a PR, 1 = something failed, 3 = the live case was cut short by the usage limit.
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.join(__dirname, '..');
+const LIVE_CASES = ['hands-off-auto'];
+
+const STEPS = [
+  ['lint', 'npm', ['run', 'lint']],
+  ['unit + e2e tests', 'npm', ['test']],
+  ['plugin validation', 'npm', ['run', 'validate']],
+  ['eval scaffolds up to date', 'sh', ['-c', 'node scripts/build-eval-scaffolds.js >/dev/null && git diff --exit-code --stat -- evals evals-live']],
+];
+
+function run(name, cmd, args) {
+  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const ok = r.status === 0;
+  const tail = `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-6).join(' / ');
+  console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : `: ${tail}`}`);
+  return r.status;
+}
+
+function main(argv) {
+  const live = !argv.includes('--no-live');
+  let failed = STEPS.map(([n, c, a]) => run(n, c, a)).some((s) => s !== 0);
+  let interrupted = false;
+  if (live) {
+    const s = run(`live: ${LIVE_CASES.join(', ')}`, process.execPath, [path.join(ROOT, 'scripts', 'e2e.js'), ...LIVE_CASES]);
+    if (s === 3) interrupted = true;
+    else if (s !== 0) failed = true;
+  } else {
+    console.log('! live hands-off case skipped (--no-live)');
+  }
+  console.log(failed ? '\nNot ready for a PR.' : interrupted ? '\nLive case cut short by the usage limit; re-run after the reset.' : '\nReady for a PR.');
+  return failed ? 1 : interrupted ? 3 : 0;
+}
+
+if (require.main === module) process.exit(main(process.argv.slice(2)));
+module.exports = { STEPS, LIVE_CASES };

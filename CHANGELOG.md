@@ -14,7 +14,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Added
 - An end-to-end suite in `test/e2e/`, run by `npm test` and CI. `lifecycle.test.js` takes one feature from spec to a shipped PR through the real CLI and the real hook dispatcher, fed the JSON Claude Code sends. `contracts.test.js` checks that skills, agents, hooks and the code they call still agree: CLI commands that exist, permission rules that match the commands skills run, hook output Claude Code accepts, and agents named consistently across schemas, routing and policy.
 - A live hands-off case, `hands-off-auto` (`npm run e2e:hands-off`): plan → do in one headless session in auto mode, with only the permissions sir's skills grant. The e2e runner takes a per-case `permission_mode` and a `no_denials` grader; until now every live case pre-approved all tools, which hid permission bugs.
-- A release gate: `npm run release:check` and `npm run release -- <bump>`. A version is cut only from a clean `main` that matches `origin`, with CI green on GitHub for that commit, local checks passing and the live hands-off cases passing. CI fails any pull request that changes the version except the release branch.
+- `npm run pr-check`: run before opening a PR. It runs everything CI runs (lint, unit and e2e tests, plugin validation, eval scaffolds) plus the live `hands-off-auto` case, which CI cannot run.
 
 ### Changed
 - `/sir:do`, `/sir:init`, `/sir:plan` and `/sir:retro` list `Write` and `Edit` in `allowed-tools`, so their file writes no longer wait on the session's permission mode (no edit prompt per file in default mode). Lint classifies every skill as writing with Claude's tools or only through the sir CLI, and checks its `allowed-tools` match.

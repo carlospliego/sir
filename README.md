@@ -151,8 +151,7 @@ npm run e2e -- <case> [<case>...] [--runs N --json out.json]   # real headless s
 node scripts/eval-report.js --from-e2e out.json   # pass rate / mean score vs evals/baseline.json; exit 1 on regression
 node scripts/e2e.js ship-github-live              # LIVE: real push + PR to your private sandbox repo (evals-live/)
 npm run e2e:hands-off # LIVE: plan → do in auto mode with only the permissions sir's skills grant
-npm run release:check # is main releasable? (clean, = origin, CI green, local checks, live hands-off cases)
-npm run release -- patch   # check, bump the version, date the changelog, open the release PR
+npm run pr-check     # before opening a PR: everything CI runs + the live hands-off case (--no-live to skip)
 npm run bench        # hook latency budgets (gate p95 ≤ 60 ms, post-tool p95 ≤ 50 ms)
 npm run eval         # claude plugin eval (sandboxed; git-dependent cases need Linux)
 node scripts/checklist-audit.js     # the 15-question audit → docs/checklist.md
