@@ -32,6 +32,89 @@ Or for one session from a checkout: `claude --plugin-dir /path/to/sir`. Then, in
 | Measure | `/sir:metrics` | Paired speed/quality KPIs (first-pass verification, repairs, cycle time, cost per accepted change, review precision, repeat incidents, policy friction) computed from sir's own records. |
 | Improve | `/sir:retro` | Mine policy decisions, traces, verification history and reviews → one approved fix per recurring failure (test, rule, lesson, description). |
 
+## How it works
+
+Skills orchestrate, subagents do scoped work under explicit tool allowlists, and every state change goes through the deterministic CLI (`bin/sir.js`, backed by `lib/`) into files in your repo.
+
+```mermaid
+flowchart LR
+    U([You]) --> INIT["/sir:init<br/>detect stack, scaffold .sir/ + work/"]
+    INIT --> PLAN["/sir:plan feature|initiative<br/>spec.md → plan.md → tasks.json"]
+    U --> TASK["/sir:task add|next|list|show<br/>contracts with falsifiable ACs"]
+    PLAN -->|imports tasks| CONTRACTS[("work/tasks/*<br/>work/todo.md")]
+    TASK --> CONTRACTS
+    CONTRACTS --> DO["/sir:do ID | next<br/>survey → worktree → implement → verify → repair"]
+    DO --> VERIFY["/sir:verify ID<br/>(also run inside /sir:do)"]
+    DO --> REVIEW["/sir:review code|security|spec|plan"]
+    REVIEW --> FIX["/sir:fix<br/>patch + regression test → fix branch → PR"]
+    DO --> SHIP["/sir:ship<br/>ship branch, merge worktrees, changelog, PR"]
+    FIX --> GH[(GitHub PR)]
+    SHIP --> GH
+    STATE[(".sir/runs/<br/>traces, receipts, verdicts,<br/>review ledgers, policy log")] --> METRICS["/sir:metrics<br/>paired speed/quality KPIs"]
+    STATE --> RETRO["/sir:retro<br/>one fix per failure signal"]
+    RETRO -->|"approved fixes: tests, policy rules, lessons"| STATE
+
+    subgraph Agents["Subagents"]
+        SUR[surveyor · read-only]
+        IMP[implementer · own worktree]
+        ACV[ac-verifier · read-only]
+        ACR[ac-refuter · read-only]
+        RS[review-specialist · read-only]
+        RV[review-validator · read-only]
+        FA["fix-author · writes .sir/runs/fix/ only"]
+    end
+    DO -.-> SUR & IMP
+    VERIFY -.-> ACV & ACR
+    REVIEW -.-> RS & RV
+    FIX -.-> FA
+
+    CLI["bin/sir.js: deterministic CLI<br/>checks, task, verify, receipt, git, ship, …"]
+    DO & VERIFY & REVIEW & FIX & SHIP & PLAN & TASK & INIT -->|"node sir.js …"| CLI
+    CLI --> STATE
+    CLI --> CONTRACTS
+```
+
+### One `/sir:do` run
+
+```mermaid
+flowchart TD
+    A[Resolve task ID] --> B{Valid contract?}
+    B -- no --> P["/sir:plan first"]
+    B -- yes --> C["surveyor agent<br/>files, conventions, overlaps, blocking questions"]
+    C --> Q{Blocking questions?}
+    Q -- yes --> ASK[Ask the user once] --> D
+    Q -- no --> D[Size check]
+    D --> E["sir git preflight → isolate in a git worktree<br/>checkpoint: implementing"]
+    E --> F["Implement within scope<br/>sir checks run all (commands from .sir/config.yaml)"]
+    F --> G["Verify independently<br/>enumerate gates → one ac-verifier per AC<br/>→ ac-refuter attacks every PASS"]
+    G --> H{All ACs pass?}
+    H -- yes --> I["sir receipt write → sir task done<br/>release claim, keep worktree"]
+    H -- FAIL --> R["Repair what the evidence names<br/>re-run checks, re-verify failing ACs only"]
+    R --> CAP{"attempts &lt; verify.repair_cap<br/>(default 3)"}
+    CAP -- yes --> G
+    CAP -- no --> X[Exhaustion report, stop]
+    H -- UNCLEAR --> STOP[Stop and ask]
+    I --> J["Hand-off<br/>never commits or pushes: /sir:ship does that"]
+```
+
+With several IDs, `/sir:do` claims them all, spawns one `implementer` per independent task in parallel (each in its own worktree), and keeps verification and shared-state writes in the orchestrator.
+
+### Hooks
+
+One dispatcher (`hooks/bin/sir-hook.js`) runs every handler for an event in order; the first non-empty output wins, a failing handler never stops the others, and tracing runs last.
+
+```mermaid
+flowchart LR
+    CC((Claude Code<br/>session)) --> SS[SessionStart] --> H1["state-spine<br/>injects the active task state"] --> T[(trace)]
+    CC --> PRE[PreToolUse] --> H2["policy-gate<br/>deny / ask, never allow"] --> H3["model-route<br/>fills a missing model or effort on agent spawns"]
+    CC --> POST[PostToolUse] --> H4["context-monitor<br/>warns to checkpoint when context runs low"] --> T
+    CC --> FAIL[PostToolUseFailure] --> T
+    CC --> STOPE[Stop] --> H5["done-gate<br/>blocks a stop mid-run, once"] --> T
+    CC --> SUB[SubagentStop] --> H6["return-validator<br/>agent must return its JSON schema"] --> T
+    CC --> PC[PreCompact] --> H7["pre-compact<br/>records the task and step in flight"]
+    T --> REC[("traces → /sir:metrics, /sir:retro")]
+```
+
 ## Safety: the permission gate
 
 A `PreToolUse` hook classifies every tool call (each shell segment, including `$(…)`, heredocs and `bash -c`; every path read or written) and can only **tighten** Claude Code's own permissions — it never returns "allow".
