@@ -1,0 +1,28 @@
+# sir configuration. Edit freely; /sir:init re-runs only fill missing keys.
+# Schema: schemas/config.schema.json in the sir plugin.
+version: 1
+project:
+  name: sir
+  prefix: SIR
+  id_digits: 3
+  default_branch: main
+paths:
+  work: work
+checks:
+  test: npm test
+  lint: npm run lint
+  typecheck: null
+  build: null
+  format: null
+versioning:
+  scheme: semver
+  files:
+    - package.json
+    - .claude-plugin/plugin.json
+    - .claude-plugin/marketplace.json
+  changelog: CHANGELOG.md
+verify:
+  repair_cap: 3
+models:
+  implement: inherit
+  check: sonnet

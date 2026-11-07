@@ -16,9 +16,12 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     out(r);
     return r.ok ? 0 : 1;
   });
-  cmd('ship commit', 'Commit staged ship changes with the user-approved message: ship commit --message-file F | --json {"message": "..."}', (args, flags) => {
-    const message = flags['message-file'] ? fs.readFileSync(flags['message-file'], 'utf8') : (readInput(flags) || {}).message;
-    const r = ship.commit(cwdOf(flags), { message });
+  cmd('ship commit', 'Commit staged ship changes with the user-approved message: ship commit --message-file F | --json {"message": "...", "paths": [...]} [--paths a,b] (stage and commit exactly these; never .sir/runs/)', (args, flags) => {
+    const input = flags.json !== undefined ? readInput(flags) || {} : {};
+    const message = flags['message-file'] ? fs.readFileSync(flags['message-file'], 'utf8') : input.message;
+    const paths = typeof flags.paths === 'string' ? flags.paths.split(',').map((p) => p.trim()).filter(Boolean) : Array.isArray(input.paths) ? input.paths : null;
+    if (flags.paths === true) throw new Error('--paths needs a comma-separated list');
+    const r = ship.commit(cwdOf(flags), { message, paths });
     out(r);
     return r.ok ? 0 : 1;
   });
@@ -32,7 +35,19 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     out(r);
     return r.ok ? 0 : 1;
   });
-  cmd('ship pr', 'Open the PR idempotently (reuses an existing PR for the branch): ship pr --branch B --base main --title T --body-file F [--draft]', (args, flags) => {
+  cmd('ship ready', 'Is the open PR ready to merge? ship ready --pr N [--wait] [--interval S] [--timeout S]; exit 0 ready (or merged), 1 not ready (reasons, incl. closed), 3 checks still running (incl. no checks within 120 s of a push), 4 PR unreadable', (args, flags) => {
+    const num = (v, d, name) => {
+      if (v === undefined) return d;
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) throw new Error(`--${name} must be a number of seconds`);
+      return n;
+    };
+    if (!flags.pr || flags.pr === true || !/^\d+$/.test(String(flags.pr))) { out({ error: 'usage: ship ready --pr N [--wait] [--interval S] [--timeout S]' }); return 2; }
+    const r = ship.ready(cwdOf(flags), { pr: Number(flags.pr), wait: !!flags.wait, intervalSec: num(flags.interval, 30, 'interval'), timeoutSec: num(flags.timeout, 1800, 'timeout') });
+    out(r);
+    return r.exit;
+  });
+  cmd('ship pr','Open the PR idempotently (reuses an existing PR for the branch): ship pr --branch B --base main --title T --body-file F [--draft]', (args, flags) => {
     const cwd = cwdOf(flags);
     const ctx = work.context(cwd);
     const root = repo.mainRoot(cwd) || cwd;

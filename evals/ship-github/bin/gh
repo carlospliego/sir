@@ -4,6 +4,8 @@ dir="${GH_STUB_DIR:-$(git rev-parse --git-common-dir 2>/dev/null)/gh-stub}"
 mkdir -p "$dir"
 if [ "$1" = "api" ]; then
   shift
+  # Review threads (sir ship ready): none.
+  [ "$1" = "graphql" ] && { echo '{"data":{"repository":{"pullRequest":{"reviewThreads":{"nodes":[]}}}}}'; exit 0; }
   method=GET; ep=""
   while [ $# -gt 0 ]; do case "$1" in -X) method="$2"; shift 2;; --input) shift 2;; *) ep="$1"; shift;; esac; done
   case "$method $ep" in
@@ -29,7 +31,17 @@ case "$1 $2" in
     url="https://github.com/stub/repo/pull/$n"
     printf '{"url":"%s","state":"OPEN","headRefName":"%s","baseRefName":"main","title":"%s"}' "$url" "$head" "$title" > "$dir/$(echo "$head" | tr '/' '_').json"
     echo "$url"; exit 0 ;;
-  "pr view")
+  "pr view"|"pr checks")
+    # By PR number (sir ship ready): find the PR whose url ends in /pull/N; every check passed.
+    case "$3" in *[!0-9]*|"") ;; *)
+      f="$(grep -l "/pull/$3\"" "$dir"/*.json 2>/dev/null | head -n 1)"
+      [ -z "$f" ] && { echo "Could not resolve to a PullRequest with the number of $3." >&2; exit 1; }
+      if [ "$2" = "checks" ]; then echo '[{"name":"test","state":"SUCCESS","bucket":"pass","link":""}]'; exit 0; fi
+      head="$(sed -n 's/.*"headRefName":"\([^"]*\)".*/\1/p' "$f")"
+      sha="$(git ls-remote origin "refs/heads/$head" | cut -f1)"
+      printf '{"number":%s,"url":"https://github.com/stub/repo/pull/%s","headRefOid":"%s","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","baseRefName":"main"}' "$3" "$3" "$sha"; exit 0 ;;
+    esac
+    [ "$2" = "checks" ] && { echo "gh stub: unsupported: $*" >&2; exit 1; }
     f="$dir/$(echo "$3" | tr '/' '_').json"
     if [ -f "$f" ]; then cat "$f"; exit 0; fi
     echo "no pull requests found for branch \"$3\"" >&2; exit 1 ;;

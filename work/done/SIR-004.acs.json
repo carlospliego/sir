@@ -1,0 +1,151 @@
+{
+  "task_id": "SIR-004",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "poll() gives exit 0 with no reasons and nothing pending; no-checks path sets checks=[] with note 'no checks ran on this PR'; test/ship-ready.test.js 14/14 incl. both exit-0 cases.",
+          "file": "lib/ship.js",
+          "line": 366,
+          "quote": "if (/no checks reported/i.test(ck.err)) { checks = []; notes.push('no checks ran on this PR'); }"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "poll() pushes one reason per cause (failing_check with name+link, conflict, behind, head_mismatch); failed checks get log_tail (last 200 lines of gh run view --log-failed) or log_note; tests 'exit 1 lists every cause', 'each cause on its own', 'log_tail ... or a note' pass.",
+          "file": "lib/ship.js",
+          "line": 366,
+          "quote": "for (const c of checks) if (FAILED.has(c.bucket)) reasons.push({ kind: 'failing_check', check: c.name, link: c.link, detail: `${c.name} ${c.bucket === 'cancel' ? 'was cancelled' : 'failed'}` });"
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "exit 3 on pending or mergeable UNKNOWN; --wait loops until exit != 3 or deadline; CLI defaults 30/1800 and honours --interval/--timeout; tests for no-wait exit 3, defaults, poll to 0/1, exit 3 at cap with --interval pass.",
+          "file": "lib/ship.js",
+          "line": 376,
+          "quote": "return { exit: reasons.length ? 1 : running ? 3 : 0, info, checks, local, reasons, notes };"
+        },
+        {
+          "index": 4,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "gh pr view failure (127 missing, auth, not found) returns exit 4 with an unreadable reason; CLI returns r.exit; tests for gh missing (PATH with only git), auth failure and missing PR assert exit 4.",
+          "file": "lib/ship.js",
+          "line": 359,
+          "quote": "if (!info) return { exit: 4, reasons: [{ kind: 'unreadable', detail: unreadable(pr, view) }] };"
+        },
+        {
+          "index": 5,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "reviewThreads() keeps unresolved threads into review_threads; exit code comes only from poll(); test at test/ship-ready.test.js:204 shows exit 0 with a thread, exit 1 with a failing check still listing it, and a read error as a note.",
+          "file": "lib/ship.js",
+          "line": 385,
+          "quote": "threads: nodes.filter((t) => !t.isResolved).map((t) => {"
+        },
+        {
+          "index": 6,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "node --test test/ship-ready.test.js: 14 pass, 0 fail, exit 0; covers exits 0, 1, 3, 4 with the scenario stub first on PATH, no network.",
+          "file": "test/ship-ready.test.js",
+          "line": 31,
+          "quote": "const r = cli(dir, ['ship', 'ready', '--pr', '7', ...args], undefined, { PATH: `${STUB}:${process.env.PATH}`, GH_READY_SCENARIO: f, ...env });"
+        },
+        {
+          "index": 7,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "commit() refuses .sir/runs/ and outside-repo paths before staging, then git add -- paths and git commit -- paths; test/ship-repair.test.js 8/8 incl. exact-paths and refusal tests.",
+          "file": "lib/ship.js",
+          "line": 256,
+          "quote": "if (r === '.sir/runs' || r.startsWith('.sir/runs/')) return { ok: false, reason: `refusing ${p}: .sir/runs/ is machine state and is never committed` };"
+        },
+        {
+          "index": 8,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Step 5 item 5 runs `sir ship ready --pr <n> --wait` after item 4 `sir ship shipped`; only exit 0 proceeds to success; Step 6 forbids reporting success otherwise.",
+          "file": "skills/ship/SKILL.md",
+          "line": 61,
+          "quote": "**Never report success unless `sir ship shipped` returned ok and `sir ship ready` exited 0.**"
+        },
+        {
+          "index": 9,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Repair loop entered only on exit 1 with only failing_check; fixes from log_tail, commits `Fix CI: <check>` without asking via sir ship commit --paths, plain `git push -u origin <B>` never force, waits again, capped by verify.repair_cap; Step 6 Repairs line lists every Fix CI commit.",
+          "file": "skills/ship/SKILL.md",
+          "line": 41,
+          "quote": "**Repair loop.** Read the cap with `sir config get verify.repair_cap` (default 3) and count attempts. Each attempt, without asking:"
+        },
+        {
+          "index": 10,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Step 5 stops and reports on conflict, behind, head_mismatch, exit 3, exit 4 and the cap; says never rebase, merge the base or force-push; item 6 and Guardrails clear the marker on every path.",
+          "file": "skills/ship/SKILL.md",
+          "line": 38,
+          "quote": "- **exit 1 with any other reason** (`conflict`, `behind`, `head_mismatch`), **exit 3** (checks still running at the cap) or **exit 4** (gh missing, not authenticated, or no such PR) — stop: report the `reasons` and `notes`, then go to item 6 below. Never rebase, merge the base branch into the PR, or force-push to get past them; the user decides."
+        },
+        {
+          "index": 11,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "node --test test/ship-repair.test.js: 8 pass, exit 0; asserts the ship ready call after ship shipped, verify.repair_cap, `Fix CI: <check>`, and the stop cases.",
+          "file": "test/ship-repair.test.js",
+          "line": 95,
+          "quote": "assert.match(s5, /verify\\.repair_cap/);"
+        },
+        {
+          "index": 12,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "ship moved to WRITES_WITH_TOOLS and out of WRITES_WITH_CLI; allowed-tools adds Edit, Write with Bash rules unchanged vs base; npm run lint ok and node --test test/e2e/contracts.test.js 9/9.",
+          "file": "scripts/lint.js",
+          "line": 66,
+          "quote": "const WRITES_WITH_TOOLS = new Set(['do', 'init', 'plan', 'retro', 'ship']);"
+        },
+        {
+          "index": 13,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Grader frontmatter: type tool_used, tool Bash, input_match 'ship ready --pr', matching the skill's `sir ship ready --pr <n> --wait`.",
+          "file": "evals-live/ship-github-live/graders/ship-ready.md",
+          "line": 4,
+          "quote": "input_match: 'ship ready --pr'"
+        },
+        {
+          "index": 14,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "rejected",
+          "evidence": "Verifier ran lint (ok), npm test (212/212) and validate (passed) separately. The refuter's REFUTED rested only on being blocked from running the command, with no failure found; the orchestrator ran the exact chain `npm run lint && npm test && npm run validate` in the worktree and it printed exit=0, which contradicts the refutation.",
+          "file": "package.json",
+          "line": 1,
+          "quote": "✔ Validation passed"
+        }
+      ]
+    }
+  ]
+}

@@ -58,7 +58,7 @@ A **kit** is the v2 pack format extended to carry a whole domain. v2 packs (pyth
 
 | `kit.yaml` key | What the core does with it |
 |---|---|
-| `producer` | The agent `/sir:do` spawns to do the work (`sir:implementer` for software, `sir-book:drafter` for books) and the paths it may write (enforced by the gate's confinement rules). |
+| `producer` | The agent `/sir:do` spawns to do the work (`sir:implementer` for software, `sir-book:drafter` for books) and the paths it may write (enforced by the gate's confinement rules). (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) |
 | `task_template`, `vocabulary` | Contract template, section names, and the AC-lint lists (vague words, anchors) — `lib/task.js` stops hardcoding code verbs. |
 | `checks`, `detect` | Default named checks and how `init` proposes them (software: stack detection, moved out of core `detect.js`). |
 | `gates` | What "done" means per level, e.g. `task: [checks: [...], verify, review: <profile>, steps: [...]]`, plus `group` (act) and `final` (manuscript) levels. The done-gate hook and `/sir:do` read this instead of assuming "tests pass". |
@@ -79,7 +79,7 @@ Most chapter criteria are judgments ("Mara refuses the offer and the reader know
 - **Tools compute:** `sir verify quote-check` confirms every quoted passage exists verbatim at the cited location. A fabricated or paraphrased quote is an automatic FAIL — the verifier cannot pass a criterion with evidence that isn't in the text.
 
 ### 4.4 Software kit extraction
-Everything code-specific moves from core into `plugins/sir/kits/software/`: stack detection, the code/security rosters, the `.regression` fix flow, the implementer framing, the trivial-change predicate, code-flavored AC vocabulary and policy rules. It stays **bundled with the core** (default kit when none is set), so v2 repos need no migration. A lint rule fails if a software literal appears in core code outside `kits/software/`.
+Everything code-specific moves from core into `plugins/sir/kits/software/`: stack detection, the code/security rosters, the `.regression` fix flow, the implementer framing (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.), the trivial-change predicate, code-flavored AC vocabulary and policy rules. It stays **bundled with the core** (default kit when none is set), so v2 repos need no migration. A lint rule fails if a software literal appears in core code outside `kits/software/`.
 
 ### 4.5 Implementation notes (where the build refined this spec)
 - **Policy baseline stays in the core.** The destructive/outward detectors (force-push, infra destroy, publish, global installs, network upload, secrets) protect the machine in any repo, so they remain core safety rules; only *domain* policy (e.g. the book's protected spec) comes from kits. The neutrality lint exempts `lib/policy.js` for that reason.

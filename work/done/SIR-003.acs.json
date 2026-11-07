@@ -1,0 +1,101 @@
+{
+  "task_id": "SIR-003",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "test/checks-baseline.test.js first test asserts pre_existing true when the check fails at base_commit and false (base.result pass) when it passes there, through the real CLI with --task; 8/8 tests pass.",
+          "file": "test/checks-baseline.test.js",
+          "line": 66,
+          "quote": "const passing = repo({ base: { status: '0\\n' }, head: { status: '1\\n' } });\n  r = cli(passing.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']);\n  [t] = r.json.results;\n  assert.equal(t.result, 'fail');\n  assert.equal(t.pre_existing, false);"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "baseline() removes the worktree in a finally (remove --force, rmSync, prune) on every path; tests assert no .sir/runs/ entry in `git worktree list --porcelain` and no directory after fail, pass, timeout and an uncreatable worktree.",
+          "file": "lib/checks.js",
+          "line": 106,
+          "quote": "  } finally {\n    gitIn(root, ['worktree', 'remove', '--force', wt]);\n    fs.rmSync(wt, { recursive: true, force: true });\n    gitIn(root, ['worktree', 'prune']);\n  }"
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "A cache hit keyed by base commit, name and command+setup returns cached: true before any worktree add; the test asserts cached true, no worktree directory, and that the base command did not run again.",
+          "file": "lib/checks.js",
+          "line": 83,
+          "quote": "if (c.base_commit === base && c.command === command && c.setup === setup && (c.result === 'pass' || c.result === 'fail')) {\n      return verdict({ result: c.result, cached: true, log: c.log });"
+        },
+        {
+          "index": 4,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Setup runs in the base worktree before the check; a non-pass setup yields base.result error so pre_existing is null, with base.setup.log recorded; without setup the check runs as-is. Covered by the setup test, which passes.",
+          "file": "lib/checks.js",
+          "line": 98,
+          "quote": "if (s.result !== 'pass') return verdict({ result: 'error', cached: false, log: null, error: 'checks.setup failed at the base commit', setup: setupInfo });"
+        },
+        {
+          "index": 5,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "namesFor() filters setup out of `all`; the test asserts no setup result and that the setup marker file is never created.",
+          "file": "bin/commands/checks.js",
+          "line": 13,
+          "quote": "return Object.keys(configuredOf(ctx)).filter((n) => n !== 'setup');"
+        },
+        {
+          "index": 6,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "The guard returns the plain result for a non-failing check, no --task, or no base_commit; the test asserts no pre_existing/base field, no extra base run and no baseline dir for all three cases.",
+          "file": "bin/commands/checks.js",
+          "line": 40,
+          "quote": "if (r.result !== 'fail' || !baseCommit || name === 'setup') return r;"
+        },
+        {
+          "index": 7,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "The run-state check entry carries pre_existing when present; `task state` prints the stored state; the test asserts test.pre_existing true and no flag on a passing lint.",
+          "file": "bin/commands/checks.js",
+          "line": 47,
+          "quote": "results.filter((r) => r.result !== 'skipped' && r.result !== 'error').forEach((r) => byName.set(r.name, { name: r.name, command: r.command, result: r.result, log: r.log, ...('pre_existing' in r ? { pre_existing: r.pre_existing } : {}) }));"
+        },
+        {
+          "index": 8,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Step 5 tells /sir:do to record a pre_existing: true failure, ask once and never start a repair attempt; Step 7 repeats it never counts as one; test/checks-baseline.test.js asserts both passages and passes.",
+          "file": "skills/do/SKILL.md",
+          "line": 46,
+          "quote": "A failure marked `pre_existing: true` also fails at the task's base commit, so the task did not cause it: record it (it stays in `sir task state <ID>`; name it in the receipt's `decisions`), checkpoint `awaiting-user` and ask the user once what to do, and never start a repair attempt for it."
+        },
+        {
+          "index": 9,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "rejected",
+          "evidence": "The refuter named no defect: it could not run the command (read-only hook) and so judged the evidence indirect. Orchestrator ran `npm run lint >/dev/null 2>&1 && npm test >/dev/null 2>&1; echo exit=$?` in the worktree on the final tree and got exit=0 (lint ok, 198/198 tests); `sir checks run all --task SIR-003` also reported test and lint pass.",
+          "file": "package.json",
+          "line": 1,
+          "quote": "ℹ tests 198\nℹ pass 198\nℹ fail 0"
+        }
+      ]
+    }
+  ]
+}
