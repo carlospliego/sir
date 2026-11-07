@@ -4,7 +4,7 @@ const gitinfo = require('../../lib/gitinfo');
 const repo = require('../../lib/repo');
 
 module.exports = ({ cmd, out, cwdOf }) => {
-  cmd('git preflight', 'Sync pre-flight: branch vs upstream, dirty files outside sir state (--no-fetch to skip fetch)', (args, flags) => {
+  cmd('git preflight', 'Sync pre-flight: branch vs upstream, tracked changes outside sir state (dirty_outside_sir) and untracked files outside it (untracked_outside_sir) (--no-fetch to skip fetch)', (args, flags) => {
     const cwd = cwdOf(flags);
     let workDir = 'work';
     try { workDir = work.context(cwd).config.paths.work; } catch { /* default */ }

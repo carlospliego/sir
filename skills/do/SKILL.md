@@ -32,7 +32,7 @@ Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbe
 `sir estimate <ID> --json '{"files": <survey file count>}'`. If `recommend_split` is true, propose 2–5 sequential sub-tasks (each with its own ACs) and ask once: split (recommended) or proceed. Splitting = `sir task add` per sub-task with `depends_on` chaining, then do the first.
 
 ## Step 4 — Sync & isolate
-1. `sir git preflight`. `behind` + `can_fast_forward` → `git pull --ff-only`. `diverged` or `fetch_failed` → warn and ask before continuing. `dirty_outside_sir` non-empty → ask: those changes will not be isolated.
+1. `sir git preflight`. `behind` + `can_fast_forward` → `git pull --ff-only`. `diverged` or `fetch_failed` → warn and ask before continuing. `dirty_outside_sir` non-empty → ask: those changes will not be isolated. Untracked files outside the task (`untracked_outside_sir`) are left alone without asking.
 2. Isolate: use the **EnterWorktree** tool with name `<id lowercased>` (if unavailable: `git worktree add .claude/worktrees/<id> -b sir/<id>` and use that path for every file operation).
 3. Checkpoint with the facts: `sir task state <ID> --json '{"step": "implementing", "worktree": "<abs path>", "branch": "<branch>", "base_commit": "<HEAD sha>"}'`.
 
