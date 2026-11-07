@@ -43,12 +43,14 @@ Do the work yourself, following the contract's Plan and Constraints and the surv
 
 Stay in scope: no adjacent changes; note them as follow-up tasks instead. If the contract turns out to be wrong or impossible, checkpoint `awaiting-user`, explain, and ask — do not quietly solve a different problem.
 Then run the checks: `sir checks run all --task <ID> --cwd <dir>` (`all` = every configured check). Read the trimmed `summary`; open the `log` path only for detail, and fix failures before verifying.
+A failure marked `pre_existing: true` also fails at the task's base commit, so the task did not cause it: record it (it stays in `sir task state <ID>`; name it in the receipt's `decisions`), checkpoint `awaiting-user` and ask the user once what to do, and never start a repair attempt for it. `pre_existing: null` means the base could not be checked — treat it as an ordinary failure.
 
 ## Step 6 — Verify independently
 Checkpoint `verifying` and follow [the AC verification procedure](../_shared/ac-verification.md) with `cwd` = the work directory.
 
 ## Step 7 — Repair loop (bounded)
 For each failing AC: checkpoint `repairing` with `"attempts": <n>`, fix exactly what the evidence names, re-run the checks, then re-verify **only the failing ACs** (`"partial": true`). The cap is `verify.repair_cap` (`sir config get verify.repair_cap`, default 3) attempts per item.
+A check failure with `pre_existing: true` never counts as a repair attempt (Step 5 covers it).
 When an item exhausts the cap → write the [exhaustion report](../_shared/exhaustion-report.md) and stop. UNCLEAR at any point → stop and ask.
 
 ## Step 8 — Receipt & mark done
