@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const task = require('../lib/task');
 const todo = require('../lib/todo');
-const { initRepo, cli } = require('./helpers');
+const { initRepo, cli, git } = require('./helpers');
 
 const contract = {
   title: 'Add health endpoint',
@@ -184,4 +184,89 @@ test('CLI: task drop removes an unstarted task (entry and contract), never a sta
   cli(dir, ['task', 'add', '--title', 'Highest one']);
   assert.equal(cli(dir, ['task', 'drop', 'DEMO-004', '--reason', 'duplicate']).code, 0);
   assert.equal(cli(dir, ['task', 'add', '--title', 'After a drop']).json.id, 'DEMO-005', 'a dropped id is never reused');
+});
+
+// ------------------------------------------------------------------ task commit (/sir:build)
+
+// A task worked in its own worktree, cut from the main checkout's HEAD, with a receipt of the given status.
+function workedTask(status = 'verified') {
+  const dir = initRepo({ 'src/a.js': 'exports.a = 1;\n' });
+  cli(dir, ['task', 'add', '--json', JSON.stringify(contract)]);
+  const base = git(dir, 'rev-parse', 'HEAD');
+  const wt = path.join(dir, '.claude/worktrees/demo-001');
+  git(dir, 'worktree', 'add', '-q', wt, '-b', 'worktree-demo-001', base);
+  cli(dir, ['task', 'state', 'DEMO-001', '--json', JSON.stringify({ step: 'verifying', worktree: wt, branch: 'worktree-demo-001', base_commit: base })]);
+  fs.writeFileSync(path.join(wt, 'src/a.js'), 'exports.a = 1;\nexports.health = () => ({ ok: true });\n');
+  fs.writeFileSync(path.join(wt, 'src/health.js'), 'module.exports = require("./a").health;\n');
+  fs.rmSync(path.join(wt, '.keep'));
+  // sir state inside the worktree is never part of the task's commit.
+  fs.mkdirSync(path.join(wt, 'work'), { recursive: true });
+  fs.writeFileSync(path.join(wt, 'work/scratch.md'), 'notes\n');
+  fs.mkdirSync(path.join(wt, '.sir'), { recursive: true });
+  fs.writeFileSync(path.join(wt, '.sir/lessons.md'), 'x\n');
+  const receipts = path.join(dir, '.sir/runs/receipts');
+  fs.mkdirSync(receipts, { recursive: true });
+  fs.writeFileSync(path.join(receipts, 'DEMO-001.json'), JSON.stringify({ task_id: 'DEMO-001', status }));
+  return { dir, wt, base };
+}
+
+test('CLI: task commit needs a verified receipt', () => {
+  const { dir, wt, base } = workedTask('failed');
+  const r = cli(dir, ['task', 'commit', 'DEMO-001', '--cwd', wt]);
+  assert.equal(r.code, 1, r.stdout);
+  assert.match(r.json.reason, /verified/);
+  assert.equal(git(wt, 'rev-parse', 'HEAD'), base, 'nothing committed');
+  assert.equal(cli(dir, ['task', 'commit']).code, 2, 'the id is required');
+});
+
+test('CLI: task commit commits every change but sir state as "<ID>: <title>", records the commit, and is idempotent', () => {
+  const { dir, wt, base } = workedTask();
+  const r = cli(dir, ['task', 'commit', 'DEMO-001', '--cwd', wt]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.committed, true);
+  const head = git(wt, 'rev-parse', 'HEAD');
+  assert.equal(r.json.commit, head);
+  assert.equal(r.json.branch, 'worktree-demo-001');
+  assert.equal(git(wt, 'rev-parse', 'HEAD~1'), base);
+  assert.equal(git(wt, 'log', '-1', '--format=%s'), 'DEMO-001: Add health endpoint');
+  assert.deepEqual(git(wt, 'diff-tree', '--no-commit-id', '--name-only', '-r', 'HEAD').split('\n').sort(), ['.keep', 'src/a.js', 'src/health.js'], 'modified, added and deleted files');
+  assert.deepEqual(r.json.left_out.sort(), ['.sir/lessons.md', 'work/scratch.md']);
+  assert.ok(fs.existsSync(path.join(wt, 'work/scratch.md')), 'sir state is left where it is');
+  assert.equal(cli(dir, ['task', 'state', 'DEMO-001']).json.commit, head, 'commit recorded in run state');
+  const again = cli(dir, ['task', 'commit', 'DEMO-001', '--cwd', wt]);
+  assert.equal(again.code, 0, again.stdout);
+  assert.equal(again.json.committed, false);
+  assert.equal(again.json.commit, head);
+  assert.equal(git(wt, 'rev-parse', 'HEAD'), head, 'no second commit');
+});
+
+test('CLI: task commit without --cwd uses the worktree in run state', () => {
+  const { dir, wt } = workedTask();
+  const r = cli(dir, ['task', 'commit', 'DEMO-001']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.commit, git(wt, 'rev-parse', 'HEAD'));
+  assert.equal(r.json.worktree, wt);
+});
+
+test('CLI: task commit never commits on the default branch (or a detached HEAD)', () => {
+  const { dir } = workedTask();
+  const head = git(dir, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(dir, 'src/a.js'), 'changed on main\n');
+  const r = cli(dir, ['task', 'commit', 'DEMO-001', '--cwd', dir]);
+  assert.equal(r.code, 1, r.stdout);
+  assert.match(r.json.reason, /default branch/);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+  git(dir, 'checkout', '-q', '--detach');
+  const d = cli(dir, ['task', 'commit', 'DEMO-001', '--cwd', dir]);
+  assert.equal(d.code, 1, d.stdout);
+  assert.match(d.json.reason, /detached/);
+});
+
+test('CLI: task commit with nothing to commit and no recorded commit is refused', () => {
+  const { dir, wt } = workedTask();
+  git(wt, 'checkout', '-q', '--', '.');
+  git(wt, 'clean', '-fdq', '-e', 'work', '-e', '.sir');
+  const r = cli(dir, ['task', 'commit', 'DEMO-001', '--cwd', wt]);
+  assert.equal(r.code, 1, r.stdout);
+  assert.match(r.json.reason, /nothing to commit/);
 });

@@ -1,0 +1,57 @@
+'use strict';
+// /sir:build: start, status, assume, mark, stop, resume, budget, integrate. Exit 0 ok, 1 refused or not ok,
+// 2 usage error.
+const build = require('../../lib/build');
+
+module.exports = ({ cmd, readInput, out, cwdOf }) => {
+  // One result: a usage error exits 2, a refusal 1, anything else 0.
+  const done = (r) => {
+    out(r);
+    if (r.usage) return 2;
+    return r.ok ? 0 : 1;
+  };
+  const usage = (text) => { out({ error: `usage: ${text}` }); return 2; };
+  const has = (v) => typeof v === 'string' && v.trim() !== '';
+
+  cmd('build start', 'Start or resume a build: build start <slug> --brief <path> (cuts build/<slug> from the main checkout HEAD and switches to it; refuses a non-kebab-case slug, a missing brief, tracked changes outside sir state, or the branch checked out in another worktree; with existing state, switches back and returns resumed: true, --brief not needed)', (args, flags) => {
+    if (!args[0]) return usage('build start <slug> --brief <path>');
+    return done(build.start(cwdOf(flags), args[0], { brief: flags.brief || null }));
+  });
+
+  cmd('build status', `Next stage of a build (read-only): build status <slug> → {next: ${build.NEXT.join('|')}, detail, plan, tasks[{id, step, commit, integrated}], review, budget, stopped, assumptions}`, (args, flags) => {
+    if (!args[0]) return usage('build status <slug>');
+    return done(build.status(cwdOf(flags), args[0]));
+  });
+
+  cmd('build assume', 'Record an assumption (a question the build answered itself with its recommendation): build assume <slug> --json <file> {stage, question, answer, why} → appends to work/specs/<slug>/assumptions.md, returns {count}', (args, flags) => {
+    if (!args[0] || flags.json === undefined) return usage('build assume <slug> --json <file>');
+    return done(build.assume(cwdOf(flags), args[0], readInput(flags)));
+  });
+
+  cmd('build mark', 'Record a finished stage: build mark <slug> fixed --json <file> {review_run, fixed[], filed[]} | build mark <slug> shipped --json <file> {pr, url}', (args, flags) => {
+    if (!args[0] || !['fixed', 'shipped'].includes(args[1]) || flags.json === undefined) return usage('build mark <slug> fixed|shipped --json <file>');
+    return done(build.mark(cwdOf(flags), args[0], args[1], readInput(flags)));
+  });
+
+  cmd('build stop', 'Stop a build at a stage boundary: build stop <slug> --reason "<text>" [--stage S] (status then reports next: stopped)', (args, flags) => {
+    if (!args[0] || !has(flags.reason)) return usage('build stop <slug> --reason "<text>" [--stage S]');
+    return done(build.stop(cwdOf(flags), args[0], { reason: flags.reason, stage: flags.stage || null }));
+  });
+
+  cmd('build resume', 'Clear a stopped build once the cause is addressed: build resume <slug> (idempotent)', (args, flags) => {
+    if (!args[0]) return usage('build resume <slug>');
+    return done(build.resume(cwdOf(flags), args[0]));
+  });
+
+  cmd('build budget', 'Budget used since the build started: build budget <slug> → {used: {tool_calls, tokens}, limits: {max_tool_calls, max_tokens}, exceeded, over[]}; counts .sir/runs/traces.jsonl (tool calls; per session the last Stop token total); subagent transcripts are not counted', (args, flags) => {
+    if (!args[0]) return usage('build budget <slug>');
+    const r = build.budget(cwdOf(flags), args[0]);
+    out(r);
+    return r.ok === false ? 1 : 0; // exceeded is reported, not an error
+  });
+
+  cmd('build integrate', 'Fast-forward the build branch to a committed task: build integrate <slug> <ID> (main checkout on build/<slug>; the task run state has a commit from sir task commit; idempotent; refuses with the git error when it cannot fast-forward)', (args, flags) => {
+    if (!args[0] || !args[1]) return usage('build integrate <slug> <ID>');
+    return done(build.integrate(cwdOf(flags), args[0], args[1]));
+  });
+};

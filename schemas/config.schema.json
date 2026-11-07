@@ -150,6 +150,55 @@
         }
       }
     },
+    "build": {
+      "type": "object",
+      "description": "/sir:build settings. version: the bump its ship makes (keep = --no-bump). fix_min: upheld review findings at this severity and above are fixed with /sir:fix --here; lower ones are filed as tasks. on_pre_existing: what a check that also fails at the base commit does (continue records an assumption; stop stops the build). budget: tool-call and token caps counted from .sir/runs/traces.jsonl since the build started (null = no limit); past one, the build stops at the next stage boundary.",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "enum": [
+            "keep",
+            "patch",
+            "minor",
+            "major"
+          ]
+        },
+        "fix_min": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "on_pre_existing": {
+          "enum": [
+            "continue",
+            "stop"
+          ]
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_tool_calls": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "max_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
     "effort": {
       "type": "object",
       "description": "Effort level per role (low | medium | high | xhigh | max), passed to each agent of that role at spawn; unset = the agent default. The session effort is set by Claude Code itself.",
