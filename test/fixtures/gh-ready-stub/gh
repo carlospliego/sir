@@ -13,6 +13,14 @@
 //   delay_ms  n → every `pr checks` call takes at least n ms (a slow poll)
 //   logs      {"<job or run id>": "log text"}; a missing id → run view fails
 //   threads   [{isResolved, path, line, author, body}]; threads_error true → api graphql fails
+// The REST endpoints lib/github.js reads first (`gh api repos/<o>/<r>/...`, used when origin is a github.com
+// URL) answer from the same scenario: pulls/<n> from `pr` (baseRefOid → base.sha), commits/<sha> from
+// `pr.commits`, commits/<head>/check-runs from `checks`/`checks_seq` (as check runs; a check with
+// `status: true` is a commit status instead, served by commits/<sha>/status), and
+// commits/<baseRefOid>/check-runs from:
+//   base_checks  [{name, bucket}] on the base commit; a string makes that call fail with it
+//   rest_error   "message" → every REST (non-graphql) `api` call fails with this error, so github.js falls
+//             back to `gh pr`
 // Calls are appended to "<scenario>.calls" (one JSON argv per line) so tests can count polls.
 const fs = require('fs');
 
@@ -31,8 +39,70 @@ const print = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.str
 
 if (a === 'auth' && b === 'status') { print('Logged in to github.com (stub)\n'); process.exit(0); }
 
+const REST_PR = /^repos\/[^/]+\/[^/]+\/pulls\/(\d+)$/;
+const REST_RUNS = /^repos\/[^/]+\/[^/]+\/commits\/([^/?]+)\/check-runs(?:\?.*)?$/;
+const isView = (c) => (c[0] === 'pr' && c[1] === 'view') || (c[0] === 'api' && REST_PR.test(c[1] || ''));
+const headSha = sc.pr && sc.pr.headRefOid;
+const isChecks = (c) => (c[0] === 'pr' && c[1] === 'checks') || (c[0] === 'api' && (REST_RUNS.exec(c[1] || '') || [])[1] === headSha && headSha !== (sc.pr && sc.pr.baseRefOid));
+// The check list for this `pr checks` / head check-runs call (checks_seq advances per call).
+function headChecks() {
+  if (sc.delay_ms) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, sc.delay_ms);
+  if (sc.checks_error) fail(sc.checks_error);
+  const n = calls.filter(isChecks).length;
+  const list = sc.checks_seq ? sc.checks_seq[Math.min(n, sc.checks_seq.length) - 1] : sc.checks;
+  if (typeof list === 'string') fail(list);
+  return list || [];
+}
+const CONCLUSION = { pass: 'success', fail: 'failure', cancel: 'cancelled', skipping: 'skipped' };
+const toRun = (c) => (c.bucket === 'pending'
+  ? { name: c.name, status: 'in_progress', conclusion: null, details_url: c.link || null, html_url: null }
+  : { name: c.name, status: 'completed', conclusion: CONCLUSION[c.bucket] || 'failure', details_url: c.link || null, html_url: null });
+
+if (a === 'api' && b !== 'graphql') {
+  const ep = argv.slice(1).find((x) => !x.startsWith('-')) || '';
+  if (sc.rest_error) fail(sc.rest_error);
+  let m;
+  if ((m = REST_PR.exec(ep))) {
+    if ((sc.view_fail_calls || []).includes(calls.filter(isView).length)) fail('HTTP 502: Bad Gateway (https://api.github.com/repos)');
+    if (!sc.pr || String(sc.pr.number) !== m[1]) fail('gh: Not Found (HTTP 404)');
+    const p = sc.pr;
+    const mergeable = { MERGEABLE: true, CONFLICTING: false }[p.mergeable];
+    print({
+      number: p.number, html_url: p.url, state: p.state === 'MERGED' || p.state === 'CLOSED' ? 'closed' : 'open', merged: p.state === 'MERGED',
+      head: { sha: p.headRefOid, ref: p.headRefName }, base: { sha: p.baseRefOid || null, ref: p.baseRefName },
+      mergeable: mergeable === undefined ? null : mergeable, mergeable_state: String(p.mergeStateStatus || 'unknown').toLowerCase(), updated_at: p.updatedAt || null,
+    });
+    process.exit(0);
+  }
+  if ((m = REST_RUNS.exec(ep))) {
+    if (sc.pr && m[1] === sc.pr.baseRefOid && m[1] !== headSha) {
+      if (typeof sc.base_checks === 'string') fail(sc.base_checks);
+      const runs = (sc.base_checks || []).map(toRun);
+      print({ total_count: runs.length, check_runs: runs });
+      process.exit(0);
+    }
+    if (m[1] !== headSha) { print({ total_count: 0, check_runs: [] }); process.exit(0); }
+    const runs = headChecks().filter((c) => !c.status).map(toRun);
+    print({ total_count: runs.length, check_runs: runs });
+    process.exit(0);
+  }
+  if ((m = /^repos\/[^/]+\/[^/]+\/commits\/([^/?]+)\/status$/.exec(ep))) {
+    const list = m[1] === headSha ? (sc.checks_seq ? sc.checks_seq[Math.min(calls.filter(isChecks).length, sc.checks_seq.length) - 1] : sc.checks) : [];
+    const statuses = (Array.isArray(list) ? list : []).filter((c) => c.status).map((c) => ({ context: c.name, state: { pass: 'success', fail: 'failure', pending: 'pending' }[c.bucket] || 'error', target_url: c.link || null }));
+    print({ state: 'success', statuses });
+    process.exit(0);
+  }
+  if ((m = /^repos\/[^/]+\/[^/]+\/commits\/([^/?]+)$/.exec(ep))) {
+    const c = ((sc.pr && sc.pr.commits) || []).find((x) => x.oid === m[1]);
+    if (!c) fail('gh: No commit found for SHA (HTTP 422)');
+    print({ sha: c.oid, commit: { committer: { date: c.committedDate } } });
+    process.exit(0);
+  }
+  fail(`gh-ready-stub: unsupported api endpoint: ${ep}`);
+}
+
 if (a === 'pr' && b === 'view') {
-  const nv = calls.filter((c) => c[0] === 'pr' && c[1] === 'view').length;
+  const nv = calls.filter(isView).length;
   if ((sc.view_fail_calls || []).includes(nv)) fail('HTTP 502: Bad Gateway (https://api.github.com/graphql)');
   if (!sc.pr || String(sc.pr.number) !== String(argv[2])) fail(`GraphQL: Could not resolve to a PullRequest with the number of ${argv[2]}. (repository.pullRequest)`);
   const fields = (flag('--json') || '').split(',').filter(Boolean);
@@ -44,12 +114,8 @@ if (a === 'pr' && b === 'view') {
 
 if (a === 'pr' && b === 'checks') {
   if (!sc.pr || String(sc.pr.number) !== String(argv[2])) fail(`no pull requests found for "${argv[2]}"`);
-  if (sc.delay_ms) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, sc.delay_ms);
-  if (sc.checks_error) fail(sc.checks_error);
-  const n = calls.filter((c) => c[0] === 'pr' && c[1] === 'checks').length;
-  const list = sc.checks_seq ? sc.checks_seq[Math.min(n, sc.checks_seq.length) - 1] : sc.checks;
-  if (typeof list === 'string') fail(list);
-  if (!list || !list.length) fail(`no checks reported on the '${sc.pr.headRefName || 'branch'}' branch`);
+  const list = headChecks().map(({ status, ...c }) => c);
+  if (!list.length) fail(`no checks reported on the '${sc.pr.headRefName || 'branch'}' branch`);
   print(list);
   // Like gh: exit 8 while a check is pending, 1 when one failed.
   if (list.some((c) => c.bucket === 'pending')) process.exit(8);
