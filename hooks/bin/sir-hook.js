@@ -6,10 +6,11 @@
 //   node sir-hook.js <session-start|pre-tool|post-tool|post-tool-failure|stop|subagent-stop|pre-compact>
 // Every handler fails safe (errors go to stderr, nothing to stdout) except the policy gate on
 // pre-tool, which fails closed: unreadable input denies every call, and a gate error denies every
-// tool outside READ_TOOLS. SIR_POLICY=off turns both off.
-const fs = require('fs');
-const path = require('path');
+// tool outside READ_TOOLS. SIR_POLICY=off turns both off. Input on a stdin timeout
+// (SIR_HOOK_STDIN_MS) counts as unreadable for the gate, but other events still get the buffered
+// payload. Fail-closed denies are logged and built by _gate-log.js, the writer the gate uses.
 const { run } = require('./_io');
+const gateLog = require('./_gate-log');
 
 const HANDLERS = {
   'session-start': ['./state-spine', './trace'],
@@ -28,21 +29,11 @@ function readTools() {
   try { return require('../../lib/policy').READ_TOOLS || new Set(['Read', 'Grep', 'Glob', 'LS']); } catch { return new Set(['Read', 'Grep', 'Glob', 'LS']); }
 }
 
-function deny(reason) {
-  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
-}
-
+// A fail-closed deny, logged like every gate decision. It holds in every policy mode.
 function logGateError(input, kind, message) {
-  try {
-    const sirRoot = require('../../lib/repo').findSirRoot((input && input.cwd) || process.cwd());
-    if (!sirRoot) return;
-    const dir = path.join(sirRoot, '.sir', 'runs');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(path.join(dir, 'policy-decisions.jsonl'), JSON.stringify({
-      ts: new Date().toISOString(), session: input.session_id || null, agent_type: input.agent_type || null,
-      tool: input.tool_name || null, class: 'gate-error', rule: kind, decision: 'deny', message: String(message).slice(0, 300),
-    }) + '\n');
-  } catch { /* logging must never block */ }
+  gateLog.logDecision(gateLog.sirRootFor(input), input, {
+    class: 'gate-error', rule: kind, decision: 'deny', would_decision: 'deny', mode: 'any', policy_version: null, message,
+  });
 }
 
 function dispatch(event, input, meta) {
@@ -54,7 +45,7 @@ function dispatch(event, input, meta) {
     const kind = (meta && meta.inputError) || (typeof input.tool_name === 'string' && input.tool_name ? null : 'no-tool-name');
     if (kind) {
       logGateError(input, kind, 'hook input could not be read');
-      return deny(`Blocked by sir (hook input could not be read: ${kind}): the tool is unknown, so every call is denied.${BYPASS}`);
+      return gateLog.deny(`Blocked by sir (hook input could not be read: ${kind}): the call cannot be checked, so every call is denied.${BYPASS}`);
     }
   }
   let output = null;
@@ -68,7 +59,7 @@ function dispatch(event, input, meta) {
       // Only the policy gate fails closed; every other handler fails safe and the rest still run.
       if (closed && n === GATE && !readTools().has(input.tool_name)) {
         logGateError(input, 'gate-threw', message);
-        return deny(`Blocked by sir (gate error): ${message}. The sir policy gate failed, so this call was not checked.${BYPASS}`);
+        return gateLog.deny(`Blocked by sir (gate error): ${message}. The sir policy gate failed, so this call was not checked.${BYPASS}`);
       }
     }
   }
