@@ -217,7 +217,14 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     out({ active: work.getActive(ctx) });
   });
 
-  cmd('task state', 'Get/set run checkpoint: task state <ID> [--json {step, worktree, branch, base_commit, attempts}]', (args, flags) => {
+  cmd('task commit', 'Commit a verified task in its worktree (build mode): task commit <ID> [--cwd <worktree>] (default: the worktree in run state); stages every change except sir state (work/, .sir/, .claude/worktrees/), commits "<ID>: <title>", records commit in run state; never on the default branch; idempotent', (args, flags) => {
+    if (!args[0]) { out({ error: 'usage: task commit <ID> [--cwd <worktree>]' }); return 2; }
+    const r = require('../../lib/build').commitTask(cwdOf(flags), args[0], { where: flags.cwd ? cwdOf(flags) : null });
+    out(r);
+    return r.ok ? 0 : 1;
+  });
+
+  cmd('task state','Get/set run checkpoint: task state <ID> [--json {step, worktree, branch, base_commit, attempts}]', (args, flags) => {
     const ctx = ctxOf(flags);
     const patch = readInput(flags);
     out(patch ? work.setRunState(ctx, args[0], patch) : work.getRunState(ctx, args[0]));

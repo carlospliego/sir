@@ -39,3 +39,11 @@ With `--here`, skip this step (no per-finding PR): report each finding's commit 
 - **Only validated findings** (`upheld`) are fixed; never invent a fix for something the review did not uphold.
 - **Never skip the red→green proof**; never commit on the default branch; never force-push.
 - **One finding per branch and PR**; with `--here`, one finding per commit on the current branch.
+
+## Build mode
+When [/sir:build](../build/SKILL.md) runs this stage, it runs as `code <run_id> --here --min <fix_min>`: `<run_id>` is `review.run_id` from `sir build status`, and `<fix_min>` comes from `sir config get build.fix_min` (default `medium`). Never ask the user anything. These override the named steps; the rest runs as written.
+- **Step 1:** none at `fix_min` or above is not a stop: go on to filing.
+- **Step 3:** apply each proposal without asking.
+- **Step 4:** a proposal that fails (`failed_at`, including its red→green proof) is never forced. At critical or high it stops the build: `sir build stop <slug> --reason "<finding id>: fix failed at <failed_at>" --stage fix`. Below that, file it as a task (next item) and record an assumption: write `{"stage": "fix", "question", "answer", "why"}` to `.sir/runs/input/assume-<n>.json` and run `sir build assume <slug> --json .sir/runs/input/assume-<n>.json`.
+- **Filing:** each upheld finding below `fix_min` (`sir review findings code <run_id> --min info` lists them all), and each failed fix below high, becomes a task with a draft contract: write `{"title", "goal", "inputs" (file:line, the finding id), "acceptance_criteria": [at least one falsifiable criterion]}` to `.sir/runs/input/filed-<n>.json` with the Write tool and run `sir task add --json .sir/runs/input/filed-<n>.json`.
+- **Then** write `{"review_run": "<run_id>", "fixed": [<finding ids committed>], "filed": [<task ids filed>]}` to `.sir/runs/input/fixed.json` and run `sir build mark <slug> fixed --json .sir/runs/input/fixed.json`, also when both lists are empty. Return to the build loop.

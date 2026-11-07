@@ -65,24 +65,116 @@ function ruleMatches(rule, command) {
   return re.test(command);
 }
 
+// The git/gh/sir commands in `body`'s code spans that none of `rules` allows (`skip` = patterns left out).
+function uncovered(label, rules, body, skip = []) {
+  const misses = [];
+  for (const span of codeSpans(body)) {
+    for (const line of span.split('\n')) {
+      const m = /^((?:git|gh|sir) [^<>|]*?)(?:\s*<|\s*$|\s*\|)/.exec(line.trim());
+      if (!m) continue;
+      let cmd = m[1].trim();
+      if (!cmd || cmd.includes('<sir.js>')) continue;
+      if (cmd.startsWith('sir ')) cmd = `node "/plugin/bin/sir.js" ${cmd.slice(4)}`;
+      if (skip.some((re) => re.test(cmd))) continue;
+      if (!rules.some((r) => ruleMatches(r, `${cmd} x`) || ruleMatches(r, cmd))) misses.push(`${label}: ${m[1].trim()}`);
+    }
+  }
+  return misses;
+}
+
 test('contract: every command a skill tells Claude to run is covered by its allowed-tools', () => {
   const misses = [];
   for (const s of SKILLS) {
     const { data, body } = skill(s);
-    const rules = toolsOf(data).filter((t) => t.startsWith('Bash('));
-    for (const span of codeSpans(body)) {
-      for (const line of span.split('\n')) {
-        const m = /^((?:git|gh|sir) [^<>|]*?)(?:\s*<|\s*$|\s*\|)/.exec(line.trim());
-        if (!m) continue;
-        let cmd = m[1].trim();
-        if (!cmd || cmd.includes('<sir.js>')) continue;
-        if (cmd.startsWith('sir ')) cmd = `node "/plugin/bin/sir.js" ${cmd.slice(4)}`;
-        if ((ASKED_ON_PURPOSE[s] || []).some((re) => re.test(cmd))) continue;
-        if (!rules.some((r) => ruleMatches(r, `${cmd} x`) || ruleMatches(r, cmd))) misses.push(`${s}: ${m[1].trim()}`);
-      }
-    }
+    misses.push(...uncovered(s, toolsOf(data).filter((t) => t.startsWith('Bash(')), body, ASKED_ON_PURPOSE[s]));
   }
   assert.deepEqual(misses, [], 'these commands would stop for a permission prompt (or the auto-mode classifier)');
+});
+
+// /sir:build runs plan, do, review, fix and ship in its own turn (it reads each SKILL.md and follows it with
+// that skill's `## Build mode` section), so its allowed-tools are the ones that apply to every command they run.
+const BUILD_STAGES = ['plan', 'do', 'review', 'fix', 'ship'];
+// Commands of a stage skill that its build mode never runs: /sir:fix runs with --here, which skips the fix
+// branches (`git switch`) and the per-finding PRs (`gh pr create`).
+const BUILD_SKIPS = { fix: [/^git switch\b/, /^gh pr create\b/] };
+const sectionOf = (body, heading) => {
+  const i = body.indexOf(`\n${heading}\n`);
+  if (i < 0) return null;
+  const rest = body.slice(i + heading.length + 2);
+  const j = rest.search(/^## /m);
+  return j < 0 ? rest : rest.slice(0, j);
+};
+
+test('contract: skills/build/SKILL.md names every next value that lib/build.js can return, once each', () => {
+  const { NEXT } = require('../../lib/build');
+  const loop = sectionOf(skill('build').body, '## Step 2 — The loop');
+  assert.ok(loop, 'skills/build/SKILL.md has a "## Step 2 — The loop" section');
+  const named = [...loop.matchAll(/^- `([a-z]+)`/gm)].map((m) => m[1]);
+  assert.deepEqual([...named].sort(), [...NEXT].sort(), 'one bullet per `next` value, and no others');
+  // Each stage that is a skill is run through that skill's build mode.
+  for (const s of BUILD_STAGES) {
+    const line = loop.split('\n').find((l) => l.startsWith(`- \`${s}\``));
+    assert.match(line, new RegExp(`\\[/sir:${s}\\]\\(\\.\\./${s}/SKILL\\.md#build-mode\\)`), `next=${s} follows /sir:${s}'s build mode`);
+  }
+  assert.match(loop.split('\n').find((l) => l.startsWith('- `ready`')), /\[\/sir:ship\]\(\.\.\/ship\/SKILL\.md#build-mode\)/, 'next=ready runs the ship ready/repair loop');
+});
+
+test('contract: the skills with a ## Build mode section are exactly the stages /sir:build names', () => {
+  const withMode = SKILLS.filter((s) => sectionOf(skill(s).body, '## Build mode') !== null).sort();
+  assert.deepEqual(withMode, [...BUILD_STAGES].sort());
+  const body = skill('build').body;
+  for (const s of withMode) assert.ok(body.includes(`](../${s}/SKILL.md#build-mode)`), `skills/build/SKILL.md links /sir:${s}'s build mode`);
+  assert.ok(body.includes('${CLAUDE_PLUGIN_ROOT}/skills/<stage>/SKILL.md'), 'and says where to read each stage skill');
+});
+
+test("contract: /sir:build's allowed-tools cover every command its stages run in build mode", () => {
+  const { data, body } = skill('build');
+  const rules = toolsOf(data).filter((t) => t.startsWith('Bash('));
+  const misses = uncovered('build', rules, body);
+  for (const s of BUILD_STAGES) misses.push(...uncovered(`build → ${s}`, rules, skill(s).body, BUILD_SKIPS[s]));
+  assert.deepEqual(misses, [], 'these commands would stop a build for a permission prompt (or the auto-mode classifier)');
+  assert.equal(data['disable-model-invocation'], true, '/sir:build pushes, so only a person starts it');
+  assert.ok(data['argument-hint'], 'it has an argument hint');
+});
+
+test('contract: every sir build command and sir task commit is named by a skill (and the CLI-reference contract checks them)', () => {
+  const cmds = [...cliCommands()].filter((c) => c.startsWith('build '));
+  assert.deepEqual(cmds.sort(), ['build assume', 'build budget', 'build integrate', 'build mark', 'build resume', 'build start', 'build status', 'build stop']);
+  const text = [...walk('skills', '.md')].map((f) => codeSpans(read(f)).join('\n')).join('\n');
+  for (const c of [...cmds, 'task commit']) assert.match(text, new RegExp(`(^|[\\s("])sir ${c}\\b`, 'm'), `no skill runs sir ${c}`);
+  assert.ok(cliCommands().has('task commit'));
+});
+
+test('contract: each build mode makes the overrides the spec names', () => {
+  const mode = (s) => sectionOf(skill(s).body, '## Build mode') || '';
+  const want = {
+    plan: [/one numbered list/, /once/, /`sir build assume <slug> --json [^`]+`/, /`sir plan approve <slug> spec`/, /`sir plan approve <slug> plan`/, /`sir plan import <slug>`/],
+    do: [/`sir build assume <slug> --json [^`]+`/, /`sir build stop <slug> --reason "[^"]+"[^`]*`/, /`sir task commit <ID> --cwd <worktree>`/, /\*\*ExitWorktree\*\* with `keep`/, /`sir build integrate <slug> <ID>`/, /on_pre_existing/, /exhaustion report/, /[Dd]o not wait/],
+    review: [/`\/sir:review code --yes`/, /only_untracked/, /`sir build stop <slug>/],
+    fix: [/--here --min <fix_min>/, /`sir config get build\.fix_min`/, /without asking/, /`sir task add --json [^`]+`/, /draft contract/, /`sir build mark <slug> fixed --json [^`]+`/, /`sir build stop <slug>/],
+    ship: [/`build\.version`/, /`--no-bump`/, /`suggested_message`/, /`git push -u origin <B>`/, /`sir ship pr /, /`sir build mark <slug> shipped --json [^`]+`/, /`sir build stop <slug>/],
+  };
+  const missing = [];
+  for (const [s, res] of Object.entries(want)) for (const re of res) if (!re.test(mode(s))) missing.push(`${s}: ${re}`);
+  assert.deepEqual(missing, []);
+  // Only plan asks: the build's one question round. No other build mode asks the user anything.
+  for (const s of BUILD_STAGES.filter((x) => x !== 'plan')) assert.match(mode(s), /[Nn]ever ask/, `${s}'s build mode never asks`);
+});
+
+test('contract: /sir:build lists the stop conditions, each with how it stops the build', () => {
+  const stops = sectionOf(skill('build').body, '## Stop conditions');
+  assert.ok(stops, 'skills/build/SKILL.md has a "## Stop conditions" section');
+  assert.match(stops, /`sir build stop <slug> --reason "<text>" --stage <stage>`/, 'says the command a stage stops the build with');
+  const bullets = stops.split('\n').filter((l) => l.startsWith('- '));
+  for (const re of [/no recommendation/, /repair cap/, /contract/, /pre_existing/, /proof/, /budget/, /policy deny/]) {
+    const b = bullets.find((l) => re.test(l));
+    assert.ok(b, `a stop condition matching ${re}`);
+    // The budget is the one stop status reports itself; every other names the stage that runs sir build stop.
+    assert.match(b, re.source === 'budget' ? /`sir build status` reports `stopped`/ : /`--stage [a-z<]/, `${re}: says how the build stops`);
+  }
+  const body = skill('build').body;
+  assert.match(body, /`sir build resume <slug>`/, 'a stopped build is resumed with sir build resume');
+  assert.match(body, /`sir build start <slug> --brief <path>`/);
 });
 
 test('contract: the CLI rule matches how skills actually invoke the CLI', () => {

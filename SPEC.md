@@ -351,3 +351,23 @@ Order rationale: M1–M2 deliver the core loop (useful alone at L2); M3 makes it
 3. **GitHub only** for the forge.
 4. Permission gate & policy (§7.2): start in **warn**; **block** reads of `.env`/keys; **allow `git push` during `ship`** (feature branches only); **allow download-only `curl`/`wget`**; **block** commits (and pushes) on the default branch.
 5. `estimate`, multi-repo `sync`, `playbook-assistant`, `prompt-improver` — **dropped**, confirmed.
+
+## 14. `/sir:build` state and CLI (2026-11-07)
+
+Design: `work/specs/sir-build/spec.md` (issue #18). `/sir:build <brief>` is a thin conductor. It runs plan, do, review, fix and ship in build mode, and reads the next stage from files sir already writes. It has no state machine of its own.
+
+- **Branch model.** `sir build start <slug> --brief <path>` moves the main checkout to `build/<slug>`, cut from its HEAD. Each task gets its own worktree cut from that branch. `sir task commit <ID> --cwd <worktree>` commits the verified task (`<ID>: <title>`, sir state left out) and records `commit` in run state. `sir build integrate <slug> <ID>` then fast-forwards the build branch to that commit (`git merge --ff-only`). Review, `fix --here` and ship run on the build branch, where `ship prepare` finds every task branch already merged. The PR head is `build/<slug>`.
+- **State.** `.sir/runs/build/<slug>/state.json` is never committed: `{slug, brief, branch, base, started, integrated[], fixed: {review_run, fixed[], filed[]} | null, shipped: {pr, url} | null, stopped: {reason, stage, at} | null}`. `work/specs/<slug>/assumptions.md` is committed. It holds one `## A-n · <stage>` entry per question the build answered itself, with its question, answer and why, and the PR body lists these under `## Assumptions`.
+- **`sir build status <slug>`** is read-only. `next` is the first of these that applies:
+  - `stopped`: stopped is set, or the budget is exceeded (the budget case is reported, never written);
+  - `plan`: `plan status` is not done;
+  - `do`: a task of the feature does not yet have its commit on the build branch. `detail` names the first such task, in dependency order, whose dependencies are integrated;
+  - `review`: there is no finished `code` review whose head is reachable from the build branch but not from the default branch;
+  - `fix`: `fixed.review_run` is not that run's id;
+  - `ship`: shipped is not set;
+  - `ready`: the last saved `sir ship ready` exit for the branch is missing or not 0;
+  - `done`.
+- **Other commands.** `assume`, `mark fixed|shipped`, `stop --reason [--stage]`, `resume`, `budget` (tool calls and per-session token totals in `.sir/runs/traces.jsonl` since `started`; subagent transcripts are not counted) and `integrate`. Exit codes: 0 ok, 1 refused, 2 usage.
+- **Config.** `build.version` (`keep` = `--no-bump`), `build.fix_min` (default `medium`), `build.on_pre_existing` (`continue` | `stop`), and `build.budget.max_tool_calls` / `max_tokens` (null = no limit).
+- **Skill.** `skills/build/SKILL.md` (`disable-model-invocation: true`) starts or resumes the build, then loops: `sir build status` → the stage's skill, followed with its `## Build mode` section (plan, do, review, fix, ship) → status again, until `done` or `stopped`. Plan's build mode holds the build's one question round; the others never ask. Do commits each task (`sir task commit`, ExitWorktree `keep`, `sir build integrate`), fix runs `--here --min <build.fix_min>` and files the rest as tasks, ship takes no approvals. A stage that hits a stop condition runs `sir build stop`; `/sir:build <slug>` later runs `sir build resume`.
+- **Checks.** `test/build.test.js`; the `task commit` cases in `test/task.test.js`; and `test/e2e/build-lifecycle.test.js`, which drives one build through the real CLI and hooks and asserts each `next` in order, plus the assumptions in the PR body. `test/e2e/contracts.test.js` checks that the build skill names every `next` value, that the skills with a build mode are exactly the five it names and make the overrides above, that it lists the stop conditions, and that its `allowed-tools` cover every command its stages run. The live case `evals-live/hands-off-build/` (`npm run e2e:build`, not in `pr-check`) runs a build in auto mode against a local bare origin and a gh stub; `test/live-build-case.test.js` checks its wiring and graders without a session.

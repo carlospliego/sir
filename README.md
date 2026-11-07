@@ -29,6 +29,7 @@ Or for one session from a checkout: `claude --plugin-dir /path/to/sir`. Then, in
 | Review | `/sir:review [code\|security\|spec\|plan]` | Pre-pass linters/scanners → parallel read-only specialists → validators uphold or reject every finding against a proof standard → validated report + re-review ledger. |
 | Fix | `/sir:fix` | Validated findings → fix-author proposal → regression test proven red→green → commit on a fix branch → PR on approval. |
 | Ship | `/sir:ship` | Ship branch (never the default), merge task worktrees, archive tasks, changelog + version, approved commit, from-disk verify, push, PR with evidence, shipped predicates. |
+| Build | `/sir:build <brief>` | Hands-off, from a brief to a green PR: one question round, then plan → do (each task committed onto `build/<slug>`) → review → fix → ship. Assumptions it made are listed in the PR. Optional budget. |
 | Measure | `/sir:metrics` | Paired speed/quality KPIs (first-pass verification, repairs, cycle time, cost per accepted change, review precision, repeat incidents, policy friction) computed from sir's own records. |
 | Improve | `/sir:retro` | Mine policy decisions, traces, verification history and reviews → one approved fix per recurring failure (test, rule, lesson, description). |
 
@@ -48,6 +49,8 @@ flowchart LR
     DO --> REVIEW["/sir:review code|security|spec|plan"]
     REVIEW --> FIX["/sir:fix<br/>patch + regression test → fix branch → PR"]
     DO --> SHIP["/sir:ship<br/>ship branch, merge worktrees, changelog, PR"]
+    U --> BUILD["/sir:build brief<br/>hands-off: plan → do → review → fix → ship"]
+    BUILD -.->|build mode| PLAN & DO & REVIEW & FIX & SHIP
     FIX --> GH[(GitHub PR)]
     SHIP --> GH
     STATE[(".sir/runs/<br/>traces, receipts, verdicts,<br/>review ledgers, policy log")] --> METRICS["/sir:metrics<br/>paired speed/quality KPIs"]
@@ -68,7 +71,7 @@ flowchart LR
     FIX -.-> FA
 
     CLI["bin/sir.js: deterministic CLI<br/>checks, task, verify, receipt, git, ship, …"]
-    DO & VERIFY & REVIEW & FIX & SHIP & PLAN & TASK & INIT -->|"node sir.js …"| CLI
+    DO & VERIFY & REVIEW & FIX & SHIP & PLAN & TASK & INIT & BUILD -->|"node sir.js …"| CLI
     CLI --> STATE
     CLI --> CONTRACTS
 ```
@@ -150,6 +153,7 @@ npm run e2e -- <case> [<case>...] [--runs N --json out.json]   # real headless s
 node scripts/eval-report.js --from-e2e out.json   # pass rate / mean score vs evals/baseline.json; exit 1 on regression
 node scripts/e2e.js ship-github-live              # LIVE: real push + PR to your private sandbox repo (evals-live/)
 npm run e2e:hands-off # LIVE: plan → do in auto mode with only the permissions sir's skills grant
+npm run e2e:build    # LIVE: /sir:build from a brief to a green PR in auto mode (local origin, gh stub; not in pr-check)
 npm run pr-check     # before opening a PR: everything CI runs + the live hands-off case (--no-live to skip)
 npm run bench        # hook latency budgets (gate p95 ≤ 60 ms, post-tool p95 ≤ 50 ms)
 npm run eval         # claude plugin eval (sandboxed; git-dependent cases need Linux)

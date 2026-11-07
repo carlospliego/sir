@@ -73,8 +73,20 @@ Next: /sir:review (optional) → /sir:ship
 Then **wait**.
 
 ## Guardrails
-- **Never push, stash, or merge**, and never commit — that is `/sir:ship`.
+- **Never push, stash, or merge**, and never commit — that is `/sir:ship` (in build mode, `sir task commit` and `sir build integrate` do both for the task).
 - **Never judge your own work**: never check an AC box by hand, never add `enumerate:` lines, never skip verification.
 - **Never exceed the repair cap**; never report a task done without `all_pass: true` from `sir verify record`.
 - **Never edit outside the task's scope** — file each follow-up with a draft contract so `/sir:do next` can pick it up: write `{"title", "goal", "inputs" (where you saw it), "acceptance_criteria": [at least one falsifiable acceptance criterion]}` to `.sir/runs/input/followup-<n>.json` and run `sir task add --json .sir/runs/input/followup-<n>.json`; fix any lint errors it reports (never `--force`). Name the new ids in the hand-off.
 - **Checkpoint before asking the user anything** (`awaiting-user`) and before every step.
+
+## Build mode
+When [/sir:build](../build/SKILL.md) runs this stage, the task id is given (`detail` from `sir build status`). Never ask the user anything and never wait. These override the named steps; the rest runs as written.
+- **Every step runs, however small the task.** Build mode changes how questions are answered, never which steps run: the Step 2 survey spawns its `sir:surveyor` agent, and Step 4 enters the worktree with the **EnterWorktree** tool (`path`). Working in it with `cd` or `--cwd` is only for when EnterWorktree does not exist in this session; choosing it to save time is skipping a step.
+- **Recommendations are answers.** Wherever a step would ask (Step 0 resume → resume; Step 1 warnings → proceed; Step 2 questions; Step 3 size check → proceed), take the recommended answer and record it: write `{"stage": "do", "question", "answer", "why"}` to `.sir/runs/input/assume-<n>.json` (inside the current worktree in a worktree session) and run `sir build assume <slug> --json .sir/runs/input/assume-<n>.json`. Still record Step 2 answers in the contract.
+- **Stopping the build** from this stage: checkpoint `blocked` with the reason as `note`, `sir task release <ID> --session ${CLAUDE_SESSION_ID}`, leave a worktree session with **ExitWorktree** with `keep`, then `sir build stop <slug> --reason "<ID>: <reason>" --stage do` and return to the build loop.
+- **No recommendation → stop the build.** A question with no sensible recommendation (reason: the question); a contract that fails `sir task validate` (Step 1) or turns out wrong or impossible (Step 5; reason: `contract wrong: <why>`).
+- **Step 4:** the build branch has no upstream yet, so there is nothing to pull. `dirty_outside_sir` non-empty stops the build.
+- **Step 5:** a `pre_existing: true` failure follows `build.on_pre_existing` (`sir config get build.on_pre_existing`): `continue` records it as an assumption and goes on; `stop` stops the build.
+- **Step 7:** when an item exhausts the cap, write the exhaustion report, then stop the build instead of asking (reason: `AC<n> exhausted`). UNCLEAR stops the build the same way.
+- **Step 8** (only with `all_pass: true`): after the receipt (item 1), run `sir task commit <ID> --cwd <worktree>`: it commits the task's changes, everything but sir state, as `<ID>: <title>` on its worktree branch; never commit with git yourself. After item 3 (leave the worktree with **ExitWorktree** with `keep`), back in the main checkout, run `sir build integrate <slug> <ID>`: it fast-forwards `build/<slug>` to that commit. A refusal stops the build with its reason.
+- **Step 9:** print the hand-off, do not wait, and return to the build loop.
