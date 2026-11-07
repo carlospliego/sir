@@ -276,7 +276,9 @@ test('zsh: a multi-word variable used as the command is denied in every mode (zs
 });
 
 test('parser stress: wrapped and nested destructive/protected commands keep their class and never throw', () => {
-  const payloads = ['git push --force', 'rm -rf src', 'cat .env'];
+  // Each payload's own class: a wrapper must neither hide it nor turn it into the other one.
+  const expected = { 'git push --force': 'destructive', 'rm -rf src': 'destructive', 'cat .env': 'protected' };
+  const payloads = Object.keys(expected);
   const wrappers = {
     'bash -c nested 2 deep': (p) => `bash -c "bash -c '${p}'"`,
     'bash -c nested 3 deep': (p) => `bash -c "bash -c \\"bash -c '${p}'\\""`,
@@ -292,6 +294,6 @@ test('parser stress: wrapped and nested destructive/protected commands keep thei
   for (const { payload, form, cmd } of cases) {
     let r;
     assert.doesNotThrow(() => { r = hitsFor(cmd).r; }, `${form} / ${payload} threw: ${JSON.stringify(cmd)}`);
-    assert.ok(['destructive', 'protected'].includes(r.class), `${form} / ${payload}: ${JSON.stringify(cmd)} → ${r.class} (${r.rule})`);
+    assert.equal(r.class, expected[payload], `${form} / ${payload}: ${JSON.stringify(cmd)} → ${r.class} (${r.rule})`);
   }
 });

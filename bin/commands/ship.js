@@ -6,13 +6,14 @@ const journal = require('../../lib/journal');
 const repo = require('../../lib/repo');
 
 module.exports = ({ cmd, readInput, out, cwdOf }) => {
-  cmd('ship plan', 'What would ship: done tasks, receipts, worktrees, branch, version, blockers (--bump patch|minor|major, --branch B)', (args, flags) => {
-    const r = ship.plan(cwdOf(flags), { bumpKind: flags.bump || 'patch', branch: flags.branch || null });
+  cmd('ship plan', 'What would ship: done tasks, receipts, worktrees, branch, version, blockers (--bump patch|minor|major | --no-bump to keep the current version, --branch B)', (args, flags) => {
+    const r = ship.plan(cwdOf(flags), { bumpKind: flags.bump || 'patch', branch: flags.branch || null, noBump: !!flags['no-bump'] });
     out(r);
     return r.ok ? 0 : 1;
   });
-  cmd('ship prepare', 'Create the ship branch, merge task worktrees (--no-ff), archive tasks, changelog + version, stage by path', (args, flags) => {
-    const r = ship.prepare(cwdOf(flags), { branch: flags.branch || null, version: flags.version || null, bumpKind: flags.bump || 'patch' });
+  cmd('ship prepare', 'Create the ship branch, merge task worktrees (--no-ff), archive tasks, changelog + version, stage by path (--bump patch|minor|major | --version X | --no-bump to keep the current version, --branch B)', (args, flags) => {
+    if (flags['no-bump'] && flags.version) { out({ error: 'usage: ship prepare [--bump K | --version X | --no-bump] [--branch B]; --no-bump keeps the current version, so it cannot be combined with --version' }); return 2; }
+    const r = ship.prepare(cwdOf(flags), { branch: flags.branch || null, version: flags.version || null, bumpKind: flags.bump || 'patch', noBump: !!flags['no-bump'] });
     out(r);
     return r.ok ? 0 : 1;
   });
@@ -56,8 +57,15 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     const bad = interval.error || timeout.error;
     if (bad) { out({ error: bad }); return 2; }
     const r = ship.ready(cwdOf(flags), { pr: Number(flags.pr), wait: !!flags.wait, intervalSec: interval.value, timeoutSec: timeout.value });
+    ship.recordReady(cwdOf(flags), r); // read by `ship repair`
     out(r);
     return r.exit;
+  });
+  cmd('ship repair', 'Record one CI repair attempt before making it: ship repair --branch B [--status]; reads the last `ship ready` result and returns the checks to repair; exit 1 (nothing recorded) past verify.repair_cap, when every failing check is pre_existing: true, for any other reason (conflict, behind, ...), or for a ship ready result that is for another HEAD or already used; --status only reports the attempts; exit 2 usage error', (args, flags) => {
+    if (!flags.branch || flags.branch === true) { out({ error: 'usage: ship repair --branch B [--status]' }); return 2; }
+    const r = ship.repair(cwdOf(flags), { branch: flags.branch, record: !flags.status });
+    out(r);
+    return r.ok ? 0 : 1;
   });
   cmd('ship pr','Open the PR idempotently (reuses an existing PR for the branch): ship pr --branch B --base main --title T --body-file F [--draft]', (args, flags) => {
     const cwd = cwdOf(flags);

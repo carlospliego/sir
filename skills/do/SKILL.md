@@ -32,7 +32,7 @@ Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbe
 `sir estimate <ID> --json '{"files": <survey file count>}'`. If `recommend_split` is true, propose 2–5 sequential sub-tasks (each with its own ACs) and ask once: split (recommended) or proceed. Splitting = `sir task add` per sub-task with `depends_on` chaining, then do the first.
 
 ## Step 4 — Sync & isolate
-1. `sir git preflight`. `behind` + `can_fast_forward` → `git pull --ff-only`. `diverged` or `fetch_failed` → warn and ask before continuing. `dirty_outside_sir` non-empty → ask: those changes will not be isolated.
+1. `sir git preflight`. `behind` + `can_fast_forward` → `git pull --ff-only`. `diverged` or `fetch_failed` → warn and ask before continuing. `dirty_outside_sir` non-empty → ask: those changes will not be isolated. Untracked files outside the task (`untracked_outside_sir`) are left alone without asking.
 2. Isolate on an explicit base (EnterWorktree with a `name` branches from `origin/<default>`, not from the HEAD this task builds on). `<id>` = the task id lowercased.
    - Record the base first: `git rev-parse HEAD` in the main checkout → `<base>` (the full sha).
    - Create the worktree on it: `git worktree add .claude/worktrees/<id> -b worktree-<id> <base>`. If `.claude/worktrees/<id>` already exists from an earlier run of this task, keep it (never recreate or reset it) and take `<base>` from `run_state.base_commit`.
@@ -53,7 +53,7 @@ A failing check is re-run at the task's base commit. A failure marked `pre_exist
 Checkpoint `verifying` and follow [the AC verification procedure](../_shared/ac-verification.md) with `cwd` = the work directory.
 
 ## Step 7 — Repair loop (bounded)
-For each failing AC: checkpoint `repairing` with `"attempts": <n>`, fix exactly what the evidence names, re-run the checks, then re-verify **only the failing ACs** (`"partial": true`). The cap is `verify.repair_cap` (`sir config get verify.repair_cap`, default 3) attempts per item.
+Follow the [bounded repair procedure](../_shared/repair-loop.md) (cap, recording, pre-existing failures). Here an item is a failing AC: before each attempt checkpoint `repairing` with `"attempts": <n>`, then fix exactly what the evidence names, re-run the checks, and re-verify **only the failing ACs** (`"partial": true`).
 A check failure with `pre_existing: true` never counts as a repair attempt (Step 5 covers it).
 When an item exhausts the cap → write the [exhaustion report](../_shared/exhaustion-report.md) and stop. UNCLEAR at any point → stop and ask.
 

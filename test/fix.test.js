@@ -40,6 +40,15 @@ test('fix apply: red → green → suite → commit on a fix branch, never on ma
   assert.equal(git(dir, 'log', 'main', '-1', '--format=%s'), 'init', 'main untouched');
 });
 
+test('fix apply: an untracked file outside sir state does not block it and is never committed', () => {
+  const { dir, m, proposal } = setup();
+  fs.writeFileSync(path.join(dir, 'notes.md'), 'scratch\n');
+  const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify(proposal)]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.ok(!git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').includes('notes.md'));
+  assert.equal(fs.readFileSync(path.join(dir, 'notes.md'), 'utf8'), 'scratch\n');
+});
+
 test('fix apply: rejects a test that does not reproduce the finding, and leaves no trace', () => {
   const { dir, m, proposal, out, fid } = setup();
   fs.writeFileSync(path.join(out, `${fid}.regression`), `// sir-target: test/clamp.test.js\nrequire('node:test')('noop', () => {});\n`);

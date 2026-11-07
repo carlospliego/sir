@@ -48,7 +48,7 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     if (meta.empty) { out({ empty: true, reason: meta.reason, run_id: null, profile: meta.profile, scope: sc, specialists: [], cwd: meta.cwd }); return 0; }
     out({ run_id: meta.run_id, ...(meta.reused ? { reused: true } : {}), profile: meta.profile, scope: sc,
       lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief })), skipped: meta.skipped,
-      prepass: meta.prepass.map((p) => ({ name: p.name, available: p.available, relevant: p.relevant })), estimate: meta.estimate, known_root_issues: meta.known_root_issues, cwd: meta.cwd });
+      prepass: meta.prepass.map((p) => ({ name: p.name, available: p.available, relevant: p.relevant })), estimate: meta.estimate, known_root_issues: meta.known_root_issues, cwd: meta.cwd, branch: meta.branch, head: meta.head });
   });
 
   cmd('review profiles', 'Review profiles sir provides', () => {

@@ -237,3 +237,18 @@ test('/sir:review stops on an empty scope without spawning agents', () => {
   assert.match(step1, /stop without spawning (any )?agents/);
   assert.match(body, /only_untracked/);
 });
+
+test('review init records the branch and HEAD commit it reviewed in run.json; a run at another HEAD is not reused', () => {
+  const dir = initRepo({ 'src/a.js': 'exports.a = 1;\n' });
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'init');
+  git(dir, 'checkout', '-q', '-b', 'feat/x');
+  const a = cli(dir, ['review', 'init', 'code', '--all', '--full']).json;
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, '.sir', 'runs', 'review', 'code', a.run_id, 'run.json'), 'utf8'));
+  assert.equal(saved.branch, 'feat/x');
+  assert.equal(saved.head, git(dir, 'rev-parse', 'HEAD'));
+  fs.writeFileSync(path.join(dir, 'src/a.js'), 'exports.a = 2;\n');
+  git(dir, 'commit', '-qam', 'change');
+  const b = cli(dir, ['review', 'init', 'code', '--all', '--full']).json;
+  assert.notEqual(b.run_id, a.run_id, 'a review of another commit is another review');
+  assert.equal(b.head, git(dir, 'rev-parse', 'HEAD'));
+});
