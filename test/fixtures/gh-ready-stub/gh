@@ -6,7 +6,11 @@
 //   pr        {number, url, state, headRefOid, headRefName, mergeable, mergeStateStatus, baseRefName, updatedAt,
 //             commits: [{oid, committedDate}]}; only the fields present are returned; null → no such PR
 //   checks    [{name, state, bucket, link}]; [] or missing → "no checks reported" (exit 1, empty stdout)
-//   checks_seq  [[...], [...]]: one list per `pr checks` call (the last one repeats); overrides checks
+//   checks_seq  [[...], [...]]: one list per `pr checks` call (the last one repeats); overrides checks.
+//             A string entry makes that call fail with the string as its error (e.g. "HTTP 502: Bad Gateway")
+//   checks_error  "message" → every `pr checks` call fails with this error while `pr view` succeeds
+//   view_fail_calls  [n, ...]: these `pr view` calls (1-based) fail with "HTTP 502: Bad Gateway"
+//   delay_ms  n → every `pr checks` call takes at least n ms (a slow poll)
 //   logs      {"<job or run id>": "log text"}; a missing id → run view fails
 //   threads   [{isResolved, path, line, author, body}]; threads_error true → api graphql fails
 // Calls are appended to "<scenario>.calls" (one JSON argv per line) so tests can count polls.
@@ -28,6 +32,8 @@ const print = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.str
 if (a === 'auth' && b === 'status') { print('Logged in to github.com (stub)\n'); process.exit(0); }
 
 if (a === 'pr' && b === 'view') {
+  const nv = calls.filter((c) => c[0] === 'pr' && c[1] === 'view').length;
+  if ((sc.view_fail_calls || []).includes(nv)) fail('HTTP 502: Bad Gateway (https://api.github.com/graphql)');
   if (!sc.pr || String(sc.pr.number) !== String(argv[2])) fail(`GraphQL: Could not resolve to a PullRequest with the number of ${argv[2]}. (repository.pullRequest)`);
   const fields = (flag('--json') || '').split(',').filter(Boolean);
   const outp = {};
@@ -38,8 +44,11 @@ if (a === 'pr' && b === 'view') {
 
 if (a === 'pr' && b === 'checks') {
   if (!sc.pr || String(sc.pr.number) !== String(argv[2])) fail(`no pull requests found for "${argv[2]}"`);
+  if (sc.delay_ms) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, sc.delay_ms);
+  if (sc.checks_error) fail(sc.checks_error);
   const n = calls.filter((c) => c[0] === 'pr' && c[1] === 'checks').length;
   const list = sc.checks_seq ? sc.checks_seq[Math.min(n, sc.checks_seq.length) - 1] : sc.checks;
+  if (typeof list === 'string') fail(list);
   if (!list || !list.length) fail(`no checks reported on the '${sc.pr.headRefName || 'branch'}' branch`);
   print(list);
   // Like gh: exit 8 while a check is pending, 1 when one failed.
