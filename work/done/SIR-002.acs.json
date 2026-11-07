@@ -1,0 +1,41 @@
+{
+  "task_id": "SIR-002",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Test builds 3 payloads x 8 wrappers (bash -c 2 deep, bash -c 3 deep, heredoc to bash, $(), FOO=1 prefix, command, env, nohup) and asserts cases.length is 24; refuter confirmed.",
+          "file": "test/policy.test.js",
+          "line": 218,
+          "quote": "test('parser stress: wrapped and nested destructive/protected commands keep their class and never throw', () => {"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Each case is wrapped in assert.doesNotThrow around policy.evaluate (via hitsFor) and asserts r.class is destructive or protected; node --test test/policy.test.js passed 38/38, 0 failures; refuter confirmed.",
+          "file": "test/policy.test.js",
+          "line": 218,
+          "quote": "assert.ok(['destructive', 'protected'].includes(r.class), `${form} / ${payload}: ${JSON.stringify(cmd)} → ${r.class} (${r.rule})`);"
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "npm run lint && npm test exited 0 in the worktree: lint ok, policy docs up to date, checklist 15/15; tests 191 pass, 0 fail; refuter re-ran it and confirmed.",
+          "file": "package.json",
+          "line": 1,
+          "quote": "sir lint: ok\npolicy docs: up to date\nchecklist: 15/15"
+        }
+      ]
+    }
+  ]
+}

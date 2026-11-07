@@ -4,3 +4,5 @@ evals/results/
 **/evals/results/
 *.log
 .DS_Store
+# task worktrees created by /sir:do
+.claude/worktrees/

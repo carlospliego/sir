@@ -1,0 +1,81 @@
+{
+  "task_id": "SIR-001",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "node --test test/gate-fail-closed.test.js: 7/7 pass. A throwing policy-gate is stubbed through require.cache (in-process) and a test/fixtures preload (spawned). No env read in hooks/ or lib/ injects a throw. The only new env var is SIR_HOOK_STDIN_MS, the stdin timeout.",
+          "file": "test/gate-fail-closed.test.js",
+          "line": 25,
+          "quote": "  const saved = require.cache[GATE];\n  const m = new Module(GATE, module);\n  m.filename = GATE;\n  m.loaded = true;\n  m.exports = { decide() { throw new Error('boom'); } };\n  require.cache[GATE] = m;"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "dispatch catches the policy-gate throw. For Bash, Edit and Write (not in READ_TOOLS) it returns a PreToolUse deny whose reason embeds e.message ('boom'). The test asserts this and passes.",
+          "file": "hooks/bin/sir-hook.js",
+          "line": 69,
+          "quote": "return deny(`Blocked by sir (gate error): ${message}. The sir policy gate failed, so this call was not checked.${BYPASS}`);"
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "The gate-throw deny is guarded by !readTools().has(tool_name). Read, Grep and Glob get no deny in both the in-process and the spawned tests.",
+          "file": "hooks/bin/sir-hook.js",
+          "line": 68,
+          "quote": "if (closed && n === GATE && !readTools().has(input.tool_name)) {"
+        },
+        {
+          "index": 4,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "The hook was run by both the verifier and the refuter with '', 'not json', '{}' and '[]' on stdin, and with stdin held open past SIR_HOOK_STDIN_MS=300. Every run printed a PreToolUse deny whose reason says the hook input could not be read and names SIR_POLICY=off, and every run exited 0.",
+          "file": "hooks/bin/sir-hook.js",
+          "line": 1,
+          "quote": "Blocked by sir (hook input could not be read: timeout): the tool is unknown, so every call is denied. Set SIR_POLICY=off to bypass."
+        },
+        {
+          "index": 5,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "SIR_POLICY=off makes closed false, so neither deny branch fires. Stdout was empty for every gate-throw tool case and every unreadable-input case, both in the test and in direct runs by the refuter.",
+          "file": "hooks/bin/sir-hook.js",
+          "line": 48,
+          "quote": "const closed = event === 'pre-tool' && process.env.SIR_POLICY !== 'off';"
+        },
+        {
+          "index": 6,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "A spawned dispatcher with every handler throwing 'boom' gives exit 0, empty stdout, and boom on stderr for session-start, post-tool, post-tool-failure, stop, subagent-stop and pre-compact.",
+          "file": "test/gate-fail-closed.test.js",
+          "line": 141,
+          "quote": "test('gate: a throwing handler on every other event gives empty stdout and exit 0', () => {"
+        },
+        {
+          "index": 7,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "npm run lint && npm test exit 0: lint ok, 197/197 tests pass. npm test runs every test/**/*.test.js, including test/e2e/contracts.test.js and test/hooks-v2.test.js (log /Users/carlos/src/sir/.sir/runs/logs/2026-11-06T23-31-19-960Z-test.log).",
+          "file": "package.json",
+          "line": 1,
+          "quote": "ℹ tests 197\nℹ pass 197\nℹ fail 0"
+        }
+      ]
+    }
+  ]
+}

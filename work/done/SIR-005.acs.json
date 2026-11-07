@@ -1,0 +1,71 @@
+{
+  "task_id": "SIR-005",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "ls reports agents/implementer.md does not exist. grep -rn implementer agents skills lib bin schemas hooks test README.md printed nothing (exit code 1, meaning no matches). Refuter: Ran ls on agents/implementer.md (missing) and the grep -rn implementer over agents skills lib bin schemas hooks test README.md; grep printed nothing.",
+          "file": "agents/implementer.md",
+          "line": 1,
+          "quote": "ls: agents/implementer.md: No such file or directory"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "argument-hint is \"ID | next\" (line 4). grep for 'several ids' (case-insensitive) and 'multi-task' in skills/do/SKILL.md found no matches. Line 16 documents `/sir:do <ID>` and `/sir:do next`. Refuter: argument-hint is \"ID | next\" (one id or next only). grep for 'several ids' and 'multi' (case-insensitive) in skills/do/SKILL.md returned no matches. Line 16 documents both '/sir:do <ID>' and '/sir:do next'.",
+          "file": "skills/do/SKILL.md",
+          "line": 16,
+          "quote": "Tasks run one at a time: `/sir:do <ID>` works that task, `/sir:do next` works the next ready one."
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "The README diff removes the `IMP[implementer · own worktree]` node and the `DO -.-> SUR & IMP` edge, which is now `DO -.-> SUR`, and removes the paragraph that described /sir:do spawning one implementer per task in parallel. No IMP or implementer reference remains. Refuter: The diff removes the IMP node and the parallel-implementer paragraph. The edge is now DO -.-> SUR. README.md has no remaining implementer or IMP reference.",
+          "file": "README.md",
+          "line": 65,
+          "quote": "    DO -.-> SUR"
+        },
+        {
+          "index": 4,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "git diff shows all four locations only gained an appended note 'Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.' Original text intact at SPEC.md:162, SPEC.md:324, SPEC-v3.md:61 and SPEC-v3.md:82. Refuter: All four cited locations now carry the dated note; git diff shows the original text unchanged and the note only appended.",
+          "file": "SPEC.md",
+          "line": 162,
+          "quote": "| `implementer` | full, scoped to worktree | `{id, files_changed[], checks, blocked_reason?}` (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) |"
+        },
+        {
+          "index": 5,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Ran node --test test/e2e/contracts.test.js in the worktree: 9 tests pass, 0 fail, including the agents/return schemas/model routing/policy roles consistency test. Refuter: node --test test/e2e/contracts.test.js exits 0 with 9 of 9 tests passing, including the agents/schemas/model routing/policy roles test. agents/ holds 6 files and ROLE_OF lists the same 6.",
+          "file": "lib/models.js",
+          "line": 5,
+          "quote": "const ROLE_OF = {"
+        },
+        {
+          "index": 6,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "npm run lint && npm test: 190 tests, 190 pass, 0 fail (test only runs if lint exits 0). npm run validate printed 'Validation passed' for plugin and marketplace. Refuter: npm run lint printed sir lint: ok, policy docs: up to date, checklist: 15/15 (exit 0). npm test: 190 tests, 190 pass, 0 fail. npm run validate printed Validation passed for plugin and marketplace.",
+          "file": "package.json",
+          "line": 1,
+          "quote": "ℹ tests 190\nℹ pass 190\nℹ fail 0"
+        }
+      ]
+    }
+  ]
+}

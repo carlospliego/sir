@@ -1,0 +1,160 @@
+{
+  "feature": "hands-off-prereqs",
+  "spec": "spec.md",
+  "tasks": [
+    {
+      "id": "T-01",
+      "title": "Gate fails closed on pre-tool errors",
+      "goal": "A PreToolUse call is denied when the sir policy gate throws or its input cannot be read, except read-only tools when the gate throws, so a bug in sir never lets a destructive call through.",
+      "story_refs": [
+        "US-1"
+      ],
+      "covers": [
+        "AC-1.1",
+        "AC-1.2",
+        "AC-1.3",
+        "AC-1.4",
+        "AC-1.5"
+      ],
+      "constraints": "Bug fix: the test is written first and must fail before the fix. Only the policy-gate handler fails closed; model-route and every other event keep failing safe (no output). No test-only switch in shipped code: throwing handlers are injected through require.cache. SIR_HOOK_STDIN_MS (stdin timeout, default 3000) is the only new env var.",
+      "plan": "1. Write test/gate-fail-closed.test.js and run it to see it fail: (a) in-process, put a throwing decide into require.cache for hooks/bin/policy-gate.js and call dispatch from hooks/bin/sir-hook.js for Bash, Edit, Write, Read, Grep and Glob; (b) spawn hooks/bin/sir-hook.js pre-tool with '', 'not json', '{}' and '[]' on stdin, and with stdin held open past SIR_HOOK_STDIN_MS; (c) the same with SIR_POLICY=off; (d) a throwing handler on every other event.\n2. lib/policy.js: export READ_TOOLS.\n3. hooks/bin/_io.js: readStdin resolves {raw, timedOut} and reads its timeout from SIR_HOOK_STDIN_MS; run passes (input, meta) with meta.inputError in {null, 'empty', 'unparseable', 'timeout', 'no-tool-name'}.\n4. hooks/bin/sir-hook.js: dispatch(event, input, meta). For pre-tool: SIR_POLICY=off returns null first; any inputError denies with 'Blocked by sir (hook input could not be read: KIND) ... Set SIR_POLICY=off to bypass.'; a policy-gate throw denies with 'Blocked by sir (gate error): MESSAGE ...' unless tool_name is in READ_TOOLS (fall back to Read/Grep/Glob/LS if lib/policy fails to load). Log class 'gate-error' best effort.\n5. npm run lint && npm test.",
+      "acceptance_criteria": [
+        "`node --test test/gate-fail-closed.test.js` exits 0, and the file stubs a throwing `policy-gate` through `require.cache` (no test-only env switch appears in `hooks/` or `lib/`).",
+        "With `policy-gate`'s `decide` throwing `Error('boom')`, `dispatch('pre-tool', …)` for Bash, Edit and Write returns `permissionDecision: \"deny\"` with a `permissionDecisionReason` containing `boom`.",
+        "With the same throwing stub, `dispatch('pre-tool', …)` for Read, Grep and Glob returns no `deny`.",
+        "`hooks/bin/sir-hook.js pre-tool` given `''`, `not json`, `{}` or `[]` on stdin, or with stdin held open past `SIR_HOOK_STDIN_MS`, prints a deny whose reason says the hook input could not be read and contains `SIR_POLICY=off`.",
+        "With `SIR_POLICY=off` set, every case in the three criteria above prints nothing on stdout.",
+        "A throwing handler on `session-start`, `post-tool`, `post-tool-failure`, `stop`, `subagent-stop` and `pre-compact` gives empty stdout and exit 0.",
+        "`npm run lint && npm test` exits 0 (including `test/e2e/contracts.test.js` and `test/hooks-v2.test.js`)."
+      ],
+      "depends_on": [],
+      "complexity": "M",
+      "imported_as": "SIR-001"
+    },
+    {
+      "id": "T-02",
+      "title": "Parser stress cases for wrapped destructive commands",
+      "goal": "The policy parser is proven to classify wrapped and nested forms of force-push, recursive delete and secret reads as destructive or protected, without ever throwing.",
+      "story_refs": [
+        "US-1"
+      ],
+      "covers": [
+        "AC-1.6"
+      ],
+      "constraints": "Add the table at the end of test/policy.test.js (T-05 edits line 115). If a case fails, that case is the failing test, and the fix goes in lib/shell.js or lib/policy.js within this task.",
+      "plan": "1. At the end of test/policy.test.js, add a table-driven test: payloads `git push --force`, `rm -rf src`, `cat .env`; wrappers `bash -c` nested 2 deep, `bash -c` nested 3 deep, a heredoc fed to `bash`, `$(…)`, `FOO=1` env prefix, `command`, `env`, `nohup` (24 cases).\n2. For each, assert policy.evaluate does not throw and the class is destructive or protected.\n3. If any case fails, fix the parser starting from that case.\n4. npm run lint && npm test.",
+      "acceptance_criteria": [
+        "`test/policy.test.js` contains a table of 24 cases: each of `git push --force`, `rm -rf src` and `cat .env` wrapped in `bash -c` nested 2 deep, `bash -c` nested 3 deep, a heredoc fed to `bash`, `$(…)`, a `FOO=1` env prefix, `command`, `env` and `nohup`.",
+        "The test asserts that every case is classified `destructive` or `protected` by `policy.evaluate` and that no call throws, and `node --test test/policy.test.js` exits 0.",
+        "`npm run lint && npm test` exits 0."
+      ],
+      "depends_on": [],
+      "complexity": "S",
+      "imported_as": "SIR-002"
+    },
+    {
+      "id": "T-03",
+      "title": "Mark check failures that already fail at the base commit",
+      "goal": "A check that fails during a task is re-run at the task's base commit in a throwaway worktree, and marked pre_existing when it fails there too, so /sir:do spends no repair attempts on it.",
+      "story_refs": [
+        "US-2"
+      ],
+      "covers": [
+        "AC-2.1",
+        "AC-2.2",
+        "AC-2.3",
+        "AC-2.4",
+        "AC-2.5",
+        "AC-2.6",
+        "AC-2.7",
+        "AC-2.8"
+      ],
+      "constraints": "Zero dependencies, POSIX-portable. The base worktree and cache live under the gitignored .sir/runs/. Edit skills/do/SKILL.md only in Steps 5 and 7 (T-05 edits the front matter, Step 0 and the Multi-task section). New tests go in a new file.",
+      "plan": "1. Write test/checks-baseline.test.js first: temp repos from initRepo with a base commit where a check fails (or passes), a task run state with base_commit, then a commit on top.\n2. lib/checks.js: baseline({root, base, name, command, setup, runsDir, timeoutSec}) runs git worktree prune; reads the cache at .sir/runs/baseline/BASE12-NAME-HASH8.json; on a miss, runs git worktree add --detach .sir/runs/baseline-wt/ID BASE, then setup (if set) and the check; always removes the worktree in finally (git worktree remove --force, rm -rf, git worktree prune); writes the cache.\n3. bin/commands/checks.js: exclude setup from all; on fail with --task and a base_commit, call baseline and add pre_existing (true/false/null) and base {result, cached, log, setup?}; keep pre_existing in the run state.\n4. skills/do/SKILL.md Steps 5 and 7: a pre_existing: true failure is recorded and asked about once, and never starts a repair attempt.\n5. npm run lint && npm test.",
+      "acceptance_criteria": [
+        "In `test/checks-baseline.test.js`, `sir checks run NAME --task ID` on a failing check whose task state has a `base_commit` reports `pre_existing: true` when the check also fails at `base_commit`, and `pre_existing: false` when it passes there.",
+        "After the base run (including when the check fails, errors or times out), `git worktree list` has no entry under `.sir/runs/` and the base worktree directory does not exist.",
+        "A second failing run with the same `base_commit`, check name and command reports `cached: true` and creates no worktree.",
+        "With `checks.setup` configured, setup runs in the base worktree before the check; a failing setup gives `pre_existing: null` (never `true`) and records the setup log path. Without `checks.setup`, the check runs in the base worktree as-is.",
+        "`sir checks run all` does not run `checks.setup` as a check.",
+        "A passing check, a run without `--task`, and a task with no `base_commit` all skip the base run, and their results have no `pre_existing` field.",
+        "`sir task state ID` shows the `pre_existing` flag for each check that has one.",
+        "`skills/do/SKILL.md` tells `/sir:do` to record a `pre_existing: true` failure and ask once instead of starting a repair attempt, and a test asserts that text is present.",
+        "`npm run lint && npm test` exits 0."
+      ],
+      "depends_on": [],
+      "complexity": "M",
+      "imported_as": "SIR-003"
+    },
+    {
+      "id": "T-04",
+      "title": "sir ship ready, and /sir:ship waits for green CI and repairs it",
+      "goal": "One command reports whether an open PR is ready to merge, and /sir:ship calls it after opening the PR, repairing failing checks within the repair cap, so shipping ends at a green PR or a clear stop reason.",
+      "story_refs": [
+        "US-3",
+        "US-4"
+      ],
+      "covers": [
+        "AC-3.1",
+        "AC-3.2",
+        "AC-3.3",
+        "AC-3.4",
+        "AC-3.5",
+        "AC-3.6",
+        "AC-4.1",
+        "AC-4.2",
+        "AC-4.3",
+        "AC-4.4"
+      ],
+      "constraints": "One task, not two (owner-approved 2026-11-06; the owner answers proceed at the size check): /sir:do cuts every worktree from the main checkout, so a separate skill task would not see `sir ship ready` and test/e2e/contracts.test.js would fail there. No network in tests (scenario gh stub). Never rebase, merge the base, or force-push. Skill commands stay within `sir …` and `git push -u origin B` (no new Bash rules). The skill writes files with the Write tool, never the shell.",
+      "plan": "1. test/fixtures/gh-ready-stub/gh: scenario stub (GH_READY_SCENARIO JSON) for pr view, pr checks, run view --log-failed and api graphql.\n2. test/ship-ready.test.js first: one scenario per exit code (0, 1 per reason, 3, 4), --wait --interval 0 --timeout 1, review threads with exit 0, no-checks note, mergeable UNKNOWN -> 3, log_tail on a failing check.\n3. lib/ship.js ready(cwd, {pr, wait, intervalSec, timeoutSec}) and bin/commands/ship.js `ship ready --pr N [--wait] [--interval S] [--timeout S]`: precedence 4 > 1 > 3 > 0; every exit-1 reason listed; failing checks carry log_tail (last 200 lines of gh run view RUN --log-failed, best effort); --wait sleeps with Atomics.wait.\n4. lib/ship.js commit + CLI: --paths stages exactly the named paths, refusing paths under .sir/runs/.\n5. skills/ship/SKILL.md: Step 5.5 runs `sir ship ready --pr N --wait` after `sir ship shipped`; on exit 1 with only failing checks, up to verify.repair_cap times: fix from log_tail, `sir checks run all`, write the message `Fix CI: CHECK` plus attribution lines to .sir/runs/input/ with Write, `sir ship commit --paths … --message-file …`, re-set the marker, `git push -u origin B`, wait again; every other reason, exit 3 or exit 4 stops and reports; clear the marker on every path; Step 6 lists the repair commits. Add Edit and Write to allowed-tools.\n6. scripts/lint.js: move ship from WRITES_WITH_CLI to WRITES_WITH_TOOLS.\n7. test/ship-repair.test.js: commit --paths, and the skill text for AC-4.4.\n8. evals-live/ship-github-live/graders/ship-ready.md: tool_used grader for `ship ready --pr`.\n9. npm run lint && npm test && npm run validate.",
+      "acceptance_criteria": [
+        "With the stub, `sir ship ready --pr N` exits 0 when every check passed, the PR has no conflict, is not behind its base, and its head SHA equals local `HEAD`; a PR with no checks also exits 0 with a note that no checks ran.",
+        "It exits 1 with a `reasons` list naming every cause that applies: each failing check (name and link), a conflict, behind the base, and a head that differs from local `HEAD`; each failing check carries a `log_tail` from `gh run view --log-failed`, or a note when the log could not be fetched.",
+        "Without `--wait` it exits 3 while a check is pending or `mergeable` is `UNKNOWN`; with `--wait` it defaults to a 30 s interval and a 30 min cap, honours `--interval` and `--timeout`, and exits 0 or 1 when checks finish or 3 at the cap.",
+        "It exits 4 when `gh` is missing, auth fails, or the PR does not exist.",
+        "Unresolved review threads are listed in `review_threads` and do not change the exit code.",
+        "`node --test test/ship-ready.test.js` covers exit codes 0, 1, 3 and 4 with the stub on `PATH` and no network, and exits 0.",
+        "`sir ship commit --paths a,b --message-file F` stages and commits exactly `a` and `b`, and refuses a path under `.sir/runs/`.",
+        "`skills/ship/SKILL.md` runs `sir ship ready --pr N --wait` after `sir ship shipped` and reports success only on exit 0.",
+        "On exit 1 caused only by failing checks, the skill text fixes from the log, commits `Fix CI: CHECK` without asking, pushes with `git push -u origin B` (never force), waits again, at most `verify.repair_cap` times, and the final report lists every repair commit.",
+        "The skill text stops and reports on a conflict, behind base, head mismatch, exit 3 at the cap, or exit 4, says it never rebases, merges the base or force-pushes, and clears the ship marker on every path.",
+        "`test/ship-repair.test.js` asserts the skill text contains the `ship ready` call, `repair_cap`, `Fix CI:` and the stop cases, and exits 0.",
+        "`scripts/lint.js` lists `ship` in `WRITES_WITH_TOOLS` and not in `WRITES_WITH_CLI`, `skills/ship/SKILL.md` lists Edit and Write in `allowed-tools`, and `npm run lint && node --test test/e2e/contracts.test.js` exits 0 with no new `Bash(…)` rule added to `/sir:ship`.",
+        "`evals-live/ship-github-live/graders/ship-ready.md` is a `tool_used` grader whose `input_match` matches `ship ready --pr`.",
+        "`npm run lint && npm test && npm run validate` exits 0."
+      ],
+      "depends_on": [],
+      "complexity": "L",
+      "imported_as": "SIR-004"
+    },
+    {
+      "id": "T-05",
+      "title": "Remove multi-task /sir:do and the implementer agent",
+      "goal": "The parallel implementer path is deleted everywhere, so sir keeps only what the one-task-at-a-time flow uses, and every agent list still agrees.",
+      "story_refs": [
+        "US-5"
+      ],
+      "covers": [
+        "AC-5.1",
+        "AC-5.2",
+        "AC-5.3",
+        "AC-5.4",
+        "AC-5.5"
+      ],
+      "constraints": "Edit skills/do/SKILL.md only in the front matter, Step 0 and the Multi-task section (T-03 edits Steps 5 and 7). Remove implementer from agents/, AGENTS, $defs and ROLE_OF together. In SPEC.md and SPEC-v3.md, add a dated note and keep the original text; SPEC.md:120 ('implement' tier) is not a mention of the agent.",
+      "plan": "1. Delete agents/implementer.md.\n2. Drop implementer from lib/models.js ROLE_OF, bin/commands/verify.js AGENTS, schemas/returns.schema.json $defs and skills/_shared/conventions.md:16.\n3. skills/do/SKILL.md: argument-hint to `\"ID | next\"`; remove 'Several ids' and the Multi-task mode section; keep /sir:do ID and /sir:do next.\n4. README.md: drop IMP from the diagram (lines 59 and 66) and the multi-ID paragraph (line 100).\n5. SPEC.md:162,324 and SPEC-v3.md:61,82: add '(Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.)'.\n6. test/models.test.js and test/policy.test.js:115: point the assertions at sir:fix-author or sir:surveyor.\n7. npm run lint && npm test && npm run validate.",
+      "acceptance_criteria": [
+        "`agents/implementer.md` does not exist, and `grep -rn implementer agents skills lib bin schemas hooks test README.md` prints nothing.",
+        "The `argument-hint` in `skills/do/SKILL.md` accepts one id or `next` only, the file contains neither `Several ids` nor a `Multi-task mode` section, and it still documents `/sir:do ID` and `/sir:do next`.",
+        "The README \"How it works\" diagram has no `IMP` node and the paragraph under it no longer describes parallel implementers.",
+        "Each mention of the implementer or multi-task runs at SPEC.md:162, SPEC.md:324, SPEC-v3.md:61 and SPEC-v3.md:82 has a dated note naming hands-off-prereqs, and the original text is still there.",
+        "`node --test test/e2e/contracts.test.js` exits 0, so `agents/`, `AGENTS`, `$defs` and `ROLE_OF` name the same agents.",
+        "`npm run lint && npm test` and `npm run validate` exit 0."
+      ],
+      "depends_on": [],
+      "complexity": "S",
+      "imported_as": "SIR-005"
+    }
+  ]
+}
