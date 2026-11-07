@@ -14,11 +14,11 @@ const gateLog = require('./_gate-log');
 
 const HANDLERS = {
   'session-start': ['./state-spine', './trace'],
-  'pre-tool': ['./policy-gate', './model-route'],
+  'pre-tool': ['./policy-gate', './model-route', './agent-start'],
   'post-tool': ['./context-monitor', './trace'],
-  'post-tool-failure': ['./trace'],
+  'post-tool-failure': ['./agent-end', './trace'],
   stop: ['./done-gate', './trace'],
-  'subagent-stop': ['./return-validator', './trace'],
+  'subagent-stop': ['./return-validator', './agent-end', './trace'],
   'pre-compact': ['./pre-compact'],
 };
 const GATE = './policy-gate';

@@ -181,8 +181,10 @@ Shared conventions (in `skills/_shared/`, included — not duplicated — per th
 | `PostToolUse` (all, async) | `trace` | Append span to `.sir/runs/traces.jsonl`. | no |
 | `PostToolUse` (all, async) | `context-monitor` | Warn at ≤35% / ≤25% remaining (configurable), debounced; advises saving state to task file. Uses the session's own metrics source; no statusline dependency required. | no |
 | `PostToolUse` (`Edit\|Write`) | `checks-on-edit` (opt-in) | Run `checks.format`/`checks.lint` on changed file if configured; feed failures back. | no |
-| `Stop` | `done-gate` | If a `do` run is active and ACs are unverified, block stop once with a reminder (cycle guard prevents loops). | yes, bounded |
+| `PreToolUse` (`Agent`) | `agent-start` | Record a `sir:*` agent this session started, with its active task, in `.sir/runs/agents/<session>.jsonl`. | no |
+| `Stop` | `done-gate` | If a `do` run is active and ACs are unverified, block stop once with a reminder (cycle guard prevents loops). Not while a `sir:*` agent this session started for the active task has not reached `SubagentStop` (a start older than 30 minutes is ignored). | yes, bounded |
 | `SubagentStop` | `return-validator` | Validate subagent return against its schema; reject free text. | yes, bounded |
+| `SubagentStop`, `PostToolUseFailure` (`Agent`) | `agent-end` | Record that a `sir:*` agent ended (not when `return-validator` sends it back), or that its launch failed. | no |
 
 Hooks are Node, zero dependencies, `${CLAUDE_PLUGIN_ROOT}`-relative, quote `$CLAUDE_PROJECT_DIR`, exit 2 is the only blocking code, and each has a unit test in `evals/hooks/`.
 
