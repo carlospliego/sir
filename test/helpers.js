@@ -64,4 +64,16 @@ function initRepo(files = {}, answers = { prefix: 'DEMO' }, opts) {
   return dir;
 }
 
-module.exports = { ROOT, CLI, tmpdir, mkRepo, git, gitEnv, cli, hook, initRepo };
+// The current release notes of CHANGELOG.md: [Unreleased] while it has content, otherwise the newest
+// released version (a release moves [Unreleased] under its version heading).
+function currentChangelog() {
+  const text = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
+  const sections = text.split(/\n(?=## \[)/).filter((s) => s.startsWith('## ['));
+  const unreleased = sections.find((s) => s.startsWith('## [Unreleased]'));
+  const body = (s) => s.slice(s.indexOf('\n') + 1);
+  if (unreleased && body(unreleased).trim()) return body(unreleased);
+  const released = sections.find((s) => !s.startsWith('## [Unreleased]'));
+  return released ? body(released) : '';
+}
+
+module.exports = { ROOT, CLI, tmpdir, mkRepo, git, gitEnv, cli, hook, initRepo, currentChangelog };

@@ -5,10 +5,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { ROOT } = require('./helpers');
+const { currentChangelog } = require('./helpers');
 
-const text = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
-const unreleased = /## \[Unreleased\]\n([\s\S]*?)(?=\n## \[)/.exec(text)[1];
+// [Unreleased] until a release, then that release's section.
+const unreleased = currentChangelog();
 const section = (name) => {
   const m = new RegExp(`(?:^|\\n)### ${name}\\n([\\s\\S]*?)(?=\\n### |$)`).exec(unreleased);
   assert.ok(m, `[Unreleased] has a ### ${name} section`);

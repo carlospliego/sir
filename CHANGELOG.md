@@ -4,7 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.0.0] — 2026-11-06
+
+Breaking: multi-task `/sir:do` (`/sir:do A B C`, `next N`) and the `sir:implementer` agent are removed (see Removed).
+
 ### Fixed
+- `/sir:ship` never bumped a `marketplace.json` version: it read and wrote a top-level `"version"`, but a Claude Code marketplace keeps the version on each plugin entry, so reading it failed and writing it added a stray top-level key. Versions in `plugins[].version` are now read and bumped.
 - The done-gate blocked the turn while `/sir:do` waited on the background verifiers and refuters it had started, so the session had to record `paused` and set the step back each time. The hooks now record each `sir:*` agent a session starts (PreToolUse on `Agent`) and each one that ends (SubagentStop, unless the return validator sends it back; or a failed launch) in `.sir/runs/agents/<session>.jsonl`, and the gate lets a Stop through while one started for the active task is still running. A start older than 30 minutes counts as ended, so a crashed agent cannot disable the gate, and another session's agents never count. Found in SIR-006.
 - Read-only agents (verifiers, refuters, the surveyor and the review agents) were denied any command that wrote its output to a file, even `npm test > /tmp/out.txt`, so the orchestrating session ran the command itself and overruled the refuter, which broke the independence of verification. The gate now lets them write strictly inside the OS temp directory (`os.tmpdir()`, `/tmp`, `/private/tmp`). Writes into the repository or its worktree, `.sir/` (including `.sir/runs/`) and the home directory stay denied, as do `mv` out of the repository, a temp directory that holds the home directory, and destructive or protected commands such as `cat .env > /tmp/x`. The agent prompts say scratch output goes to the OS temp directory and nowhere else. Found in SIR-003 and SIR-004.
 - A check that also failed at the base commit was marked `pre_existing: true` even when the task added a new failure next to an old one, so `/sir:do` never repaired the new one. `pre_existing` is now `true` only when every failure line of the task's run (a line naming fail, error, not ok or a cross mark, with digits and the checkout's own path ignored) also appears in the base run; otherwise it is `false`, with a `note` naming the new lines. `/sir:do` Step 5 no longer says a pre-existing failure was not caused by the task.
