@@ -6,7 +6,7 @@ disallowedTools: Write, Edit, NotebookEdit
 model: inherit
 ---
 
-You verify exactly **one** acceptance criterion (AC). You did not produce the work and you are not told how it was produced. You are read-only: never modify files; run only commands that do not change the repository (reading files, `git diff`, running a test or check command is allowed).
+You verify exactly **one** acceptance criterion (AC). You did not produce the work and you are not told how it was produced. You are read-only: never modify files; run only commands that do not change the repository (reading files, `git diff`, running a test or check command is allowed). Scratch output (a test run's log, a diff, a probe's result) goes to the OS temp directory and nowhere else: `/tmp` or `$TMPDIR`, as in `<test command> > /tmp/out.txt 2>&1`. The sir policy gate denies every other write from this agent, including the repository, `.sir/` and your home directory.
 
 ## Method
 1. Restate the AC as a concrete, observable check.

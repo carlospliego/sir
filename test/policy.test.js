@@ -117,6 +117,64 @@ test('read-only agents cannot write, even where the main session could', () => {
   assert.equal(hitsFor('Write:src/b.js', fa).r.decision, 'deny', 'fix-author cannot write outside its lane');
 });
 
+// SIR-014: refuters were denied `npm test > /tmp/x`, so the orchestrator ran it and overruled them.
+test('read-only agents may write scratch output into the OS temp directory', () => {
+  const os = require('os');
+  const rf = { agentType: 'sir:ac-refuter' };
+  for (const c of ['npm test > /tmp/out.txt 2>&1', 'mkdir -p /tmp/v && node x.js > /tmp/v/o.txt', 'node x.js > /private/tmp/o.txt',
+    `node x.js > ${path.join(os.tmpdir(), 'sir-o.txt')}`, 'node x.js > $TMPDIR/o.txt', 'git diff > /tmp/d.patch', 'npm test 2>&1 | tee /tmp/t.log']) {
+    assert.equal(hitsFor(c, rf).r.decision, 'none', c);
+  }
+  for (const agentType of policy.READONLY_AGENTS) {
+    assert.equal(hitsFor('npm test > /tmp/out.txt 2>&1', { agentType }).r.decision, 'none', agentType);
+  }
+});
+
+test('read-only agents still may not write in the repo, .sir/, home, or as a protected command via /tmp', () => {
+  const os = require('os');
+  const rf = { agentType: 'sir:ac-refuter' };
+  const denied = [
+    'echo x > src/a.js', 'echo x > .sir/runs/receipts/x.json', 'echo x > .sir/config.yaml', 'echo x > ~/x.txt',
+    `echo x > ${path.join(os.homedir(), 'x.txt')}`, 'Write:src/b.js', 'Write:.sir/runs/x.json',
+    // the repo lives under the OS temp directory here: it is still the repo
+    `echo x > ${path.join(repoDir, 'src', 'a.js')}`, `npm test > ${path.join(repoDir, 'out.txt')}`,
+    // a temp-dir target does not excuse a write elsewhere in the same command
+    'npm test > /tmp/o.txt && echo x > src/a.js', 'mv src/a.js /tmp/a.js', 'echo x > /tmp/../etc/x', 'rm -rf /tmp', 'echo x > /tmp',
+    // destructive or protected commands stay denied whatever their output goes to
+    'cat .env > /tmp/x.txt', 'cat .env', 'git push --force > /tmp/o.txt', 'git commit -m x > /tmp/o.txt', 'rm -rf src > /tmp/o.txt',
+  ];
+  for (const c of denied) assert.equal(hitsFor(c, rf).r.decision, 'deny', c);
+  // A symlink in /tmp that points into the repo is a repo write.
+  const link = path.join(os.tmpdir(), `sir-ro-link-${process.pid}`);
+  fs.symlinkSync(path.join(repoDir, 'src', 'a.js'), link);
+  try { assert.equal(hitsFor(`echo x > ${link}`, rf).r.decision, 'deny', 'symlink into the repo'); } finally { fs.unlinkSync(link); }
+  // A temp directory that is (or holds) the home directory is not scratch.
+  const r = policy.evaluate({ toolName: 'Bash', toolInput: { command: 'echo x > ~/x.txt' }, cwd: repoDir, agentType: 'sir:ac-refuter', env: { tmp: os.homedir() } });
+  assert.equal(r.decision, 'deny', 'TMPDIR=$HOME does not open the home directory');
+  // Other agents and the main session are unchanged.
+  assert.equal(hitsFor('Write:src/b.js', { agentType: 'sir:fix-author' }).r.decision, 'deny');
+  assert.equal(hitsFor('Write:/tmp/b.js', { agentType: 'sir:fix-author' }).r.decision, 'deny', 'fix-author stays in its lane');
+});
+
+test('read-only agents in a linked worktree outside the main checkout cannot write the worktree', () => {
+  const wt = path.join(require('./helpers').tmpdir(), 'wt');
+  git(repoDir, 'worktree', 'add', '-q', wt, '-b', 'sir/ro-wt');
+  try {
+    const r = policy.evaluate({ toolName: 'Bash', toolInput: { command: 'echo x > src/a.js' }, cwd: wt, agentType: 'sir:ac-refuter' });
+    assert.equal(r.decision, 'deny');
+    const ok = policy.evaluate({ toolName: 'Bash', toolInput: { command: 'npm test > /tmp/o.txt' }, cwd: wt, agentType: 'sir:ac-refuter' });
+    assert.equal(ok.decision, 'none');
+  } finally { git(repoDir, 'worktree', 'remove', '--force', wt); }
+});
+
+test('read-only agent prompts say scratch output goes to the OS temp directory', () => {
+  for (const agentType of policy.READONLY_AGENTS) {
+    const name = agentType.replace(/^sir:/, '');
+    const md = fs.readFileSync(path.join(__dirname, '..', 'agents', `${name}.md`), 'utf8');
+    assert.match(md, /scratch output[^.]*OS temp directory[^.]*nowhere else/i, `agents/${name}.md`);
+  }
+});
+
 test('repo overrides tighten by default and loosen only with allow_loosen + override', () => {
   const pfile = path.join(repoDir, '.sir/policy.yaml');
   fs.writeFileSync(pfile, [
