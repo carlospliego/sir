@@ -42,8 +42,9 @@ In a worktree, all work happens there; sir state (contract, todo, `.sir/`) is al
 Do the work yourself, following the contract's Plan and Constraints and the surveyor's conventions.
 
 Stay in scope: no adjacent changes; note them as follow-up tasks instead. If the contract turns out to be wrong or impossible, checkpoint `awaiting-user`, explain, and ask — do not quietly solve a different problem.
-Then run the checks: `sir checks run all --task <ID> --cwd <dir>` (`all` = every configured check). Read the trimmed `summary`; open the `log` path only for detail, and fix failures before verifying.
-A failure marked `pre_existing: true` also fails at the task's base commit, so the task did not cause it: record it (it stays in `sir task state <ID>`; name it in the receipt's `decisions`), checkpoint `awaiting-user` and ask the user once what to do, and never start a repair attempt for it. `pre_existing: null` means the base could not be checked — treat it as an ordinary failure.
+Then run the checks: `sir checks run all --task <ID> --cwd <dir>` (`all` = every configured check except `checks.setup`). Read the trimmed `summary`; open the `log` path only for detail, and fix failures before verifying.
+A failing check is re-run at the task's base commit. A failure marked `pre_existing: true` fails there too, and every failure line of this run also appears in the base run; it was already failing, though that does not prove the task left it untouched: record it (it stays in `sir task state <ID>`; name it in the receipt's `decisions`), checkpoint `awaiting-user` and ask the user once what to do, and never start a repair attempt for it. `pre_existing: false` (the base passes, or this run has failure lines the base run lacks; the `note` names them) is yours to fix. `pre_existing: null` means the base could not be checked — treat it as an ordinary failure.
+`checks.setup` is reserved: `all` leaves it out, and it runs once in the base worktree (for example to install dependencies) before failing checks are re-run there. Without it, a failure at the base gives `pre_existing: null`.
 
 ## Step 6 — Verify independently
 Checkpoint `verifying` and follow [the AC verification procedure](../_shared/ac-verification.md) with `cwd` = the work directory.

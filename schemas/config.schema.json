@@ -51,7 +51,7 @@
     },
     "checks": {
       "type": "object",
-      "description": "Named shell commands (detected at init, confirmed by the user). Empty string or null = not configured. {task} is replaced with the task id.",
+      "description": "Named shell commands (detected at init, confirmed by the user). Empty string or null = not configured. {task} is replaced with the task id. `setup` is reserved: it is left out of `all` and never re-run at the base commit; when a check fails during a task, `setup` runs once in a throwaway base worktree at the task's base commit (for example to install dependencies) before the failing checks are re-run there to mark them pre_existing.",
       "additionalProperties": {
         "type": [
           "string",
