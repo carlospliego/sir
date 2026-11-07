@@ -33,8 +33,11 @@ Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbe
 
 ## Step 4 — Sync & isolate
 1. `sir git preflight`. `behind` + `can_fast_forward` → `git pull --ff-only`. `diverged` or `fetch_failed` → warn and ask before continuing. `dirty_outside_sir` non-empty → ask: those changes will not be isolated.
-2. Isolate: use the **EnterWorktree** tool with name `<id lowercased>` (if unavailable: `git worktree add .claude/worktrees/<id> -b sir/<id>` and use that path for every file operation).
-3. Checkpoint with the facts: `sir task state <ID> --json '{"step": "implementing", "worktree": "<abs path>", "branch": "<branch>", "base_commit": "<HEAD sha>"}'`.
+2. Isolate on an explicit base (EnterWorktree with a `name` branches from `origin/<default>`, not from the HEAD this task builds on). `<id>` = the task id lowercased.
+   - Record the base first: `git rev-parse HEAD` in the main checkout → `<base>` (the full sha).
+   - Create the worktree on it: `git worktree add .claude/worktrees/<id> -b worktree-<id> <base>`. If `.claude/worktrees/<id>` already exists from an earlier run of this task, keep it (never recreate or reset it) and take `<base>` from `run_state.base_commit`.
+   - Enter it with the **EnterWorktree** tool with `path` = the absolute path of `.claude/worktrees/<id>`; then `git rev-parse HEAD` must print `<base>` (otherwise stop and report). If EnterWorktree is unavailable, stay where you are and use that path for every file operation (`--cwd <path>` on sir commands).
+3. Checkpoint with the facts: `sir task state <ID> --json '{"step": "implementing", "worktree": "<abs path>", "branch": "worktree-<id>", "base_commit": "<base>"}'`.
 
 In a worktree, all work happens there; sir state (contract, todo, `.sir/`) is always written through the CLI, which targets the main checkout — never edit those files with Edit/Write.
 

@@ -220,3 +220,16 @@ test('contract: a --json path that does not exist is reported as a missing file,
     assert.match(`${r.stdout}${r.stderr}`, /no such file/i, p);
   }
 });
+
+test('contract: /sir:do cuts the task worktree from an explicit base, the sha it checkpoints', () => {
+  // Seen in a dry run: EnterWorktree with `name` branches from origin/<default>, not from the local HEAD the
+  // task builds on, so a task got a stale base and the session rebuilt the worktree by hand.
+  const body = skill('do').body;
+  const step4 = body.slice(body.indexOf('## Step 4'), body.indexOf('## Step 5'));
+  assert.match(step4, /`git rev-parse HEAD`[^\n]*`<base>`/, 'records the main checkout HEAD as <base> first');
+  assert.match(step4, /`git worktree add \.claude\/worktrees\/<id> -b worktree-<id> <base>`/, 'creates the worktree on <base> explicitly');
+  assert.match(step4, /\*\*EnterWorktree\*\* tool with `path`/, 'enters the existing worktree by path');
+  assert.doesNotMatch(step4, /EnterWorktree\*\* tool with name/, 'never lets EnterWorktree pick the base');
+  assert.match(step4, /"base_commit": "<base>"/, 'the base_commit checkpoint is the recorded sha');
+  assert.match(step4, /unavailable/, 'keeps the fallback for sessions without EnterWorktree');
+});
