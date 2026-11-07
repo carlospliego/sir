@@ -13,6 +13,14 @@ module.exports = ({ cmd, out, cwdOf }) => {
     out(r);
     return r.ok ? 0 : 1;
   });
+  cmd('plan approve', 'Record a gate approval (committed with the plan): plan approve <slug> <spec|plan>', (args, flags) => {
+    const cwd = cwdOf(flags);
+    out(plan.approve(work.context(cwd), args[0], args[1], { cwd }));
+  });
+  cmd('plan status', 'Gate approvals (approved / not_approved / changed_since_approval), the stage to resume at, and whether HEAD moved since', (args, flags) => {
+    const cwd = cwdOf(flags);
+    out(plan.status(work.context(cwd), args[0], { cwd }));
+  });
   cmd('plan import', 'Create task contracts from tasks.json (dependency order, idempotent)', (args, flags) => {
     const r = plan.importTasks(work.context(cwdOf(flags)), args[0]);
     out(r);

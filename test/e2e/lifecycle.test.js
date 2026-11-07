@@ -69,11 +69,16 @@ test('e2e: one feature from spec to shipped PR through the CLI and hooks', () =>
   assert.equal(cli(dir, ['plan', 'new', 'feature', 'subtract']).code, 0);
   const specDir = path.join(dir, 'work/specs/subtract');
   fs.writeFileSync(path.join(specDir, 'spec.md'), SPEC);
+  assert.equal(cli(dir, ['plan', 'approve', 'subtract', 'spec']).code, 0, 'spec gate recorded');
+  fs.writeFileSync(path.join(specDir, 'plan.md'), '# Subtract — implementation plan\n\n## Approach\nAdd subtract next to add in src/math.js.\n');
+  assert.equal(cli(dir, ['plan', 'approve', 'subtract', 'plan']).code, 0, 'plan gate recorded');
+  assert.equal(cli(dir, ['plan', 'status', 'subtract']).json.next, 'tasks', 'a resumed plan session starts at the tasks phase');
   fs.writeFileSync(path.join(specDir, 'tasks.json'), JSON.stringify(TASKS, null, 2));
   const chk = cli(dir, ['plan', 'check', 'subtract']);
   assert.equal(chk.code, 0, chk.stdout);
   const imp = cli(dir, ['plan', 'import', 'subtract']);
   assert.equal(imp.code, 0, imp.stdout);
+  assert.equal(cli(dir, ['plan', 'status', 'subtract']).json.next, 'done');
   assert.equal(cli(dir, ['task', 'validate', 'DEMO-001']).code, 0);
 
   // --- pick up the task: next → claim → active ---

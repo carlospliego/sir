@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const plan = require('../lib/plan');
+const { spawnSync } = require('child_process');
 const { initRepo, cli, git } = require('./helpers');
 
 const SPEC = `# Export — spec
@@ -125,4 +126,91 @@ test('review --spec scopes document reviews to the planning docs', () => {
   const p = cli(dir, ['review', 'init', 'plan', '--spec', 'export']).json;
   assert.deepEqual(p.scope.list, ['work/specs/export/plan.md', 'work/specs/export/spec.md', 'work/specs/export/tasks.json']);
   assert.match(cli(dir, ['review', 'init', 'spec', '--all']).json.error, /reviews documents/);
+});
+
+// Dry run: a resumed /sir:plan found spec.md and plan.md on disk but no record of which gates were
+// approved, and had to guess from a log. Gate approvals are recorded next to the plan and committed with it.
+test('plan approve records each gate durably under work/specs/<slug>/; plan status reads it back', () => {
+  const { dir, d } = setup();
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'plan docs');
+  const head = git(dir, 'rev-parse', 'HEAD');
+  let st = cli(dir, ['plan', 'status', 'export']);
+  assert.equal(st.code, 0, st.stdout);
+  assert.equal(st.json.gates.spec.status, 'not_approved');
+  assert.equal(st.json.gates.plan.status, 'not_approved');
+  assert.equal(st.json.next, 'spec');
+  const a = cli(dir, ['plan', 'approve', 'export', 'spec']);
+  assert.equal(a.code, 0, a.stdout);
+  assert.equal(a.json.file, 'work/specs/export/approvals.json');
+  const rec = JSON.parse(fs.readFileSync(path.join(d, 'approvals.json'), 'utf8')).gates.spec;
+  assert.equal(rec.gate, 'spec');
+  assert.equal(rec.artifact, 'spec.md');
+  assert.equal(rec.head, head);
+  assert.match(rec.sha256, /^[0-9a-f]{64}$/);
+  assert.ok(!Number.isNaN(Date.parse(rec.approved_at)), 'approved_at is a timestamp');
+  assert.notEqual(spawnSync('git', ['check-ignore', '-q', 'work/specs/export/approvals.json'], { cwd: dir }).status, 0, 'the record is not gitignored, so it is committed with the plan');
+  st = cli(dir, ['plan', 'status', 'export']).json;
+  assert.equal(st.gates.spec.status, 'approved');
+  assert.equal(st.next, 'plan');
+  // A gate's artifact edited after approval is no longer approved.
+  fs.appendFileSync(path.join(d, 'spec.md'), '\n## Open questions\n- none\n');
+  st = cli(dir, ['plan', 'status', 'export']).json;
+  assert.equal(st.gates.spec.status, 'changed_since_approval');
+  assert.equal(st.next, 'spec');
+  assert.match(cli(dir, ['plan', 'approve', 'export', 'plan']).json.error, /spec/, 'the plan gate needs a current spec approval first');
+  assert.equal(cli(dir, ['plan', 'approve', 'export', 'spec']).code, 0, 're-approving the edited spec');
+  fs.writeFileSync(path.join(d, 'plan.md'), '# Export — implementation plan\n\n## Approach\nStream rows.\n');
+  assert.equal(cli(dir, ['plan', 'approve', 'export', 'plan']).code, 0);
+  st = cli(dir, ['plan', 'status', 'export']).json;
+  assert.deepEqual([st.gates.spec.status, st.gates.plan.status, st.next], ['approved', 'approved', 'tasks']);
+  assert.match(cli(dir, ['plan', 'approve', 'export', 'tasks']).json.error, /spec or plan/);
+});
+
+test('plan approve refuses a missing artifact or a spec that is still the template', () => {
+  const dir = initRepo();
+  cli(dir, ['plan', 'new', 'feature', 'export']);
+  assert.match(cli(dir, ['plan', 'approve', 'export', 'spec']).json.error, /placeholders/);
+  assert.match(cli(dir, ['plan', 'approve', 'nothing-here', 'spec']).json.error, /spec\.md/);
+});
+
+test('plan status reports when HEAD has moved since the plan approval, and whether code changed', () => {
+  const { dir, d } = setup();
+  fs.writeFileSync(path.join(dir, 'src.js'), 'exports.a = 1;\n');
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'plan docs');
+  cli(dir, ['plan', 'approve', 'export', 'spec']);
+  cli(dir, ['plan', 'approve', 'export', 'plan']);
+  let h = cli(dir, ['plan', 'status', 'export']).json.head;
+  assert.deepEqual([h.moved, h.recheck_citations], [false, false]);
+  // Committing the approval record (sir state) moves HEAD but cannot stale a citation.
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'approvals');
+  h = cli(dir, ['plan', 'status', 'export']).json.head;
+  assert.equal(h.moved, true);
+  assert.equal(h.commits, 1);
+  assert.deepEqual(h.files_changed, []);
+  assert.equal(h.recheck_citations, false);
+  fs.writeFileSync(path.join(dir, 'src.js'), 'exports.a = 2;\n');
+  git(dir, 'commit', '-q', '-am', 'code moved');
+  h = cli(dir, ['plan', 'status', 'export']).json.head;
+  assert.deepEqual([h.moved, h.commits, h.files_changed, h.recheck_citations], [true, 2, ['src.js'], true]);
+  assert.equal(h.approved_at_head, JSON.parse(fs.readFileSync(path.join(d, 'approvals.json'), 'utf8')).gates.plan.head);
+});
+
+test('plan status: a plan approved against an older spec is not approved once the spec is revised', () => {
+  const { dir, d } = setup();
+  cli(dir, ['plan', 'approve', 'export', 'spec']);
+  fs.writeFileSync(path.join(d, 'plan.md'), '# Export — implementation plan\n');
+  cli(dir, ['plan', 'approve', 'export', 'plan']);
+  fs.appendFileSync(path.join(d, 'spec.md'), '\n## Open questions\n- none\n');
+  cli(dir, ['plan', 'approve', 'export', 'spec']);
+  const st = cli(dir, ['plan', 'status', 'export']).json;
+  assert.deepEqual([st.gates.spec.status, st.gates.plan.status, st.next], ['approved', 'changed_since_approval', 'plan']);
+});
+
+test('/sir:plan records each gate approval, resumes from plan status, and re-checks citations when HEAD moved', () => {
+  const body = fs.readFileSync(path.join(__dirname, '..', 'skills', 'plan', 'SKILL.md'), 'utf8');
+  assert.match(body, /`sir plan approve <slug> spec`/, 'the spec gate records its approval');
+  assert.match(body, /`sir plan approve <slug> plan`/, 'the plan gate records its approval');
+  assert.match(body, /`sir plan status <slug>`/, 'a resume reads the gate record');
+  assert.match(body, /recheck_citations/, 'a moved HEAD re-runs the Phase 0 citation check');
+  assert.doesNotMatch(body, /resume at the first unapproved phase\)/, 'resume no longer guesses from the files on disk');
 });
