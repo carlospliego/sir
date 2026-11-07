@@ -3,7 +3,8 @@
 // Scenario-driven gh stub for `sir ship ready` tests. No network. The scenario is a JSON file named by
 // $GH_READY_SCENARIO:
 //   auth      false → every call fails like an unauthenticated gh (exit 4)
-//   pr        {number, url, headRefOid, mergeable, mergeStateStatus, baseRefName}; null → no such PR
+//   pr        {number, url, state, headRefOid, headRefName, mergeable, mergeStateStatus, baseRefName, updatedAt,
+//             commits: [{oid, committedDate}]}; only the fields present are returned; null → no such PR
 //   checks    [{name, state, bucket, link}]; [] or missing → "no checks reported" (exit 1, empty stdout)
 //   checks_seq  [[...], [...]]: one list per `pr checks` call (the last one repeats); overrides checks
 //   logs      {"<job or run id>": "log text"}; a missing id → run view fails

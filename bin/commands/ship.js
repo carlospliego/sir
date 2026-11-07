@@ -35,7 +35,7 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     out(r);
     return r.ok ? 0 : 1;
   });
-  cmd('ship ready', 'Is the open PR ready to merge? ship ready --pr N [--wait] [--interval S] [--timeout S]; exit 0 ready, 1 not ready (reasons), 3 checks still running, 4 PR unreadable', (args, flags) => {
+  cmd('ship ready', 'Is the open PR ready to merge? ship ready --pr N [--wait] [--interval S] [--timeout S]; exit 0 ready (or merged), 1 not ready (reasons, incl. closed), 3 checks still running (incl. no checks within 120 s of a push), 4 PR unreadable', (args, flags) => {
     const num = (v, d, name) => {
       if (v === undefined) return d;
       const n = Number(v);
