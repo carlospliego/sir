@@ -62,4 +62,6 @@ On a stop, add what to do about it and that `/sir:build <slug>` resumes. Never r
 - **One question round**, in plan. After it, a question with a recommendation is answered with it and recorded (`sir build assume`); one without stops the build.
 - **Never commit or push yourself.** Commits come from `sir task commit`, `sir fix apply --here` and `sir ship commit`; the push is `/sir:ship`'s. Never on the default branch, never a force-push.
 - **Never skip verification, a red→green proof or `sir ship verify`** to keep a build moving: stop it instead.
+- **Never shorten a stage.** Build mode overrides only the steps it names; every other step of the stage skill runs as written, however small the task (the survey, EnterWorktree, both verification rounds). No one is watching, so the steps are the only check.
+- **Follow the [shared conventions](../_shared/conventions.md) exactly**: JSON input written with the Write tool, one simple command per Bash call, the CLI called by its full path (never wrapped in a shell function or variable), no heredocs or `sed -i` edits.
 - **Never edit `.sir/runs/build/`** by hand: state changes go through `sir build …`.
