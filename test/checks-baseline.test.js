@@ -190,6 +190,47 @@ test('task state: keeps the pre_existing flag for each check that has one', () =
   const byName = Object.fromEntries(state.checks.map((c) => [c.name, c]));
   assert.equal(byName.test.pre_existing, true);
   assert.ok(!('pre_existing' in byName.lint), 'a passing check has no flag');
+  assert.equal(byName.test.base.result, 'fail', 'run state keeps the base record');
+  assert.ok(path.isAbsolute(byName.test.log) && path.isAbsolute(byName.test.base.log), 'run state keeps absolute log paths');
+});
+
+test('receipt: keeps pre_existing, note and base on check entries, with repo-relative log paths', () => {
+  const { dir } = repo({ checks: { lint: 'echo lint-ok', setup: 'true' } });
+  cli(dir, ['checks', 'run', 'test', 'lint', '--task', 'DEMO-001']);
+  const w = cli(dir, ['receipt', 'write', 'DEMO-001', '--json', '{}']);
+  assert.equal(w.code, 0, w.stdout);
+  const receipt = JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/receipts/DEMO-001.json'), 'utf8'));
+  const byName = Object.fromEntries(receipt.checks.map((c) => [c.name, c]));
+  assert.equal(byName.test.pre_existing, true);
+  assert.equal(byName.test.base.result, 'fail');
+  assert.equal(typeof byName.test.base.cached, 'boolean');
+  assert.equal(byName.test.base.setup.result, 'pass');
+  for (const p of [byName.test.log, byName.test.base.log, byName.test.base.setup.log]) {
+    assert.ok(!path.isAbsolute(p) && p.startsWith('.sir/runs/'), `repo-relative log path: ${p}`);
+  }
+  assert.ok(!('pre_existing' in byName.lint) && !('base' in byName.lint), 'a passing check has neither field');
+
+  const noSetup = repo();
+  cli(noSetup.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']);
+  assert.equal(cli(noSetup.dir, ['receipt', 'write', 'DEMO-001', '--json', '{}']).code, 0);
+  const [t] = JSON.parse(fs.readFileSync(path.join(noSetup.dir, '.sir/runs/receipts/DEMO-001.json'), 'utf8')).checks;
+  assert.equal(t.pre_existing, null);
+  assert.match(t.note, /checks\.setup/);
+});
+
+test('checks.record: one exported builder for the persisted check record, used by run state and the receipt', () => {
+  const checks = require('../lib/checks');
+  assert.equal(typeof checks.record, 'function');
+  const r = { name: 'test', command: 'x', result: 'fail', exit_code: 1, duration_ms: 3, summary: ['s'], total_lines: 1, log: '/r/.sir/runs/logs/t.log',
+    pre_existing: false, base: { result: 'pass', cached: false, log: '/r/.sir/runs/logs/b.log', setup: { result: 'pass', log: '/r/.sir/runs/logs/s.log' } } };
+  assert.deepEqual(checks.record(r), { name: 'test', command: 'x', result: 'fail', log: r.log, pre_existing: false, base: r.base });
+  assert.deepEqual(checks.record(r, { root: '/r' }).base, { result: 'pass', cached: false, log: '.sir/runs/logs/b.log', setup: { result: 'pass', log: '.sir/runs/logs/s.log' } });
+  assert.deepEqual(checks.record({ name: 'lint', result: 'pass' }), { name: 'lint', result: 'pass' });
+  const receiptSrc = fs.readFileSync(path.join(ROOT, 'lib/receipt.js'), 'utf8');
+  const cmdSrc = fs.readFileSync(path.join(ROOT, 'bin/commands/checks.js'), 'utf8');
+  assert.match(receiptSrc, /checks\.record\(/);
+  assert.match(cmdSrc, /checks\.record\(/);
+  assert.doesNotMatch(receiptSrc, /c\.result|c\.command|c\.log/, 'lib/receipt.js does not list check fields');
 });
 
 test('/sir:do: a pre_existing failure is recorded and asked about once, never repaired', () => {
