@@ -270,7 +270,7 @@ Validated by `schemas/task.schema.json` (frontmatter-free markdown parsed by a s
 Unified across all review profiles (fixing the playbook's mismatched severity scales and `line_range` types): `id, profile, specialist, source, severity (critical|high|medium|low|info), confidence (certain|likely|possible), root_issue, file, line_range [start,end], evidence (verbatim), fix, hit_count, validator {upheld, proof}`, plus optional `exploit, cwe` for security. Coverage records make "no findings" checkable.
 
 ### 8.4 Change receipt (`.sir/runs/receipts/PFX-NNN.json`)
-`task_id, context_sources[], policy_version, model_route, tools_used[], checks[{name, result, log}], ac_verdicts[], human_corrections, retries, cost {tokens, est_vs_actual}, files_changed[], rollback_point (commit/branch)`.
+`task_id, context_sources[], policy_version, model_route, tools_used[], checks[{name, command?, result, log, pre_existing?, note?, base?}] (one shape, built by `checks.record` in `lib/checks.js` for both run state and the receipt; receipt log paths are repo-relative), ac_verdicts[], human_corrections, retries, cost {tokens, est_vs_actual}, files_changed[], rollback_point (commit/branch)`.
 
 ### 8.5 Trace span
 `ts, session, stage, agent, tool, side_effect_class, decision, duration_ms, tokens?`.

@@ -23,7 +23,29 @@
           "name": { "type": "string" },
           "command": { "type": "string" },
           "result": { "enum": ["pass", "fail", "skipped", "error"] },
-          "log": { "type": "string" }
+          "log": { "type": "string" },
+          "pre_existing": { "type": ["boolean", "null"] },
+          "note": { "type": "string" },
+          "base": {
+            "type": "object",
+            "required": ["result"],
+            "additionalProperties": false,
+            "properties": {
+              "result": { "enum": ["pass", "fail", "skipped", "error"] },
+              "cached": { "type": "boolean" },
+              "log": { "type": ["string", "null"] },
+              "error": { "type": "string" },
+              "setup": {
+                "type": "object",
+                "required": ["result"],
+                "additionalProperties": false,
+                "properties": {
+                  "result": { "enum": ["pass", "fail", "skipped", "error"] },
+                  "log": { "type": "string" }
+                }
+              }
+            }
+          }
         }
       }
     },
