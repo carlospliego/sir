@@ -50,8 +50,8 @@ function assertNoBaseWorktree(dir) {
   assert.ok(!fs.existsSync(wt) || fs.readdirSync(wt).length === 0, 'base worktree directory removed');
 }
 
-test('baseline: pre_existing true when the check also fails at base_commit, false when it passes there', () => {
-  const failing = repo();
+test('baseline: with checks.setup, pre_existing true when the check also fails at base_commit, false when it passes there', () => {
+  const failing = repo({ checks: { setup: 'true' } });
   let r = cli(failing.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']);
   assert.equal(r.code, 1, r.stdout);
   let [t] = r.json.results;
@@ -63,13 +63,30 @@ test('baseline: pre_existing true when the check also fails at base_commit, fals
   assert.match(fs.readFileSync(t.base.log, 'utf8'), /baseline-wt/);
   assertNoBaseWorktree(failing.dir);
 
-  const passing = repo({ base: { status: '0\n' }, head: { status: '1\n' } });
+  const passing = repo({ base: { status: '0\n' }, head: { status: '1\n' }, checks: { setup: 'true' } });
   r = cli(passing.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']);
   [t] = r.json.results;
   assert.equal(t.result, 'fail');
   assert.equal(t.pre_existing, false);
   assert.equal(t.base.result, 'pass');
   assertNoBaseWorktree(passing.dir);
+});
+
+test('baseline: with no checks.setup, a failure at base_commit gives pre_existing null and a note to set checks.setup, never true', () => {
+  const failing = repo();
+  let [t] = cli(failing.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
+  assert.equal(t.result, 'fail');
+  assert.equal(t.base.result, 'fail', 'the base was still run');
+  assert.equal(t.pre_existing, null, 'a bare base checkout may only lack dependencies');
+  assert.match(t.note, /checks\.setup/);
+  assertNoBaseWorktree(failing.dir);
+
+  const passing = repo({ base: { status: '0\n' }, head: { status: '1\n' } });
+  [t] = cli(passing.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
+  assert.equal(t.result, 'fail');
+  assert.equal(t.pre_existing, false, 'a pass at the base is still a regression');
+  assert.equal(t.base.result, 'pass');
+  assert.ok(!('note' in t), 'no setup note when the base passed');
 });
 
 test('baseline: the base worktree is removed when the check errors, times out or cannot be created', () => {
@@ -107,7 +124,8 @@ test('baseline: a second failing run reuses the cached base result and creates n
 
   fs.rmSync(path.join(dir, '.sir/runs/baseline-wt'), { recursive: true, force: true });
   const second = cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results[0];
-  assert.equal(second.pre_existing, true);
+  assert.equal(second.pre_existing, null, 'a cached base failure with no checks.setup is still not pre-existing');
+  assert.match(second.note, /checks\.setup/);
   assert.equal(second.base.cached, true);
   assert.equal(runs(counter), 3, 'only the task-side run ran');
   assert.ok(!fs.existsSync(path.join(dir, '.sir/runs/baseline-wt')), 'no worktree directory was created');
@@ -133,7 +151,8 @@ test('baseline: checks.setup runs in the base worktree first; a failing setup gi
 
   const noSetup = repo();
   [t] = cli(noSetup.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
-  assert.equal(t.pre_existing, true);
+  assert.equal(t.pre_existing, null);
+  assert.match(t.note, /checks\.setup/);
   assert.ok(!('setup' in t.base));
   assert.doesNotMatch(fs.readFileSync(t.base.log, 'utf8'), /setup-seen/);
 });
@@ -165,7 +184,7 @@ test('baseline: skipped for a passing check, a run without --task, and a task wi
 });
 
 test('task state: keeps the pre_existing flag for each check that has one', () => {
-  const { dir } = repo({ checks: { lint: 'echo lint-ok' } });
+  const { dir } = repo({ checks: { lint: 'echo lint-ok', setup: 'true' } });
   cli(dir, ['checks', 'run', 'test', 'lint', '--task', 'DEMO-001']);
   const state = cli(dir, ['task', 'state', 'DEMO-001']).json;
   const byName = Object.fromEntries(state.checks.map((c) => [c.name, c]));

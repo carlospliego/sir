@@ -50,12 +50,94 @@ test('exit 0: every check passed, no conflict, not behind, PR head = local HEAD'
   assert.equal(r.json.polls, 1);
 });
 
-test('exit 0: a PR with no checks is ready, with a note that no checks ran', () => {
+const ago = (sec) => new Date(Date.now() - sec * 1000).toISOString();
+
+test('exit 0: a PR with no checks 120 s after its last push and update is ready, with a note that no checks ran', () => {
   const { dir, head } = setup();
-  const r = ready(dir, scenario(head, { checks: [] }));
+  const r = ready(dir, scenario(head, { checks: [], pr: { updatedAt: ago(600), commits: [{ oid: head, committedDate: ago(900) }] } }));
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.deepEqual(r.json.checks, []);
   assert.ok(r.json.notes.some((n) => /no checks ran/i.test(n)), JSON.stringify(r.json.notes));
+});
+
+test('exit 3: a PR with no checks within 120 s of its head commit push or its last update is still running', () => {
+  const { dir, head } = setup();
+  const cases = {
+    'head commit pushed 10 s ago': { updatedAt: ago(600), commits: [{ oid: head, committedDate: ago(10) }] },
+    'PR updated 10 s ago': { updatedAt: ago(10), commits: [{ oid: head, committedDate: ago(900) }] },
+  };
+  for (const [name, pr] of Object.entries(cases)) {
+    const r = ready(dir, scenario(head, { checks: [], pr }));
+    assert.equal(r.code, 3, `${name}: ${r.stdout}${r.stderr}`);
+    assert.equal(r.json.exit, 3, name);
+    assert.deepEqual(r.json.reasons, [], name);
+    assert.ok(r.json.notes.some((n) => /no checks yet/i.test(n) && /120 s/.test(n)), `${name}: ${JSON.stringify(r.json.notes)}`);
+  }
+  assert.ok(ready(dir, scenario(head, { checks: [], pr: cases['PR updated 10 s ago'] })).calls
+    .some((c) => c[0] === 'pr' && c[1] === 'view' && /updatedAt/.test(c.join(' ')) && /commits/.test(c.join(' '))), 'pr view asks for updatedAt and commits');
+});
+
+test('--wait: a PR with no checks keeps polling until the 120 s window has passed, then is ready', () => {
+  const { dir, head } = setup();
+  const r = ready(dir, scenario(head, { checks: [], pr: { updatedAt: ago(119), commits: [{ oid: head, committedDate: ago(900) }] } }), ['--wait', '--interval', '1', '--timeout', '10']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.ok(r.json.polls >= 2, `polled ${r.json.polls} times`);
+  assert.ok(r.json.notes.some((n) => /no checks ran/i.test(n)), JSON.stringify(r.json.notes));
+});
+
+// A bare origin whose branch task/x is at `sha`.
+function withOrigin(dir, sha) {
+  const remote = path.join(tmpdir('sir-origin-'), 'origin.git');
+  git(path.dirname(remote), 'init', '-q', '--bare', '-b', 'main', remote);
+  git(dir, 'remote', 'add', 'origin', remote);
+  git(dir, 'push', '-q', 'origin', `${sha}:refs/heads/task/x`);
+}
+
+test('exit 3, not 1: the PR head lags local HEAD while the remote branch already equals local HEAD', () => {
+  const { dir, head: old } = setup();
+  fs.writeFileSync(path.join(dir, 'b.txt'), 'b\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'fix');
+  const head = git(dir, 'rev-parse', 'HEAD');
+  withOrigin(dir, head);
+  let r = ready(dir, scenario(head, { pr: { headRefOid: old } }));
+  assert.equal(r.code, 3, r.stdout + r.stderr);
+  assert.deepEqual(r.json.reasons, []);
+  assert.ok(r.json.notes.some((n) => /not caught up/i.test(n)), JSON.stringify(r.json.notes));
+
+  // The remote branch is still at the old commit: a real mismatch, exit 1.
+  const lagging = setup();
+  fs.writeFileSync(path.join(lagging.dir, 'b.txt'), 'b\n');
+  git(lagging.dir, 'add', '-A');
+  git(lagging.dir, 'commit', '-q', '-m', 'unpushed');
+  withOrigin(lagging.dir, lagging.head);
+  r = ready(lagging.dir, scenario(git(lagging.dir, 'rev-parse', 'HEAD'), { pr: { headRefOid: lagging.head } }));
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.deepEqual(r.json.reasons.map((x) => x.kind), ['head_mismatch']);
+});
+
+// ------------------------------------------------------------------ PR state
+
+test('a CLOSED PR exits 1 with the reason `closed`; a MERGED PR exits 0 with the note `merged`', () => {
+  const { dir, head } = setup();
+  let r = ready(dir, scenario(head, { pr: { state: 'CLOSED' } }));
+  assert.equal(r.code, 1, r.stdout + r.stderr);
+  assert.deepEqual(r.json.reasons.map((x) => x.kind), ['closed']);
+  r = ready(dir, scenario(head, { pr: { state: 'CLOSED', mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' } }));
+  assert.equal(r.code, 1, 'a closed PR is not "still running" when GitHub stops computing mergeability');
+  assert.deepEqual(r.json.reasons.map((x) => x.kind), ['closed']);
+
+  r = ready(dir, scenario(head, { pr: { state: 'MERGED' } }));
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.json.ok, true);
+  assert.ok(r.json.notes.includes('merged'), JSON.stringify(r.json.notes));
+  r = ready(dir, scenario(head, { pr: { state: 'MERGED', mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN', headRefOid: '0'.repeat(40) } }));
+  assert.equal(r.code, 0, 'a merged PR is done, whatever its mergeability or head');
+  assert.ok(r.json.notes.includes('merged'));
+
+  r = ready(dir, scenario(head, { pr: { state: 'OPEN' } }));
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.ok(ready(dir, scenario(head)).calls.some((c) => c[0] === 'pr' && c[1] === 'view' && /\bstate\b/.test(c.join(' '))), 'pr view asks for state');
 });
 
 // ------------------------------------------------------------------ exit 1
@@ -201,7 +283,7 @@ test('exit 4 when gh auth fails or the PR does not exist', () => {
 
 // ------------------------------------------------------------------ review threads
 
-test('unresolved review threads are listed and do not change the exit code', () => {
+test('unresolved review threads are listed as path, line and author only, and do not change the exit code', () => {
   const { dir, head } = setup();
   const threads = [
     { isResolved: false, path: 'lib/a.js', line: 3, author: 'rev', body: 'Please rename this.' },
@@ -209,7 +291,10 @@ test('unresolved review threads are listed and do not change the exit code', () 
   ];
   let r = ready(dir, scenario(head, { threads }));
   assert.equal(r.code, 0, r.stdout + r.stderr);
-  assert.deepEqual(r.json.review_threads, [{ path: 'lib/a.js', line: 3, author: 'rev', body: 'Please rename this.' }]);
+  assert.deepEqual(r.json.review_threads, [{ path: 'lib/a.js', line: 3, author: 'rev' }]);
+  assert.ok(!r.stdout.includes('Please rename this.'), 'the comment body is never in the output');
+  const query = r.calls.find((c) => c[0] === 'api' && c[1] === 'graphql').find((x) => x.startsWith('query='));
+  assert.doesNotMatch(query, /\bbody\b/, 'the comment body is not even fetched');
   r = ready(dir, scenario(head, { threads, checks: [{ ...PASS, bucket: 'fail' }] }));
   assert.equal(r.code, 1);
   assert.equal(r.json.review_threads.length, 1);
