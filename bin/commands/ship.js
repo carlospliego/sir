@@ -35,15 +35,23 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     out(r);
     return r.ok ? 0 : 1;
   });
-  cmd('ship ready', 'Is the open PR ready to merge? ship ready --pr N [--wait] [--interval S] [--timeout S]; exit 0 ready (or merged), 1 not ready (reasons, incl. closed), 3 checks still running (incl. no checks within 120 s of a push), 4 PR unreadable', (args, flags) => {
-    const num = (v, d, name) => {
-      if (v === undefined) return d;
-      const n = Number(v);
-      if (!Number.isFinite(n) || n < 0) throw new Error(`--${name} must be a number of seconds`);
-      return n;
+  const READY_USAGE = 'usage: ship ready --pr N [--wait] [--interval S] [--timeout S]';
+  cmd('ship ready', `Is the open PR ready to merge? ship ready --pr N [--wait] [--interval S (default ${ship.READY_INTERVAL_SEC}, min ${ship.READY_MIN_INTERVAL_SEC})] [--timeout S (default ${ship.READY_TIMEOUT_SEC})]; exit 0 ready (or merged), 1 not ready (reasons, incl. closed), 2 usage error (bad flags; no reasons), 3 checks still running (incl. no checks within 120 s of a push), 4 PR unreadable`, (args, flags) => {
+    // Bad flags are a usage error (exit 2), never a thrown error: exit 1 means "not ready" to /sir:ship.
+    const seconds = (name, dflt, min) => {
+      const v = flags[name];
+      if (v === undefined) return { value: dflt };
+      const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+      if (!Number.isFinite(n)) return { error: `${READY_USAGE}: --${name} needs a number of seconds` };
+      if (n < min) return { error: `${READY_USAGE}: --${name} must be at least ${min} s` };
+      return { value: n };
     };
-    if (!flags.pr || flags.pr === true || !/^\d+$/.test(String(flags.pr))) { out({ error: 'usage: ship ready --pr N [--wait] [--interval S] [--timeout S]' }); return 2; }
-    const r = ship.ready(cwdOf(flags), { pr: Number(flags.pr), wait: !!flags.wait, intervalSec: num(flags.interval, 30, 'interval'), timeoutSec: num(flags.timeout, 1800, 'timeout') });
+    if (!flags.pr || flags.pr === true || !/^\d+$/.test(String(flags.pr))) { out({ error: READY_USAGE }); return 2; }
+    const interval = seconds('interval', ship.READY_INTERVAL_SEC, ship.READY_MIN_INTERVAL_SEC);
+    const timeout = seconds('timeout', ship.READY_TIMEOUT_SEC, 0);
+    const bad = interval.error || timeout.error;
+    if (bad) { out({ error: bad }); return 2; }
+    const r = ship.ready(cwdOf(flags), { pr: Number(flags.pr), wait: !!flags.wait, intervalSec: interval.value, timeoutSec: timeout.value });
     out(r);
     return r.exit;
   });
