@@ -33,6 +33,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - SIR-003 — Mark check failures that already fail at the base commit
 - SIR-004 — sir ship ready, and /sir:ship waits for green CI and repairs it
 - SIR-005 — Remove multi-task /sir:do and the implementer agent
+- SIR-006 — Receipt keeps pre_existing on check entries (lib/receipt.js drops it)
 - SIR-007 — Fix the review mediums in ship ready and the baseline
 
 ## [4.0.0] — 2026-10-21
