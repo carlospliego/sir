@@ -39,13 +39,13 @@ function gradeFile(cwd, g) {
 const stubEnv = () => ({ PATH: `${STUB_BIN}:${process.env.PATH}` });
 const gh = (cwd, args) => spawnSync('gh', args, { cwd, encoding: 'utf8', env: { ...gitEnv(), ...stubEnv() } });
 
-test('live case hands-off-build: prompt, npm script, and kept out of pr-check', () => {
+test('live case hands-off-build: prompt, npm script, and part of pr-check', () => {
   const p = fm.split(fs.readFileSync(path.join(CASE, 'prompt.md'), 'utf8'));
   assert.equal(p.data.permission_mode, 'auto', 'runs in auto mode with only what sir grants');
   assert.match(p.body, new RegExp(`/sir:build work/briefs/${SLUG}\\.md`));
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.match(pkg.scripts['e2e:build'], /build-eval-scaffolds\.js && node scripts\/e2e\.js hands-off-build$/);
-  assert.ok(!LIVE_CASES.includes('hands-off-build'), 'not part of npm run pr-check until its cost is measured');
+  assert.ok(LIVE_CASES.includes('hands-off-build'), 'npm run pr-check runs it (about $1.40 and 5 minutes, measured 2026-11-07)');
   assert.match(fs.readFileSync(path.join(CASE, 'scaffold.from'), 'utf8'), /^node-repo init\b/);
   const auto = fm.split(fs.readFileSync(path.join(ROOT, 'evals-live', 'hands-off-auto', 'graders', 'no-denials.md'), 'utf8')).data;
   assert.deepEqual(grader('no-denials'), auto, 'no-denials is the same grader as hands-off-auto');
