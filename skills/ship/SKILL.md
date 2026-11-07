@@ -16,6 +16,7 @@ This is the only skill that commits sir state and pushes. It never force-pushes,
 - tasks to ship (id, title, receipt status, worktree/branch) — warn on any task without a `verified` receipt and ask once whether to continue or run `/sir:verify` first;
 - ship branch, version `current → next` (scheme), changelog file. Unless the user already chose, offer the version as one choice: **patch** (default), **minor**, **major**, or **keep the current version** (`--no-bump`: no version file changes, the changelog entries stay under `[Unreleased]`). Re-run `sir ship plan` with the chosen `--bump` or `--no-bump` before Step 2;
 - other sir state changes that will be committed (e.g. a fresh `/sir:init` scaffold).
+On a ship branch that was already prepared (`reprepare: true`, e.g. to add a task finished after the first prepare), show `prepared_tasks` beside the new tasks; the version stays the one prepared, so offer no version choice and pass no version flag.
 Ask once: **ship this?** (recommended: yes; the user may change branch or version).
 
 ## Step 2 — Prepare (local only)
