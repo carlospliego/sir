@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+'use strict';
+// Scenario-driven gh stub for `sir ship ready` tests. No network. The scenario is a JSON file named by
+// $GH_READY_SCENARIO:
+//   auth      false → every call fails like an unauthenticated gh (exit 4)
+//   pr        {number, url, headRefOid, mergeable, mergeStateStatus, baseRefName}; null → no such PR
+//   checks    [{name, state, bucket, link}]; [] or missing → "no checks reported" (exit 1, empty stdout)
+//   checks_seq  [[...], [...]]: one list per `pr checks` call (the last one repeats); overrides checks
+//   logs      {"<job or run id>": "log text"}; a missing id → run view fails
+//   threads   [{isResolved, path, line, author, body}]; threads_error true → api graphql fails
+// Calls are appended to "<scenario>.calls" (one JSON argv per line) so tests can count polls.
+const fs = require('fs');
+
+const file = process.env.GH_READY_SCENARIO;
+const argv = process.argv.slice(2);
+const fail = (msg, code = 1) => { process.stderr.write(`${msg}\n`); process.exit(code); };
+if (!file) fail('gh-ready-stub: GH_READY_SCENARIO is not set');
+const sc = JSON.parse(fs.readFileSync(file, 'utf8'));
+fs.appendFileSync(`${file}.calls`, `${JSON.stringify(argv)}\n`);
+const calls = fs.readFileSync(`${file}.calls`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+
+if (sc.auth === false) fail('To get started with GitHub CLI, please run:  gh auth login', 4);
+const [a, b] = argv;
+const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
+const print = (v) => { process.stdout.write(typeof v === 'string' ? v : JSON.stringify(v)); };
+
+if (a === 'auth' && b === 'status') { print('Logged in to github.com (stub)\n'); process.exit(0); }
+
+if (a === 'pr' && b === 'view') {
+  if (!sc.pr || String(sc.pr.number) !== String(argv[2])) fail(`GraphQL: Could not resolve to a PullRequest with the number of ${argv[2]}. (repository.pullRequest)`);
+  const fields = (flag('--json') || '').split(',').filter(Boolean);
+  const outp = {};
+  for (const f of fields) if (f in sc.pr) outp[f] = sc.pr[f];
+  print(outp);
+  process.exit(0);
+}
+
+if (a === 'pr' && b === 'checks') {
+  if (!sc.pr || String(sc.pr.number) !== String(argv[2])) fail(`no pull requests found for "${argv[2]}"`);
+  const n = calls.filter((c) => c[0] === 'pr' && c[1] === 'checks').length;
+  const list = sc.checks_seq ? sc.checks_seq[Math.min(n, sc.checks_seq.length) - 1] : sc.checks;
+  if (!list || !list.length) fail(`no checks reported on the '${sc.pr.headRefName || 'branch'}' branch`);
+  print(list);
+  // Like gh: exit 8 while a check is pending, 1 when one failed.
+  if (list.some((c) => c.bucket === 'pending')) process.exit(8);
+  if (list.some((c) => c.bucket === 'fail' || c.bucket === 'cancel')) process.exit(1);
+  process.exit(0);
+}
+
+if (a === 'run' && b === 'view') {
+  const id = flag('--job') || argv.find((x, i) => i >= 2 && /^\d+$/.test(x) && argv[i - 1] !== '--job');
+  const logs = sc.logs || {};
+  if (!argv.includes('--log-failed') || !(id in logs)) fail(`failed to get run log: HTTP 404 (id ${id})`);
+  print(logs[id]);
+  process.exit(0);
+}
+
+if (a === 'api' && b === 'graphql') {
+  if (sc.threads_error) fail('GraphQL: API rate limit exceeded');
+  const nodes = (sc.threads || []).map((t) => ({ isResolved: !!t.isResolved, path: t.path, line: t.line, comments: { nodes: [{ author: { login: t.author }, body: t.body }] } }));
+  print({ data: { repository: { pullRequest: { reviewThreads: { nodes } } } } });
+  process.exit(0);
+}
+
+fail(`gh-ready-stub: unsupported: ${argv.join(' ')}`);
