@@ -150,7 +150,9 @@ test('Q12 there is a way back if the result is wrong', () => {
 });
 
 test('Q13 fan-out follows an explicit graph with joins and single-writer state', () => {
-  for (const s of ['do', 'review', 'fix']) assert.match(read(`skills/${s}/SKILL.md`), /in (a single|one) message/i, `${s} fans out in one message`);
+  for (const s of ['review', 'fix']) assert.match(read(`skills/${s}/SKILL.md`), /in (a single|one) message/i, `${s} fans out in one message`);
+  // /sir:do runs one task at a time; its only fan-out is AC verification, which goes through the shared procedure.
+  assert.match(read('skills/do/SKILL.md'), /\]\(\.\.\/_shared\/ac-verification\.md\)/, 'do fans out through the shared AC verification procedure');
   assert.match(read('skills/_shared/ac-verification.md'), /all in a single message/i);
   assert.match(read('skills/_shared/conventions.md'), /Only the orchestrating session writes shared files/);
   const hooks = JSON.parse(read('hooks/hooks.json')).hooks;

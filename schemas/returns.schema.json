@@ -55,52 +55,6 @@
         }
       }
     },
-    "implementer": {
-      "type": "object",
-      "required": [
-        "id",
-        "status",
-        "files_changed",
-        "summary"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "status": {
-          "enum": [
-            "implemented",
-            "blocked"
-          ]
-        },
-        "files_changed": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "summary": {
-          "type": "string"
-        },
-        "blocked_reason": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "decisions": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "notes": {
-          "type": "object",
-          "description": "Producer-specific extras for the orchestrator; never judged."
-        }
-      }
-    },
     "ac-verifier": {
       "type": "object",
       "required": [

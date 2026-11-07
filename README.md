@@ -56,14 +56,13 @@ flowchart LR
 
     subgraph Agents["Subagents"]
         SUR[surveyor · read-only]
-        IMP[implementer · own worktree]
         ACV[ac-verifier · read-only]
         ACR[ac-refuter · read-only]
         RS[review-specialist · read-only]
         RV[review-validator · read-only]
         FA["fix-author · writes .sir/runs/fix/ only"]
     end
-    DO -.-> SUR & IMP
+    DO -.-> SUR
     VERIFY -.-> ACV & ACR
     REVIEW -.-> RS & RV
     FIX -.-> FA
@@ -96,8 +95,6 @@ flowchart TD
     H -- UNCLEAR --> STOP[Stop and ask]
     I --> J["Hand-off<br/>never commits or pushes: /sir:ship does that"]
 ```
-
-With several IDs, `/sir:do` claims them all, spawns one `implementer` per independent task in parallel (each in its own worktree), and keeps verification and shared-state writes in the orchestrator.
 
 ### Hooks
 

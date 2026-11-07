@@ -8,7 +8,7 @@ const { initRepo, cli, hook, tmpdir } = require('./helpers');
 
 test('route: producers get implement, judges get check; inherit means no override', () => {
   const r = models.route({ models: { implement: 'opus', check: 'sonnet' } });
-  assert.equal(r.agents['sir:implementer'], 'opus');
+  assert.equal(r.agents['sir:fix-author'], 'opus');
   assert.equal(r.agents['sir:review-specialist'], 'opus');
   assert.equal(r.agents['sir:ac-verifier'], 'sonnet');
   assert.equal(r.agents['sir:ac-refuter'], 'sonnet');
@@ -27,9 +27,9 @@ test('route: producers get implement, judges get check; inherit means no overrid
 test('route: effort per role reaches every agent of that role; unset means the agent default', () => {
   // --effort sets only the session; agents run at their own effort unless the spawn passes one.
   const r = models.route({ effort: { implement: 'max', check: 'high' } });
-  assert.equal(r.effort['sir:implementer'], 'max');
+  assert.equal(r.effort['sir:fix-author'], 'max');
   assert.equal(r.effort['sir:review-validator'], 'high');
-  assert.equal(models.route({}).effort['sir:implementer'], null);
+  assert.equal(models.route({}).effort['sir:fix-author'], null);
 });
 
 test('every sir agent has a role, and every role-mapped agent exists', () => {
@@ -65,7 +65,7 @@ test('pre-tool hook: a spawn that leaves out its model or effort gets the routed
   assert.deepEqual(out.hookSpecificOutput.updatedInput, { subagent_type: 'sir:review-validator', prompt: 'x', model: 'opus', effort: 'high' });
   assert.deepEqual(spawn({ subagent_type: 'sir:review-validator', prompt: 'x', model: 'haiku' }).hookSpecificOutput.updatedInput, { subagent_type: 'sir:review-validator', prompt: 'x', model: 'haiku', effort: 'high' }, 'a roster entry keeps its own model');
   assert.equal(spawn({ subagent_type: 'sir:review-validator', prompt: 'x', model: 'opus', effort: 'max' }), null, 'nothing to fill');
-  assert.equal(spawn({ subagent_type: 'sir:implementer', prompt: 'x' }), null, 'inherit: no override');
+  assert.equal(spawn({ subagent_type: 'sir:fix-author', prompt: 'x' }), null, 'inherit: no override');
   assert.equal(spawn({ subagent_type: 'general-purpose', prompt: 'x' }), null);
   assert.equal(hook('sir-hook.js', { cwd: tmpdir(), session_id: 's', hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: 'sir:review-validator', prompt: 'x' } }).json, null, 'outside a sir repo');
 });

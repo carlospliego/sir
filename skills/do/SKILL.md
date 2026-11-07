@@ -1,7 +1,7 @@
 ---
 name: do
 description: Execute a sir task end to end. Plans it first if no valid contract exists; otherwise surveys, asks blocking questions once, works in an isolated git worktree, makes the change, runs the configured checks and independent verification of every acceptance criterion, repairs within a capped number of attempts, writes a change receipt, and marks the task done. Never commits or pushes. Resumes interrupted runs. Use when the user says "do", "work on", "implement", "start", or "pick up" a task id, or "do the next task".
-argument-hint: "<ID> [<ID>...] | next [N]"
+argument-hint: "ID | next"
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git fetch*), Bash(git pull --ff-only*), Bash(git worktree*), Bash(git rev-parse*)
 ---
 
@@ -12,9 +12,9 @@ The contract (`work/tasks/<ID>.md`) is the definition of done. You make the chan
 Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
 **Checkpoint after every step** with `sir task state <ID> --json '{"step": "<step>"}'` so an interrupted run can resume and the stop gate knows where you are.
 
-## Step 0 — Resolve the task(s)
-- `next [N]`: run `sir task next N --session ${CLAUDE_SESSION_ID}`, take `pick` (tasks leased by other sessions are excluded). If nothing is ready, show `needs_plan`/`blocked` and stop.
-- Several ids: go to [Multi-task mode](#multi-task-mode).
+## Step 0 — Resolve the task
+Tasks run one at a time: `/sir:do <ID>` works that task, `/sir:do next` works the next ready one.
+- `next`: run `sir task next --session ${CLAUDE_SESSION_ID}` and take the first `pick` (tasks leased by other sessions are excluded). If nothing is ready, show `needs_plan`/`blocked` and stop.
 - `sir task show <ID>`. If `run_state.step` exists and is not `done`, say where it stopped and ask once: **resume from `<step>`** (recommended) or restart.
 
 ## Step 1 — Contract gate (plan mode)
@@ -67,13 +67,6 @@ Checks: <name> ✓ …   Receipt: .sir/runs/receipts/<ID>.json
 Next: /sir:review (optional) → /sir:ship
 ```
 Then **wait**.
-
-## Multi-task mode
-For `do A B C` (all must pass Step 1 already; plan any that do not, first):
-1. Claim every id first (`sir task claim <ID> --session ${CLAUDE_SESSION_ID}`); skip and report any held by another session. Check overlap: if two tasks' contracts name the same files, run those sequentially.
-2. For the independent set, spawn one `sir:implementer` agent per id **in a single message** (they run in isolated worktrees). Give each its contract text, the surveyor-equivalent context you have, and the exact `sir checks run` command. Validate each return with `sir return check implementer`.
-3. Only you (the orchestrator) write shared state: checkpoint each id, then verify and repair each id (Steps 6–7), then Step 8 per id.
-4. Report one hand-off block per id, plus any blocked ones with their reasons.
 
 ## Guardrails
 - **Never push, stash, or merge**, and never commit — that is `/sir:ship`.

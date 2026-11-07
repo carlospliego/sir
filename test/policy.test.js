@@ -112,7 +112,9 @@ test('read-only agents cannot write, even where the main session could', () => {
   assert.equal(hitsFor('git diff HEAD~1', ro).r.decision, 'none');
   assert.equal(hitsFor('git branch', ro).r.decision, 'none');
   assert.equal(hitsFor('Read:src/a.js', ro).r.decision, 'none');
-  assert.equal(hitsFor('Write:src/b.js', { agentType: 'sir:implementer' }).r.decision, 'none');
+  const fa = { agentType: 'sir:fix-author' };
+  assert.equal(hitsFor('Write:.sir/runs/fix/b.json', fa).r.decision, 'none', 'fix-author writes inside its lane');
+  assert.equal(hitsFor('Write:src/b.js', fa).r.decision, 'deny', 'fix-author cannot write outside its lane');
 });
 
 test('repo overrides tighten by default and loosen only with allow_loosen + override', () => {
