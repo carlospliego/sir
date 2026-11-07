@@ -1,0 +1,41 @@
+{
+  "task_id": "SIR-006",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "receipt.build maps run-state checks through checks.record(c, {root}), which keeps pre_existing (key present, null kept) and base; the schema allows both. test/checks-baseline.test.js 'receipt: keeps pre_existing, note and base…' runs checks run --task then receipt write and asserts pre_existing === true and base.result === 'fail' in .sir/runs/receipts/DEMO-001.json; 11/11 pass. Refuter found no counterexample.",
+          "file": "lib/checks.js",
+          "line": 136,
+          "quote": "...('pre_existing' in r ? { pre_existing: r.pre_existing } : {}),"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "lib/checks.js exports record(); bin/commands/checks.js stores checks.record(r) in run state and lib/receipt.js builds receipt checks with checks.record(c, { root: ctx.root }); the inline field list is gone from lib/receipt.js (evidenceBlock only reads name/result for display). Refuter confirmed no other writer of run-state checks.",
+          "file": "lib/receipt.js",
+          "line": 39,
+          "quote": "checks: (state.checks || []).map((c) => checks.record(c, { root: ctx.root })),"
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Refuter ran npm run lint (exit 0: sir lint ok, policy docs up to date, checklist 15/15) and npm test (exit 0: 237 tests, 237 pass, 0 fail) in the worktree; the verifier saw the same output.",
+          "file": "package.json",
+          "line": 1,
+          "quote": "sir lint: ok"
+        }
+      ]
+    }
+  ]
+}

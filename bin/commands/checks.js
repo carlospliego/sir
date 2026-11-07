@@ -44,7 +44,7 @@ module.exports = ({ cmd, out, cwdOf }) => {
     if (flags.task) {
       const prev = (work.getRunState(ctx, flags.task) || {}).checks || [];
       const byName = new Map(prev.map((c) => [c.name, c]));
-      results.filter((r) => r.result !== 'skipped' && r.result !== 'error').forEach((r) => byName.set(r.name, { name: r.name, command: r.command, result: r.result, log: r.log, ...('pre_existing' in r ? { pre_existing: r.pre_existing } : {}) }));
+      results.filter((r) => r.result !== 'skipped' && r.result !== 'error').forEach((r) => byName.set(r.name, checks.record(r)));
       work.setRunState(ctx, flags.task, { checks: [...byName.values()] });
     }
     const failed = results.filter((r) => r.result === 'fail' || r.result === 'error');
