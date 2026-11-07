@@ -22,7 +22,7 @@ const lines = [
   '- Kill switch (humans only): start Claude Code with `SIR_POLICY=off`.',
   '- Explain any call: `node <plugin>/bin/sir.js policy explain "<command>"` or `--tool Edit <path>`.',
   '- Decision log: `.sir/runs/policy-decisions.jsonl` (secrets redacted).',
-  '- Read-only sir agents (`' + [...require('../lib/policy').READONLY_AGENTS].join('`, `') + '`) are denied any action that changes state, in every mode.',
+  '- Read-only sir agents (`' + [...require('../lib/policy').READONLY_AGENTS].join('`, `') + '`) are denied any action that changes state, in every mode. The one exception is scratch output written strictly inside the OS temp directory (`os.tmpdir()`, `/tmp`, `/private/tmp`), outside the repository and its worktree, such as `npm test > /tmp/out.txt`; a destructive or protected command stays denied wherever its output goes.',
   '',
   '## Decisions by class',
   '',

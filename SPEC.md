@@ -247,7 +247,7 @@ allow_loosen: false         # true lets this file downgrade a plugin default; on
 **Implementation notes (M3, as built):**
 - Rules live in `policy/default-policy.yaml`; each names a detector (`lib/policy.js`) and carries `match`/`no_match` examples that run as unit tests. `docs/policy-reference.md` is generated from it and CI fails on drift.
 - Branch-aware: a `git checkout`/`switch` earlier in the same command changes the branch later segments are judged on; an unknowable switch (`checkout -`) is treated as the default branch.
-- Read-only sir agents (`surveyor`, `ac-verifier`, `ac-refuter`, review specialists/validators) are denied any state-changing action in every mode, using the hook's `agent_type`.
+- Read-only sir agents (`surveyor`, `ac-verifier`, `ac-refuter`, review specialists/validators) are denied any state-changing action in every mode, using the hook's `agent_type`. They may write scratch output strictly inside the OS temp directory (`os.tmpdir()`, `/tmp`, `/private/tmp`) and nowhere else: not the repository or its worktree, `.sir/` (including `.sir/runs/`) or the home directory; a destructive or protected command stays denied wherever its output goes.
 - Outside sir-initialized repos the gate still applies the plugin default (warn: destructive/protected blocked) and writes no state.
 - Human kill switch: start Claude Code with `SIR_POLICY=off` (it also turns off the fail-closed denies). `SIR_HOOK_STDIN_MS` (default `3000`) sets how many milliseconds a hook waits for its stdin to close.
 
