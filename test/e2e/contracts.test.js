@@ -234,6 +234,24 @@ test('contract: in a worktree session, JSON input files go inside the current wo
   assert.match(r.json.error, /not the main checkout/);
 });
 
+test('contract: follow-ups are filed with a draft contract (goal + an AC), never as a bare --title entry', () => {
+  // Seen in a dry run: a follow-up filed from /sir:do with `task add --title` had no contract, so
+  // `/sir:do next` never picked it up.
+  const bad = [];
+  for (const f of [...walk('skills', '.md'), ...walk('agents', '.md')]) {
+    for (const line of read(f).split('\n')) {
+      if (!/follow-?ups?\b/i.test(line) || !/task add/.test(line)) continue;
+      if (/task add --title/.test(line) || !/task add --json/.test(line)) bad.push(`${f}: ${line.trim().slice(0, 100)}`);
+    }
+  }
+  assert.deepEqual(bad, [], 'follow-up lines must use `sir task add --json <file>`');
+  const guard = skill('do').body.split('\n').find((l) => /follow-ups?/i.test(l) && l.startsWith('- **Never edit outside'));
+  assert.ok(guard, '/sir:do Guardrails say how to file follow-ups');
+  assert.match(guard, /`sir task add --json \.sir\/runs\/input\/[^`]+\.json`/);
+  assert.match(guard, /goal/);
+  assert.match(guard, /acceptance criterion/);
+});
+
 test('contract: /sir:do cuts the task worktree from an explicit base, the sha it checkpoints', () => {
   // Seen in a dry run: EnterWorktree with `name` branches from origin/<default>, not from the local HEAD the
   // task builds on, so a task got a stale base and the session rebuilt the worktree by hand.

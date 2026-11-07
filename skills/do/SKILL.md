@@ -75,5 +75,5 @@ Then **wait**.
 - **Never push, stash, or merge**, and never commit — that is `/sir:ship`.
 - **Never judge your own work**: never check an AC box by hand, never add `enumerate:` lines, never skip verification.
 - **Never exceed the repair cap**; never report a task done without `all_pass: true` from `sir verify record`.
-- **Never edit outside the task's scope** — open follow-ups with `sir task add --title "..."`.
+- **Never edit outside the task's scope** — file each follow-up with a draft contract so `/sir:do next` can pick it up: write `{"title", "goal", "inputs" (where you saw it), "acceptance_criteria": [at least one falsifiable acceptance criterion]}` to `.sir/runs/input/followup-<n>.json` and run `sir task add --json .sir/runs/input/followup-<n>.json`; fix any lint errors it reports (never `--force`). Name the new ids in the hand-off.
 - **Checkpoint before asking the user anything** (`awaiting-user`) and before every step.
