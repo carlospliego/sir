@@ -159,7 +159,7 @@ Shared conventions (in `skills/_shared/`, included — not duplicated — per th
 | Agent | Tools (enforced allowlist) | Returns (schema) |
 |---|---|---|
 | `surveyor` | Read, Grep, Glob, read-only Bash | `{files[], conventions[], overlapping_tasks[]}` |
-| `implementer` | full, scoped to worktree | `{id, files_changed[], checks, blocked_reason?}` |
+| `implementer` | full, scoped to worktree | `{id, files_changed[], checks, blocked_reason?}` (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) |
 | `ac-verifier` | Read, Grep, Glob, read-only Bash | `{ac_id, verdict PASS\|FAIL\|UNCLEAR, evidence, file, line, confidence}` |
 | `ac-refuter` | same as verifier | `{ac_id, refutation CONFIRMED\|REFUTED, evidence, file, line}` |
 | `review-specialist` | read-only; one brief per lens loaded from `skills/review/specialists/` | `finding.schema.json` JSONL + `coverage.schema.json` JSONL |
@@ -321,7 +321,7 @@ Each milestone ends with a demo on a fixture repo and a user check-in. Each is s
 |---|---|---|
 | **M0 — Skeleton** | `plugin.json`, marketplace, dir layout, `CLAUDE.md`/README for this repo, CI (validate + lint + hook tests), schemas drafted | `claude plugin validate` green on Linux + macOS CI; `--plugin-dir` loads with 0 skills erroring |
 | **M1 — State & context (L1)** | `init`, `task`, templates, `.sir/config.yaml` schema, `state-spine` hook, context monitor | `init` correct on 6 stack fixtures; `task add` → valid contract; spine appears after `/compact` |
-| **M2 — Execute & verify (L2)** | `do`, `verify`, agents (surveyor/implementer/verifier/refuter), checks wrapper (trim), repair cap, receipts, `Stop` done-gate | Eval: false PASS caught by refuter; cap triggers exhaustion report; interrupted `do` resumes |
+| **M2 — Execute & verify (L2)** | `do`, `verify`, agents (surveyor/implementer/verifier/refuter) (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.), checks wrapper (trim), repair cap, receipts, `Stop` done-gate | Eval: false PASS caught by refuter; cap triggers exhaustion report; interrupted `do` resumes |
 | **M3 — Control & trust (L3)** | Policy gate hook, default policy + registry, decision log, generated reference, protected paths, warn→enforce | Eval: force-push denied, push asks, `.env` edit denied, policy self-edit denied; docs regenerate with no diff |
 | **M4 — Review engine** | `review` (code, security profiles), unified schemas, pre-pass detection, validators, ledger; `fix` | Fixture scores ≥ playbook baseline; no finding without validator proof; re-review suppresses known findings |
 | **M5 — Planning** | `plan feature` / `plan initiative`, `review` spec + plan profiles, tasks.json → todo import | Feature spec → imported tasks all pass task schema; plan review flags a seeded spec/plan contradiction |

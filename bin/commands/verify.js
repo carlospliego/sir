@@ -3,7 +3,7 @@ const work = require('../../lib/work');
 const verify = require('../../lib/verify');
 const schema = require('../../lib/schema');
 
-const AGENTS = ['surveyor', 'implementer', 'ac-verifier', 'ac-refuter', 'review-specialist', 'review-validator', 'fix-author'];
+const AGENTS = ['surveyor', 'ac-verifier', 'ac-refuter', 'review-specialist', 'review-validator', 'fix-author'];
 
 // Extract the last fenced ```json block (or the whole text) and parse it.
 function extractJson(text) {
