@@ -177,7 +177,7 @@ Shared conventions (in `skills/_shared/`, included — not duplicated — per th
 | Event | Hook | Behavior | Blocking? |
 |---|---|---|---|
 | `SessionStart` (startup, resume, compact) | `state-spine` | Inject active task, ACs, branch/worktree, policy mode, relevant lessons. Fast (<300ms). | no |
-| `PreToolUse` (all) | `policy-gate` | Evaluate merged policy → allow/ask/deny with reason; log decision. Fails **closed** for `destructive` class. | yes (exit 2 / JSON decision) |
+| `PreToolUse` (all) | `policy-gate` | Evaluate merged policy → allow/ask/deny with reason; log decision. Fails **closed** in every mode: a gate error (including `lib/policy` failing to load) denies every tool outside `READ_TOOLS`, and unreadable input (empty, unparseable, no `tool_name`, or a `SIR_HOOK_STDIN_MS` timeout) denies every call. | yes (exit 2 / JSON decision) |
 | `PostToolUse` (all, async) | `trace` | Append span to `.sir/runs/traces.jsonl`. | no |
 | `PostToolUse` (all, async) | `context-monitor` | Warn at ≤35% / ≤25% remaining (configurable), debounced; advises saving state to task file. Uses the session's own metrics source; no statusline dependency required. | no |
 | `PostToolUse` (`Edit\|Write`) | `checks-on-edit` (opt-in) | Run `checks.format`/`checks.lint` on changed file if configured; feed failures back. | no |
@@ -201,7 +201,7 @@ Hooks are Node, zero dependencies, `${CLAUDE_PLUGIN_ROOT}`-relative, quote `$CLA
 1. Normalize: for `Bash`, split compound commands on `&&`, `||`, `;`, `|` and evaluate every segment; for `Edit`/`Write`/`Read`, resolve the real path (symlinks, `..`).
 2. Classify each segment into a side-effect class (first matching rule wins; most severe segment wins overall).
 3. Map class → decision for the current mode.
-4. Log `{ts, session, tool, input_summary, class, rule_id, decision, mode}` to `.sir/runs/policy-decisions.jsonl` (secrets redacted).
+4. Log `{ts, session, agent_type, tool, input, class, rule, decision, would_decision, mode, policy_version, message}` to `.sir/runs/policy-decisions.jsonl` (secrets redacted, rotated to `.1` above 5 MB). One writer (`hooks/bin/_gate-log.js`) serves the gate and the dispatcher's fail-closed denies, so every record has these fields.
 5. Return the decision + a human-readable reason (shown to the model so it can choose a different approach).
 
 **Side-effect classes and default decisions:**
@@ -236,7 +236,8 @@ allow_loosen: false         # true lets this file downgrade a plugin default; on
 
 **Failure behavior:**
 - Malformed `.sir/policy.yaml` → fall back to plugin default, tell the user once per session.
-- Hook internal error → a minimal built-in destructive/protected check still runs first; if even that fails, exit non-blocking with a loud warning (so a bug can't brick every session) and log it.
+- Gate internal error → fail **closed** in every mode (enforce and warn): if the policy gate throws or `lib/policy` fails to load, every tool outside `READ_TOOLS` is denied, while the core read tools (`Read`, `Grep`, `Glob`, `LS`) still pass so the session can inspect the failure. Unreadable hook input (empty, unparseable, no `tool_name`, or stdin still open after `SIR_HOOK_STDIN_MS`) denies every call. Each deny names `SIR_POLICY=off` and is logged as class `gate-error`.
+- Every other hook event fails safe: a failing handler writes to stderr, prints nothing and the rest still run; on a stdin timeout they still get the payload buffered so far.
 - Every default rule has an allow/ask/deny unit test in `evals/hooks/policy/`.
 
 **Interaction with native permissions & auto mode:** Claude Code's own `deny` rules and auto-mode hard blocks still apply first; `sir` adds classification, reasons, logging and repo-specific protected paths. `init` proposes a matching native baseline (`deny`: force-push, push to the default branch, `rm -rf /`, `Read`/`Edit` of `.env*` and key files; `ask`: `gh pr merge`, `gh release`) so the hard blocks hold even if the hook is disabled. `git push` is deliberately *not* a native `ask` rule, so `ship` can push without a prompt; outside `ship` the `sir` gate asks.
@@ -246,7 +247,7 @@ allow_loosen: false         # true lets this file downgrade a plugin default; on
 - Branch-aware: a `git checkout`/`switch` earlier in the same command changes the branch later segments are judged on; an unknowable switch (`checkout -`) is treated as the default branch.
 - Read-only sir agents (`surveyor`, `ac-verifier`, `ac-refuter`, review specialists/validators) are denied any state-changing action in every mode, using the hook's `agent_type`.
 - Outside sir-initialized repos the gate still applies the plugin default (warn: destructive/protected blocked) and writes no state.
-- Human kill switch: start Claude Code with `SIR_POLICY=off`.
+- Human kill switch: start Claude Code with `SIR_POLICY=off` (it also turns off the fail-closed denies). `SIR_HOOK_STDIN_MS` (default `3000`) sets how many milliseconds a hook waits for its stdin to close.
 
 ---
 

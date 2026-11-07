@@ -98,7 +98,7 @@ flowchart TD
 
 ### Hooks
 
-One dispatcher (`hooks/bin/sir-hook.js`) runs every handler for an event in order; the first non-empty output wins, a failing handler never stops the others, and tracing runs last.
+One dispatcher (`hooks/bin/sir-hook.js`) runs every handler for an event in order; the first non-empty output wins and tracing runs last. A failing handler never stops the others, with one exception: on `PreToolUse` the policy gate fails closed and its deny ends the event (see [Safety](#safety-the-permission-gate)).
 
 ```mermaid
 flowchart LR
@@ -123,7 +123,9 @@ A `PreToolUse` hook classifies every tool call (each shell segment, including `$
 | protected (secrets, the policy file, `.git/`) | **deny** | **deny** |
 | destructive (force-push, push/commit on default branch, `reset --hard`, `rm -rf`, `terraform destroy`, …) | **deny** | **deny** |
 
-`git push` is allowed without a prompt only for the branch `/sir:ship` is shipping, in that session. Read-only agents (verifiers, reviewers, surveyor) cannot change state at all. Full rule list: [docs/policy-reference.md](docs/policy-reference.md). Explain any call: `node <plugin>/bin/sir.js policy explain "<command>"`. Kill switch (humans): start Claude Code with `SIR_POLICY=off`.
+**The gate fails closed, in every mode (warn included).** If the gate itself errors (a bug, or `lib/policy` failing to load), every tool outside the read-only set is denied, while `Read`, `Grep`, `Glob` and the other read tools still pass so the session can inspect the failure. If the hook input cannot be read (empty, unparseable, no `tool_name`, or stdin still open after `SIR_HOOK_STDIN_MS`), every call is denied. Each of these denies is logged as class `gate-error` in `.sir/runs/policy-decisions.jsonl`, through the same writer as every other gate decision.
+
+`git push` is allowed without a prompt only for the branch `/sir:ship` is shipping, in that session. Read-only agents (verifiers, reviewers, surveyor) cannot change state at all. Full rule list: [docs/policy-reference.md](docs/policy-reference.md). Explain any call: `node <plugin>/bin/sir.js policy explain "<command>"`. Kill switch (humans): start Claude Code with `SIR_POLICY=off`; it also turns off the fail-closed denies. `SIR_HOOK_STDIN_MS` (default `3000`) sets how many milliseconds a hook waits for its input to close: on a timeout the gate denies the call, and other events still use the payload received so far.
 
 ## What sir writes in your repo
 
