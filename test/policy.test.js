@@ -214,3 +214,24 @@ test('zsh: a multi-word variable used as the command is denied in every mode (zs
   r = hook('policy-gate.js', base, { SHELL: '/bin/zsh', SIR_POLICY: 'off' });
   assert.equal(r.stdout, '');
 });
+
+test('parser stress: wrapped and nested destructive/protected commands keep their class and never throw', () => {
+  const payloads = ['git push --force', 'rm -rf src', 'cat .env'];
+  const wrappers = {
+    'bash -c nested 2 deep': (p) => `bash -c "bash -c '${p}'"`,
+    'bash -c nested 3 deep': (p) => `bash -c "bash -c \\"bash -c '${p}'\\""`,
+    'heredoc fed to bash': (p) => `bash <<EOF\n${p}\nEOF`,
+    '$(…)': (p) => `echo "$(${p})"`,
+    'FOO=1 env prefix': (p) => `FOO=1 ${p}`,
+    'command': (p) => `command ${p}`,
+    'env': (p) => `env ${p}`,
+    'nohup': (p) => `nohup ${p}`,
+  };
+  const cases = payloads.flatMap((p) => Object.entries(wrappers).map(([form, wrap]) => ({ payload: p, form, cmd: wrap(p) })));
+  assert.equal(cases.length, 24);
+  for (const { payload, form, cmd } of cases) {
+    let r;
+    assert.doesNotThrow(() => { r = hitsFor(cmd).r; }, `${form} / ${payload} threw: ${JSON.stringify(cmd)}`);
+    assert.ok(['destructive', 'protected'].includes(r.class), `${form} / ${payload}: ${JSON.stringify(cmd)} → ${r.class} (${r.rule})`);
+  }
+});
