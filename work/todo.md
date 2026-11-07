@@ -4,13 +4,12 @@ Index of tasks. Each entry links to its contract in `tasks/`. Managed by `/sir:t
 
 ## Open
 
-- [ ] `SIR-010` — Check baselines: correct verdicts, shared base worktree, documented setup → [SIR-010.md](tasks/SIR-010.md)
-- [ ] `SIR-012` — One GitHub client, one repair procedure, accurate SPEC and CHANGELOG → [SIR-012.md](tasks/SIR-012.md)
-- [ ] `SIR-013` — Done-gate lets a stop through while the task's own agents are running → [SIR-013.md](tasks/SIR-013.md)
-- [ ] `SIR-014` — Read-only agents may write scratch files in the OS temp directory → [SIR-014.md](tasks/SIR-014.md)
-
 ## Done
 
+- [x] `SIR-014` — Read-only agents may write scratch files in the OS temp directory → [SIR-014.md](done/SIR-014.md)
+- [x] `SIR-013` — Done-gate lets a stop through while the task's own agents are running → [SIR-013.md](done/SIR-013.md)
+- [x] `SIR-012` — One GitHub client, one repair procedure, accurate SPEC and CHANGELOG → [SIR-012.md](done/SIR-012.md)
+- [x] `SIR-010` — Check baselines: correct verdicts, shared base worktree, documented setup → [SIR-010.md](done/SIR-010.md)
 - [x] `SIR-011` — Gate and hooks: keep payloads on timeout, one decision-log writer, docs → [SIR-011.md](done/SIR-011.md)
 - [x] `SIR-009` — ship commit --paths: literal paths only, no-op when unchanged → [SIR-009.md](done/SIR-009.md)
 - [x] `SIR-008` — sir ship ready: robust --wait, strict flags, bounded log fetching → [SIR-008.md](done/SIR-008.md)
