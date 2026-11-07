@@ -126,7 +126,7 @@ The playbook's 10-component blueprint, and what `sir` provides for each.
 | **Memory** | Three tiers: turn (scratchpad), task (`work/` files), long-term (`.sir/lessons.md`, keyed by path/area). Promotion to long-term only through `retro` with human approval. Every memory write has a named reader (SessionStart loads lessons for paths the active task touches). | L2 |
 | **Result** | Change receipt JSON per task (§8.4) + evidence block in the PR body; release checks (changelog, version files consistency) in `ship`; human approval before push/PR. | L2–L3 |
 | **Tracing & Cost** | Async `PostToolUse`/`SubagentStop`/`Stop` hooks append spans to `.sir/runs/traces.jsonl` (stage, agent, tool, duration, tokens where available). Receipts summarize totals; `do` compares estimate vs. actual. | L3 |
-| **Subagents** | Defined in `agents/` with role, tier, tool allowlist, required return schema; orchestrator-only writes to shared files; partitioned file ownership in multi-task runs. | L2 |
+| **Subagents** | Defined in `agents/` with role, tier, tool allowlist, required return schema; orchestrator-only writes to shared files; partitioned file ownership in multi-task runs (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.). | L2 |
 
 ---
 
@@ -139,7 +139,7 @@ Lean set merged from the playbook's 19. All invoked as `/sir:<name>`. Each SKILL
 | `init` | setup | init | Detect stack, write `.sir/config.yaml`, scaffold `work/`, CLAUDE.md (if absent), `.gitignore` entries, suggested permissions. Idempotent; re-run fills gaps only. Ends with on-disk ✓/✗ check. |
 | `task` | intake | add-task, next | `task add` (one-question-at-a-time interview → contract file + todo entry, mkdir lock, ID uniqueness), `task next [N]` (rank by readiness: well-formed contract, deps met), `task list`. |
 | `plan` | spec + plan | prd, plan, set-context | `plan feature <slug>`: discovery (≤8 questions) → `spec.md` → `plan.md` → `tasks.json` → **import into todo.md** as real task contracts. `plan initiative <slug>`: project/architecture/roadmap/verification docs. Phase 0 is a read-only codebase sweep. Each phase gated. Plan-only: never writes code. |
-| `do` | execute | do-task | `do <ID…>`: refuse if ACs missing/unfalsifiable → survey subagent → one batched list of blocking questions → sync pre-flight → worktree → implement → `checks.*` → `verify` (repair loop ≤ cap) → receipt → mark done. Never commits. Multi-ID: one worktree agent per ID with structured returns. |
+| `do` | execute | do-task | `do <ID…>` (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) — now `do <ID>` or `do next`: refuse if ACs missing/unfalsifiable → survey subagent → one batched list of blocking questions → sync pre-flight → worktree → implement → `checks.*` → `verify` (repair loop ≤ cap) → receipt → mark done. Never commits. Multi-ID: one worktree agent per ID with structured returns. (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) |
 | `verify` | verify | ac | Standalone independent AC verification (the shared engine `do` uses). Writes `.acs.json`, flips checkboxes, stamps date from `date +%F`. |
 | `review` | review | code-review-team, sec-review-team, spec-review, plan-review | One engine, **profiles**: `code`, `security`, `spec`, `plan`. Pre-run confirmation with roster + cost estimate (`--yes` skips) → deterministic pre-pass → parallel specialists → dedupe by `root_issue` → validators with per-category proof standards (2-of-3 panel for critical/major) → report + ledger for re-review. Review-only: never edits. |
 | `fix` | review | sec-review-fixes | Takes validated findings from any `review` run; fix-author agents produce diff + regression test; user approves each (a/e/s/x); applies on a branch; regression test must pass. |
@@ -159,7 +159,7 @@ Shared conventions (in `skills/_shared/`, included — not duplicated — per th
 | Agent | Tools (enforced allowlist) | Returns (schema) |
 |---|---|---|
 | `surveyor` | Read, Grep, Glob, read-only Bash | `{files[], conventions[], overlapping_tasks[]}` |
-| `implementer` | full, scoped to worktree | `{id, files_changed[], checks, blocked_reason?}` (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) |
+| `implementer` (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) | full, scoped to worktree | `{id, files_changed[], checks, blocked_reason?}` |
 | `ac-verifier` | Read, Grep, Glob, read-only Bash | `{ac_id, verdict PASS\|FAIL\|UNCLEAR, evidence, file, line, confidence}` |
 | `ac-refuter` | same as verifier | `{ac_id, refutation CONFIRMED\|REFUTED, evidence, file, line}` |
 | `review-specialist` | read-only; one brief per lens loaded from `skills/review/specialists/` | `finding.schema.json` JSONL + `coverage.schema.json` JSONL |
@@ -322,7 +322,7 @@ Each milestone ends with a demo on a fixture repo and a user check-in. Each is s
 |---|---|---|
 | **M0 — Skeleton** | `plugin.json`, marketplace, dir layout, `CLAUDE.md`/README for this repo, CI (validate + lint + hook tests), schemas drafted | `claude plugin validate` green on Linux + macOS CI; `--plugin-dir` loads with 0 skills erroring |
 | **M1 — State & context (L1)** | `init`, `task`, templates, `.sir/config.yaml` schema, `state-spine` hook, context monitor | `init` correct on 6 stack fixtures; `task add` → valid contract; spine appears after `/compact` |
-| **M2 — Execute & verify (L2)** | `do`, `verify`, agents (surveyor/implementer/verifier/refuter) (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.), checks wrapper (trim), repair cap, receipts, `Stop` done-gate | Eval: false PASS caught by refuter; cap triggers exhaustion report; interrupted `do` resumes |
+| **M2 — Execute & verify (L2)** | `do`, `verify`, agents (surveyor/implementer (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.)/verifier/refuter), checks wrapper (trim), repair cap, receipts, `Stop` done-gate | Eval: false PASS caught by refuter; cap triggers exhaustion report; interrupted `do` resumes |
 | **M3 — Control & trust (L3)** | Policy gate hook, default policy + registry, decision log, generated reference, protected paths, warn→enforce | Eval: force-push denied, push asks, `.env` edit denied, policy self-edit denied; docs regenerate with no diff |
 | **M4 — Review engine** | `review` (code, security profiles), unified schemas, pre-pass detection, validators, ledger; `fix` | Fixture scores ≥ playbook baseline; no finding without validator proof; re-review suppresses known findings |
 | **M5 — Planning** | `plan feature` / `plan initiative`, `review` spec + plan profiles, tasks.json → todo import | Feature spec → imported tasks all pass task schema; plan review flags a seeded spec/plan contradiction |
