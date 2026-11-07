@@ -1,7 +1,7 @@
 ---
 name: ship
 description: Ship finished, verified sir work to GitHub. Creates a ship branch (never commits to the default branch), merges task worktrees with --no-ff, archives done tasks, updates the changelog and version files, commits with a message you approve, verifies everything from disk, pushes, opens a pull request whose body carries each task's evidence block, confirms the three shipped predicates (remote head = local, PR exists, versions consistent), then waits for CI and repairs failing checks within the repair cap, so it ends at a green PR or a clear stop reason. Use when the user says ship, release, open a PR, wrap up, or publish finished tasks.
-argument-hint: "[--bump patch|minor|major] [--version X] [--branch NAME] [--draft]"
+argument-hint: "[--bump patch|minor|major | --no-bump] [--version X] [--branch NAME] [--draft]"
 disable-model-invocation: true
 allowed-tools: Read, Glob, Grep, Edit, Write, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git rev-parse*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
 ---
@@ -12,14 +12,14 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 This is the only skill that commits sir state and pushes. It never force-pushes, never stashes, never pushes the default branch.
 
 ## Step 1 — Plan
-`sir ship plan [--bump …] [--branch …]`. If `blockers` is non-empty, report them and stop. Show:
+`sir ship plan [--bump patch|minor|major | --no-bump] [--branch …]`. If `blockers` is non-empty, report them and stop; `warnings` are shown, never a stop. Show:
 - tasks to ship (id, title, receipt status, worktree/branch) — warn on any task without a `verified` receipt and ask once whether to continue or run `/sir:verify` first;
-- ship branch, version `current → next` (scheme), changelog file;
+- ship branch, version `current → next` (scheme), changelog file. Unless the user already chose, offer the version as one choice: **patch** (default), **minor**, **major**, or **keep the current version** (`--no-bump`: no version file changes, the changelog entries stay under `[Unreleased]`). Re-run `sir ship plan` with the chosen `--bump` or `--no-bump` before Step 2;
 - other sir state changes that will be committed (e.g. a fresh `/sir:init` scaffold).
 Ask once: **ship this?** (recommended: yes; the user may change branch or version).
 
 ## Step 2 — Prepare (local only)
-`sir ship prepare [--branch B] [--version V]`. It creates the branch from the current checkout (uncommitted sir state comes along), commits each task worktree on its own branch, merges those branches with `--no-ff`, archives done tasks (links rewritten), updates the changelog and version files, and stages by explicit path. On `ok: false`, show `failed_at`/`reason`/`hint` and stop — never resolve a merge conflict silently.
+`sir ship prepare [--branch B] [--bump K | --version V | --no-bump]`, with the version choice from Step 1 (`--no-bump` when the user keeps the current version). It creates the branch from the current checkout (uncommitted sir state comes along), commits each task worktree on its own branch, merges those branches with `--no-ff`, archives done tasks (links rewritten), updates the changelog and version files, and stages by explicit path. On `ok: false`, show `failed_at`/`reason`/`hint` and stop — never resolve a merge conflict silently.
 
 ## Step 3 — Commit (user approves the message)
 Show `git diff --cached --stat` and the `suggested_message` (rewrite it to match the repo's commit style from `git log --oneline -10`). Append the session's commit attribution lines if your environment specifies any. Ask: **commit with this message?** On yes: `sir ship commit --json '{"message": "<approved message>"}'`.

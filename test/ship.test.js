@@ -9,12 +9,12 @@ const ship = require('../lib/ship');
 const STUB = path.join(__dirname, 'fixtures', 'gh-stub');
 const env = () => ({ ...gitEnv(), PATH: `${STUB}:${process.env.PATH}` });
 
-function doneTask() {
+function doneTask(answers) {
   const dir = initRepo({
     'package.json': JSON.stringify({ name: 'x', version: '1.2.0', scripts: { test: 'node --test' } }, null, 2) + '\n',
     'CHANGELOG.md': '# Changelog\n\n## [Unreleased]\n\n### Added\n- something earlier\n\n## [1.2.0] — 2026-01-01\n- old\n',
     'src/math.js': 'exports.add = (a, b) => a + b;\n',
-  });
+  }, answers);
   // Code is committed by mkRepo; the sir scaffold stays uncommitted on main (as right after /sir:init).
   const remote = path.join(tmpdir(), 'origin.git');
   git(path.dirname(remote), 'init', '-q', '--bare', '-b', 'main', remote);
@@ -108,6 +108,79 @@ test('PR body quotes only reviews whose head commit is on the ship branch and no
   const body = fs.readFileSync(path.join(dir, prep.json.pr_body_file), 'utf8');
   assert.match(body, /- code review: \*\*Recommendation: OK\*\*/);
   assert.doesNotMatch(body, /FIX-BEFORE-MERGE|BLOCK|security review|legacy/, body);
+});
+
+test('--no-bump keeps the version: plan, prepare, plan.json, verify (unchanged checks) and the shipped predicate', () => {
+  const { dir } = doneTask();
+  const p = cli(dir, ['ship', 'plan', '--no-bump'], undefined, env()).json;
+  assert.equal(p.ok, true, JSON.stringify(p.blockers));
+  assert.equal(p.versioning.current, '1.2.0');
+  assert.equal(p.versioning.next, null);
+  assert.equal(p.versioning.keep, true);
+  const prep = cli(dir, ['ship', 'prepare', '--no-bump'], undefined, env());
+  assert.equal(prep.code, 0, prep.stdout);
+  assert.equal(prep.json.version, null);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version, '1.2.0');
+  assert.ok(!prep.json.staged.includes('package.json'), 'version files untouched');
+  const cl = fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8');
+  assert.match(cl, /## \[Unreleased\]\n\n### Added\n- something earlier\n\n### Shipped tasks\n- DEMO-001 — Add subtract\n\n## \[1\.2\.0\]/);
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, '.sir', 'runs', 'ship', 'task__demo-001', 'plan.json'), 'utf8'));
+  assert.equal(saved.version, null);
+  assert.equal(saved.held_version, '1.2.0');
+  cli(dir, ['ship', 'commit', '--json', '{"message": "DEMO-001 — Add subtract"}'], undefined, env());
+  const v = cli(dir, ['ship', 'verify', '--branch', 'task/demo-001']).json;
+  assert.equal(v.ok, true, JSON.stringify(v.checks.filter((x) => !x.ok)));
+  assert.ok(v.checks.some((c) => c.name === 'package.json = 1.2.0 (unchanged)' && c.ok), JSON.stringify(v.checks));
+  git(dir, 'push', '-q', '-u', 'origin', 'task/demo-001');
+  const url = require('child_process').execFileSync(path.join(STUB, 'gh'), ['pr', 'create', '--base', 'main', '--head', 'task/demo-001', '--title', 't'], { cwd: dir, encoding: 'utf8' }).trim();
+  const s = cli(dir, ['ship', 'shipped', '--branch', 'task/demo-001', '--pr-url', url], undefined, env()).json;
+  const consistent = s.predicates.find((x) => x.name === 'version strings consistent');
+  assert.equal(consistent.ok, true);
+  assert.match(consistent.detail, /package\.json = 1\.2\.0 \(unchanged\):true/);
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '1.2.1' }) + '\n');
+  git(dir, 'commit', '-qam', 'sneaky bump');
+  const drift = cli(dir, ['ship', 'verify', '--branch', 'task/demo-001']).json;
+  assert.ok(drift.checks.some((c) => c.name === 'package.json = 1.2.0 (unchanged)' && !c.ok && c.detail === '1.2.1'), JSON.stringify(drift.checks));
+});
+
+test('--no-bump with --version is a usage error; the help text lists --no-bump', () => {
+  const { dir } = doneTask();
+  const r = cli(dir, ['ship', 'prepare', '--no-bump', '--version', '9.0.0'], undefined, env());
+  assert.equal(r.code, 2, r.stdout);
+  assert.match(r.json.error, /--no-bump/);
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main', 'nothing prepared');
+  const help = cli(dir, ['help']).stdout + cli(dir, ['--help']).stdout;
+  assert.match(help, /ship plan[^\n]*--no-bump/);
+  assert.match(help, /ship prepare[^\n]*--no-bump/);
+});
+
+test('version predicate: "versioning off" only for scheme none with no version files', () => {
+  const off = doneTask({ prefix: 'DEMO', versioning: { scheme: 'none', files: [], changelog: 'CHANGELOG.md' } });
+  cli(off.dir, ['ship', 'prepare'], undefined, env());
+  cli(off.dir, ['ship', 'commit', '--json', '{"message": "DEMO-001 — Add subtract"}'], undefined, env());
+  let s = cli(off.dir, ['ship', 'shipped', '--branch', 'task/demo-001'], undefined, env()).json;
+  let pred = s.predicates.find((x) => x.name === 'version strings consistent');
+  assert.equal(pred.ok, true);
+  assert.equal(pred.detail, 'versioning off');
+  // scheme none but a version file: the file is checked as unchanged, not reported as "versioning off".
+  const held = doneTask({ prefix: 'DEMO', versioning: { scheme: 'none', files: ['package.json'], changelog: 'CHANGELOG.md' } });
+  cli(held.dir, ['ship', 'prepare'], undefined, env());
+  cli(held.dir, ['ship', 'commit', '--json', '{"message": "DEMO-001 — Add subtract"}'], undefined, env());
+  s = cli(held.dir, ['ship', 'shipped', '--branch', 'task/demo-001'], undefined, env()).json;
+  pred = s.predicates.find((x) => x.name === 'version strings consistent');
+  assert.match(pred.detail, /package\.json = 1\.2\.0 \(unchanged\):true/);
+});
+
+test('skills/ship/SKILL.md: the plan step offers patch, minor, major or keeping the version, and passes --no-bump', () => {
+  const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'ship', 'SKILL.md'), 'utf8');
+  const step1 = /## Step 1[\s\S]*?(?=\n## )/.exec(skill)[0];
+  assert.match(step1, /patch/);
+  assert.match(step1, /minor/);
+  assert.match(step1, /major/);
+  assert.match(step1, /keep the current version/i);
+  assert.match(step1, /--no-bump/);
+  assert.match(/## Step 2[\s\S]*?(?=\n## )/.exec(skill)[0], /--no-bump/);
+  assert.match(skill, /^argument-hint: .*--no-bump/m);
 });
 
 test('ship refuses: no origin, default-branch commit, version drift detected', () => {

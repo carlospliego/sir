@@ -6,13 +6,14 @@ const journal = require('../../lib/journal');
 const repo = require('../../lib/repo');
 
 module.exports = ({ cmd, readInput, out, cwdOf }) => {
-  cmd('ship plan', 'What would ship: done tasks, receipts, worktrees, branch, version, blockers (--bump patch|minor|major, --branch B)', (args, flags) => {
-    const r = ship.plan(cwdOf(flags), { bumpKind: flags.bump || 'patch', branch: flags.branch || null });
+  cmd('ship plan', 'What would ship: done tasks, receipts, worktrees, branch, version, blockers (--bump patch|minor|major | --no-bump to keep the current version, --branch B)', (args, flags) => {
+    const r = ship.plan(cwdOf(flags), { bumpKind: flags.bump || 'patch', branch: flags.branch || null, noBump: !!flags['no-bump'] });
     out(r);
     return r.ok ? 0 : 1;
   });
-  cmd('ship prepare', 'Create the ship branch, merge task worktrees (--no-ff), archive tasks, changelog + version, stage by path', (args, flags) => {
-    const r = ship.prepare(cwdOf(flags), { branch: flags.branch || null, version: flags.version || null, bumpKind: flags.bump || 'patch' });
+  cmd('ship prepare', 'Create the ship branch, merge task worktrees (--no-ff), archive tasks, changelog + version, stage by path (--bump patch|minor|major | --version X | --no-bump to keep the current version, --branch B)', (args, flags) => {
+    if (flags['no-bump'] && flags.version) { out({ error: 'usage: ship prepare [--bump K | --version X | --no-bump] [--branch B]; --no-bump keeps the current version, so it cannot be combined with --version' }); return 2; }
+    const r = ship.prepare(cwdOf(flags), { branch: flags.branch || null, version: flags.version || null, bumpKind: flags.bump || 'patch', noBump: !!flags['no-bump'] });
     out(r);
     return r.ok ? 0 : 1;
   });
