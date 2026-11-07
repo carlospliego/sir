@@ -220,3 +220,47 @@ test('contract: a --json path that does not exist is reported as a missing file,
     assert.match(`${r.stdout}${r.stderr}`, /no such file/i, p);
   }
 });
+
+test('contract: in a worktree session, JSON input files go inside the current worktree (conventions and CLI hint agree)', () => {
+  // Seen in a dry run: the model kept writing .sir/runs/input/*.json to the main checkout's path from a
+  // worktree session, and Claude Code refused every write.
+  const conv = read('skills/_shared/conventions.md');
+  const line = conv.split('\n').find((l) => l.includes('.sir/runs/input/'));
+  assert.match(line, /inside the current worktree/, 'the input-file rule says where to write in a worktree session');
+  assert.match(line, /never (to )?the main checkout/i, 'and names the path that is refused');
+  const { cli, initRepo: init } = require('../helpers');
+  const r = cli(init(), ['task', 'add', '--json', '.sir/runs/input/missing.json']);
+  assert.match(r.json.error, /inside the current worktree/, 'the missing-file hint uses the same words');
+  assert.match(r.json.error, /not the main checkout/);
+});
+
+test('contract: follow-ups are filed with a draft contract (goal + an AC), never as a bare --title entry', () => {
+  // Seen in a dry run: a follow-up filed from /sir:do with `task add --title` had no contract, so
+  // `/sir:do next` never picked it up.
+  const bad = [];
+  for (const f of [...walk('skills', '.md'), ...walk('agents', '.md')]) {
+    for (const line of read(f).split('\n')) {
+      if (!/follow-?ups?\b/i.test(line) || !/task add/.test(line)) continue;
+      if (/task add --title/.test(line) || !/task add --json/.test(line)) bad.push(`${f}: ${line.trim().slice(0, 100)}`);
+    }
+  }
+  assert.deepEqual(bad, [], 'follow-up lines must use `sir task add --json <file>`');
+  const guard = skill('do').body.split('\n').find((l) => /follow-ups?/i.test(l) && l.startsWith('- **Never edit outside'));
+  assert.ok(guard, '/sir:do Guardrails say how to file follow-ups');
+  assert.match(guard, /`sir task add --json \.sir\/runs\/input\/[^`]+\.json`/);
+  assert.match(guard, /goal/);
+  assert.match(guard, /acceptance criterion/);
+});
+
+test('contract: /sir:do cuts the task worktree from an explicit base, the sha it checkpoints', () => {
+  // Seen in a dry run: EnterWorktree with `name` branches from origin/<default>, not from the local HEAD the
+  // task builds on, so a task got a stale base and the session rebuilt the worktree by hand.
+  const body = skill('do').body;
+  const step4 = body.slice(body.indexOf('## Step 4'), body.indexOf('## Step 5'));
+  assert.match(step4, /`git rev-parse HEAD`[^\n]*`<base>`/, 'records the main checkout HEAD as <base> first');
+  assert.match(step4, /`git worktree add \.claude\/worktrees\/<id> -b worktree-<id> <base>`/, 'creates the worktree on <base> explicitly');
+  assert.match(step4, /\*\*EnterWorktree\*\* tool with `path`/, 'enters the existing worktree by path');
+  assert.doesNotMatch(step4, /EnterWorktree\*\* tool with name/, 'never lets EnterWorktree pick the base');
+  assert.match(step4, /"base_commit": "<base>"/, 'the base_commit checkpoint is the recorded sha');
+  assert.match(step4, /unavailable/, 'keeps the fallback for sessions without EnterWorktree');
+});

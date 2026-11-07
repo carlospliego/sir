@@ -69,11 +69,16 @@ test('e2e: one feature from spec to shipped PR through the CLI and hooks', () =>
   assert.equal(cli(dir, ['plan', 'new', 'feature', 'subtract']).code, 0);
   const specDir = path.join(dir, 'work/specs/subtract');
   fs.writeFileSync(path.join(specDir, 'spec.md'), SPEC);
+  assert.equal(cli(dir, ['plan', 'approve', 'subtract', 'spec']).code, 0, 'spec gate recorded');
+  fs.writeFileSync(path.join(specDir, 'plan.md'), '# Subtract — implementation plan\n\n## Approach\nAdd subtract next to add in src/math.js.\n');
+  assert.equal(cli(dir, ['plan', 'approve', 'subtract', 'plan']).code, 0, 'plan gate recorded');
+  assert.equal(cli(dir, ['plan', 'status', 'subtract']).json.next, 'tasks', 'a resumed plan session starts at the tasks phase');
   fs.writeFileSync(path.join(specDir, 'tasks.json'), JSON.stringify(TASKS, null, 2));
   const chk = cli(dir, ['plan', 'check', 'subtract']);
   assert.equal(chk.code, 0, chk.stdout);
   const imp = cli(dir, ['plan', 'import', 'subtract']);
   assert.equal(imp.code, 0, imp.stdout);
+  assert.equal(cli(dir, ['plan', 'status', 'subtract']).json.next, 'done');
   assert.equal(cli(dir, ['task', 'validate', 'DEMO-001']).code, 0);
 
   // --- pick up the task: next → claim → active ---
@@ -99,8 +104,10 @@ test('e2e: one feature from spec to shipped PR through the CLI and hooks', () =>
   assert.equal(pre.code, 0, pre.stdout);
   const base = git(dir, 'rev-parse', 'HEAD');
   const wt = path.join(dir, '.claude', 'worktrees', 'demo-001');
-  git(dir, 'worktree', 'add', '-q', wt, '-b', 'sir/demo-001');
-  cli(dir, ['task', 'state', 'DEMO-001', '--json', JSON.stringify({ step: 'implementing', worktree: wt, branch: 'sir/demo-001', base_commit: base })]);
+  // As /sir:do Step 4: the worktree is cut from the recorded base explicitly, never from origin/<default>.
+  git(dir, 'worktree', 'add', '-q', wt, '-b', 'worktree-demo-001', base);
+  assert.equal(git(wt, 'rev-parse', 'HEAD'), base);
+  cli(dir, ['task', 'state', 'DEMO-001', '--json', JSON.stringify({ step: 'implementing', worktree: wt, branch: 'worktree-demo-001', base_commit: base })]);
   const stopMid = fire('Stop', dir);
   assert.equal(stopMid.json && stopMid.json.decision, 'block', 'done-gate holds a mid-run stop');
   assert.equal(fire('Stop', dir, { stop_hook_active: true }).stdout, '', 'and only once');
@@ -146,7 +153,7 @@ test('e2e: one feature from spec to shipped PR through the CLI and hooks', () =>
   assert.equal(sp.versioning.next, '1.0.1');
   const prep = cli(dir, ['ship', 'prepare'], undefined, env());
   assert.equal(prep.code, 0, prep.stdout);
-  assert.deepEqual(prep.json.merged, ['sir/demo-001']);
+  assert.deepEqual(prep.json.merged, ['worktree-demo-001']);
   assert.ok(!prep.json.staged.some((f) => f.startsWith('.sir/runs/')), 'machine state is never staged');
   const commit = cli(dir, ['ship', 'commit', '--json', JSON.stringify({ message: 'release 1.0.1: DEMO-001 — Add subtract' })], undefined, env());
   assert.equal(commit.code, 0, commit.stdout);

@@ -2,9 +2,12 @@
 'use strict';
 // Stop: while a /sir:do run is mid-flight (implementing/verifying/repairing), block the first stop
 // attempt so the agent either finishes verification or records why it is pausing. Bounded:
-// never blocks when stop_hook_active is set, for another session's task, or for stale runs.
+// never blocks when stop_hook_active is set, for another session's task, for stale runs, or while a
+// sir agent this session started for the task is still running (lib/agent-runs.js: the session is
+// waiting on its background verifiers, and the agent's own return will wake it).
 const { run } = require('./_io');
 const work = require('../../lib/work');
+const agentRuns = require('../../lib/agent-runs');
 
 const IN_FLIGHT = new Set(['surveying', 'implementing', 'verifying', 'repairing']);
 const STALE_MS = 12 * 60 * 60 * 1000;
@@ -20,6 +23,7 @@ function decide(input, now = Date.now()) {
   const state = work.getRunState(ctx, active.task_id);
   if (!state || !IN_FLIGHT.has(state.step)) return null;
   if (state.updated && now - Date.parse(state.updated) > STALE_MS) return null;
+  if (agentRuns.running(ctx.runs, input.session_id, { task: active.task_id, now }).length) return null;
   const v = state.last_verification;
   const progress = v ? ` (last verification: ${v.pass}/${v.total} PASS)` : ' (not yet verified)';
   return {

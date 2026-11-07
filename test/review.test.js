@@ -198,3 +198,57 @@ test('review init: an identical run created moments ago and not started yet is r
   const d = cli(dir, ['review', 'init', 'code', '--all', '--full', '--lite']).json;
   assert.notEqual(d.run_id, c.run_id, 'a different roster is a different review');
 });
+
+// Dry run: `/sir:review code` ran with only sir's own state (.gitignore from /sir:init, work/, .sir/) and an
+// untracked scratch file in scope. With nothing but sir state, init reports an empty scope and starts no run.
+test('review init: a scope with nothing outside sir state is an empty-scope result, with no run and no roster', () => {
+  const { mkRepo, git, cli } = require('./helpers');
+  const dir = mkRepo({ 'src/a.js': 'exports.a = 1;\n' });
+  assert.equal(cli(dir, ['init', 'apply', '--json', JSON.stringify({ prefix: 'DEMO' })]).code, 0);
+  fs.mkdirSync(path.join(dir, 'work/specs/x'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'work/specs/x/spec.md'), '# x\n');
+  assert.ok(git(dir, 'status', '--porcelain').includes('.gitignore'), 'init left sir state uncommitted');
+  const r = cli(dir, ['review', 'init', 'code']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.empty, true);
+  assert.equal(r.json.run_id, null);
+  assert.match(r.json.reason, /nothing to review outside sir/);
+  assert.deepEqual(r.json.specialists, []);
+  const runs = path.join(dir, '.sir', 'runs', 'review', 'code');
+  assert.ok(!fs.existsSync(runs) || !fs.readdirSync(runs).some((x) => /^\d/.test(x)), 'no run directory is created');
+  // An untracked scratch file is outside sir state: it is reviewable, and flagged as untracked-only.
+  fs.writeFileSync(path.join(dir, 'notes.md'), 'scratch\n');
+  const n = cli(dir, ['review', 'init', 'code']).json;
+  assert.equal(n.empty, undefined);
+  assert.deepEqual(n.scope.untracked, ['notes.md']);
+  assert.equal(n.scope.only_untracked, true);
+  fs.appendFileSync(path.join(dir, 'src/a.js'), 'exports.b = 2;\n');
+  const c = cli(dir, ['review', 'init', 'code']).json;
+  assert.equal(c.scope.only_untracked, false);
+  assert.ok(c.scope.list.includes('src/a.js') && c.run_id);
+  // An explicit --paths at a sir-owned file is the user's call: it is reviewed.
+  assert.equal(cli(dir, ['review', 'init', 'code', '--paths', '.gitignore']).json.empty, undefined);
+});
+
+test('/sir:review stops on an empty scope without spawning agents', () => {
+  const body = fs.readFileSync(path.join(__dirname, '..', 'skills', 'review', 'SKILL.md'), 'utf8');
+  const step1 = body.slice(body.indexOf('## Step 1'), body.indexOf('## Step 2'));
+  assert.match(step1, /`empty` is true/);
+  assert.match(step1, /stop without spawning (any )?agents/);
+  assert.match(body, /only_untracked/);
+});
+
+test('review init records the branch and HEAD commit it reviewed in run.json; a run at another HEAD is not reused', () => {
+  const dir = initRepo({ 'src/a.js': 'exports.a = 1;\n' });
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'init');
+  git(dir, 'checkout', '-q', '-b', 'feat/x');
+  const a = cli(dir, ['review', 'init', 'code', '--all', '--full']).json;
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, '.sir', 'runs', 'review', 'code', a.run_id, 'run.json'), 'utf8'));
+  assert.equal(saved.branch, 'feat/x');
+  assert.equal(saved.head, git(dir, 'rev-parse', 'HEAD'));
+  fs.writeFileSync(path.join(dir, 'src/a.js'), 'exports.a = 2;\n');
+  git(dir, 'commit', '-qam', 'change');
+  const b = cli(dir, ['review', 'init', 'code', '--all', '--full']).json;
+  assert.notEqual(b.run_id, a.run_id, 'a review of another commit is another review');
+  assert.equal(b.head, git(dir, 'rev-parse', 'HEAD'));
+});

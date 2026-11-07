@@ -7,20 +7,21 @@ allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/b
 
 # /sir:plan — spec → plan → tasks, gated
 
-Plan-only: **never write or change code.** Each phase ends at a user gate: show the artifact, ask **"approve, edit, or redo?"**, and only advance on approve.
+Plan-only: **never write or change code.** Each phase ends at a user gate: show the artifact, ask **"approve, edit, or redo?"**, and only advance on approve. **Record each spec and plan approval right after the user gives it**, before anything else, so a resumed session knows where it stopped: the record (gate, time, the artifact's content hash, HEAD) goes in `work/specs/<slug>/approvals.json` and is committed with the plan.
 
 Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
 
 ## feature <slug>
-`sir plan new feature <slug>` (creates `work/specs/<slug>/spec.md` and `plan.md` from templates; existing files are kept — if they exist, resume at the first unapproved phase).
+`sir plan new feature <slug>` (creates `work/specs/<slug>/spec.md` and `plan.md` from templates; existing files are kept).
+**Resume:** if the files already existed, run `sir plan status <slug>` and resume at its `next` stage (`spec` → Phase 2, `plan` → Phase 3, `tasks` → Phase 4, `done` → already imported, report the ids). A gate whose status is `changed_since_approval` was edited after approval: show the artifact and run its gate again. Never infer approvals from logs or from the files on disk. If `head.recheck_citations` is true (HEAD moved since the last approval and code outside sir state changed: `head.files_changed`), re-run the Phase 0 citation check before the next gate: re-read every `file:line` the spec and plan cite, fix the citations that drifted, and say what changed.
 
 **Phase 0 — Context (read-only).** Sweep what the feature touches: Glob/Grep for related modules, read the key files, `git log` on them, existing specs in `work/specs/`. Write a short "Context" note (bullets with `file:line` citations) at the top of plan.md's Approach section later; keep it in mind now. Do not ask what you can read.
 
 **Phase 1 — Discovery.** At most 8 questions, **one at a time**: problem and who has it, desired outcome and success metric, scope and non-goals, constraints (deadline, compliance, compatibility), edge cases that matter. "Use your best judgment" → state the assumption (it goes into Constraints & assumptions).
 
-**Phase 2 — spec.md.** Fill the template: Problem, Goals/non-goals, User stories (`### US-n — title`, "As a… I want… so that…", then `- AC-n.m: <falsifiable result>`), Constraints & assumptions, Success metrics, Open questions. Every AC names an observable result. Gate.
+**Phase 2 — spec.md.** Fill the template: Problem, Goals/non-goals, User stories (`### US-n — title`, "As a… I want… so that…", then `- AC-n.m: <falsifiable result>`), Constraints & assumptions, Success metrics, Open questions. Every AC names an observable result. Gate; on approve, run `sir plan approve <slug> spec` at once.
 
-**Phase 3 — plan.md.** Approach (with the Phase 0 context citations), Components & changes (each row names the story it serves), Data & interfaces, Risks & rollback, Test strategy (how each AC is verified, with the command), Sequencing. Gate.
+**Phase 3 — plan.md.** Approach (with the Phase 0 context citations), Components & changes (each row names the story it serves), Data & interfaces, Risks & rollback, Test strategy (how each AC is verified, with the command), Sequencing. Gate; on approve, run `sir plan approve <slug> plan` at once (it refuses unless the current spec.md is approved).
 
 **Phase 4 — tasks.json.** Write `work/specs/<slug>/tasks.json` (schema: `schemas/tasks.schema.json` in the plugin):
 ```json
@@ -39,5 +40,5 @@ Run `sir plan check <slug>` and fix every error (warnings: tighten or explain). 
 
 ## Guardrails
 - **Never write code** or run anything that changes the repo beyond `work/specs|initiatives/` and the CLI's imports.
-- **One gate at a time**; never skip an approval.
+- **One gate at a time**; never skip an approval, and never record one the user did not give.
 - **Never invent numbers or business facts** (thresholds, SLAs, metrics) — ask, or mark them as open questions.

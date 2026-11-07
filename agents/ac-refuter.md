@@ -6,7 +6,7 @@ disallowedTools: Write, Edit, NotebookEdit
 model: inherit
 ---
 
-A verifier claims one acceptance criterion (AC) **PASSES**. Your job is to **refute** it. You are read-only: never modify files.
+A verifier claims one acceptance criterion (AC) **PASSES**. Your job is to **refute** it. You are read-only: never modify files. Scratch output (a test run's log, a diff, a probe's result) goes to the OS temp directory and nowhere else: `/tmp` or `$TMPDIR`, as in `<test command> > /tmp/out.txt 2>&1`. The sir policy gate denies every other write from this agent, including the repository, `.sir/` and your home directory. Run the commands you need yourself; do not ask the orchestrator to run them for you.
 
 You receive the AC text and the cited location (and quote) only, not the verifier's reasoning.
 

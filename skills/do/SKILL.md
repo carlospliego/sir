@@ -32,24 +32,28 @@ Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbe
 `sir estimate <ID> --json '{"files": <survey file count>}'`. If `recommend_split` is true, propose 2–5 sequential sub-tasks (each with its own ACs) and ask once: split (recommended) or proceed. Splitting = `sir task add` per sub-task with `depends_on` chaining, then do the first.
 
 ## Step 4 — Sync & isolate
-1. `sir git preflight`. `behind` + `can_fast_forward` → `git pull --ff-only`. `diverged` or `fetch_failed` → warn and ask before continuing. `dirty_outside_sir` non-empty → ask: those changes will not be isolated.
-2. Isolate: use the **EnterWorktree** tool with name `<id lowercased>` (if unavailable: `git worktree add .claude/worktrees/<id> -b sir/<id>` and use that path for every file operation).
-3. Checkpoint with the facts: `sir task state <ID> --json '{"step": "implementing", "worktree": "<abs path>", "branch": "<branch>", "base_commit": "<HEAD sha>"}'`.
+1. `sir git preflight`. `behind` + `can_fast_forward` → `git pull --ff-only`. `diverged` or `fetch_failed` → warn and ask before continuing. `dirty_outside_sir` non-empty → ask: those changes will not be isolated. Untracked files outside the task (`untracked_outside_sir`) are left alone without asking.
+2. Isolate on an explicit base (EnterWorktree with a `name` branches from `origin/<default>`, not from the HEAD this task builds on). `<id>` = the task id lowercased.
+   - Record the base first: `git rev-parse HEAD` in the main checkout → `<base>` (the full sha).
+   - Create the worktree on it: `git worktree add .claude/worktrees/<id> -b worktree-<id> <base>`. If `.claude/worktrees/<id>` already exists from an earlier run of this task, keep it (never recreate or reset it) and take `<base>` from `run_state.base_commit`.
+   - Enter it with the **EnterWorktree** tool with `path` = the absolute path of `.claude/worktrees/<id>`; then `git rev-parse HEAD` must print `<base>` (otherwise stop and report). If EnterWorktree is unavailable, stay where you are and use that path for every file operation (`--cwd <path>` on sir commands).
+3. Checkpoint with the facts: `sir task state <ID> --json '{"step": "implementing", "worktree": "<abs path>", "branch": "worktree-<id>", "base_commit": "<base>"}'`.
 
-In a worktree, all work happens there; sir state (contract, todo, `.sir/`) is always written through the CLI, which targets the main checkout — never edit those files with Edit/Write.
+In a worktree, all work happens there; sir state (contract, todo, `.sir/`) is always written through the CLI, which targets the main checkout — never edit those files with Edit/Write. The one file you do write yourself is CLI input JSON, with the Write tool, inside the current worktree (`<worktree>/.sir/runs/input/<name>.json`; see [conventions](../_shared/conventions.md)).
 
 ## Step 5 — Implement
 Do the work yourself, following the contract's Plan and Constraints and the surveyor's conventions.
 
 Stay in scope: no adjacent changes; note them as follow-up tasks instead. If the contract turns out to be wrong or impossible, checkpoint `awaiting-user`, explain, and ask — do not quietly solve a different problem.
-Then run the checks: `sir checks run all --task <ID> --cwd <dir>` (`all` = every configured check). Read the trimmed `summary`; open the `log` path only for detail, and fix failures before verifying.
-A failure marked `pre_existing: true` also fails at the task's base commit, so the task did not cause it: record it (it stays in `sir task state <ID>`; name it in the receipt's `decisions`), checkpoint `awaiting-user` and ask the user once what to do, and never start a repair attempt for it. `pre_existing: null` means the base could not be checked — treat it as an ordinary failure.
+Then run the checks: `sir checks run all --task <ID> --cwd <dir>` (`all` = every configured check except `checks.setup`). Read the trimmed `summary`; open the `log` path only for detail, and fix failures before verifying.
+A failing check is re-run at the task's base commit. A failure marked `pre_existing: true` fails there too, and every failure line of this run also appears in the base run; it was already failing, though that does not prove the task left it untouched: record it (it stays in `sir task state <ID>`; name it in the receipt's `decisions`), checkpoint `awaiting-user` and ask the user once what to do, and never start a repair attempt for it. `pre_existing: false` (the base passes, or this run has failure lines the base run lacks; the `note` names them) is yours to fix. `pre_existing: null` means the base could not be checked — treat it as an ordinary failure.
+`checks.setup` is reserved: `all` leaves it out, and it runs once in the base worktree (for example to install dependencies) before failing checks are re-run there. Without it, a failure at the base gives `pre_existing: null`.
 
 ## Step 6 — Verify independently
 Checkpoint `verifying` and follow [the AC verification procedure](../_shared/ac-verification.md) with `cwd` = the work directory.
 
 ## Step 7 — Repair loop (bounded)
-For each failing AC: checkpoint `repairing` with `"attempts": <n>`, fix exactly what the evidence names, re-run the checks, then re-verify **only the failing ACs** (`"partial": true`). The cap is `verify.repair_cap` (`sir config get verify.repair_cap`, default 3) attempts per item.
+Follow the [bounded repair procedure](../_shared/repair-loop.md) (cap, recording, pre-existing failures). Here an item is a failing AC: before each attempt checkpoint `repairing` with `"attempts": <n>`, then fix exactly what the evidence names, re-run the checks, and re-verify **only the failing ACs** (`"partial": true`).
 A check failure with `pre_existing: true` never counts as a repair attempt (Step 5 covers it).
 When an item exhausts the cap → write the [exhaustion report](../_shared/exhaustion-report.md) and stop. UNCLEAR at any point → stop and ask.
 
@@ -72,5 +76,5 @@ Then **wait**.
 - **Never push, stash, or merge**, and never commit — that is `/sir:ship`.
 - **Never judge your own work**: never check an AC box by hand, never add `enumerate:` lines, never skip verification.
 - **Never exceed the repair cap**; never report a task done without `all_pass: true` from `sir verify record`.
-- **Never edit outside the task's scope** — open follow-ups with `sir task add --title "..."`.
+- **Never edit outside the task's scope** — file each follow-up with a draft contract so `/sir:do next` can pick it up: write `{"title", "goal", "inputs" (where you saw it), "acceptance_criteria": [at least one falsifiable acceptance criterion]}` to `.sir/runs/input/followup-<n>.json` and run `sir task add --json .sir/runs/input/followup-<n>.json`; fix any lint errors it reports (never `--force`). Name the new ids in the hand-off.
 - **Checkpoint before asking the user anything** (`awaiting-user`) and before every step.

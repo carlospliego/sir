@@ -40,6 +40,15 @@ test('fix apply: red → green → suite → commit on a fix branch, never on ma
   assert.equal(git(dir, 'log', 'main', '-1', '--format=%s'), 'init', 'main untouched');
 });
 
+test('fix apply: an untracked file outside sir state does not block it and is never committed', () => {
+  const { dir, m, proposal } = setup();
+  fs.writeFileSync(path.join(dir, 'notes.md'), 'scratch\n');
+  const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify(proposal)]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.ok(!git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n').includes('notes.md'));
+  assert.equal(fs.readFileSync(path.join(dir, 'notes.md'), 'utf8'), 'scratch\n');
+});
+
 test('fix apply: rejects a test that does not reproduce the finding, and leaves no trace', () => {
   const { dir, m, proposal, out, fid } = setup();
   fs.writeFileSync(path.join(out, `${fid}.regression`), `// sir-target: test/clamp.test.js\nrequire('node:test')('noop', () => {});\n`);
@@ -74,4 +83,44 @@ test('regression (found in CI): proposals with test-like names are refused, so t
   const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify({ ...proposal, test_path: proposal.test_path.replace('.regression', '.test.js') })]);
   assert.equal(r.json.failed_at, 'proposal');
   assert.match(r.json.reason, /\.regression/);
+});
+
+// Dry run: review findings on an unshipped feature branch could not go through /sir:fix, which made a
+// fix/<finding> branch per finding off the default branch. --here commits each fix on the current branch.
+test('fix apply --here: red → green → suite → commit on the current feature branch, no new branch', () => {
+  const { dir, m, fid, proposal } = setup();
+  git(dir, 'checkout', '-q', '-b', 'feat');
+  const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--here', '--json', JSON.stringify(proposal)]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.mode, 'here');
+  assert.equal(r.json.branch, 'feat');
+  assert.deepEqual(r.json.steps.slice(-4), ['regression test fails on current code (red)', 'regression test passes with the fix (green)', 'full test suite passes', 'committed on feat']);
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'feat', 'no branch switch');
+  assert.equal(git(dir, 'branch', '--list', 'fix/*'), '', 'no per-finding branch');
+  assert.match(git(dir, 'log', '-1', '--format=%B'), new RegExp(`Fixes-finding: ${fid}`));
+  assert.equal(git(dir, 'log', 'main', '-1', '--format=%s'), 'init', 'main untouched');
+});
+
+test('fix apply --here refuses on the default branch and leaves no trace', () => {
+  const { dir, m, proposal } = setup();
+  for (const extra of [[], ['--dry-run']]) {
+    const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--here', ...extra, '--json', JSON.stringify(proposal)]);
+    assert.equal(r.code, 1, r.stdout);
+    assert.equal(r.json.failed_at, 'branch');
+    assert.match(r.json.reason, /default branch/);
+  }
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+  assert.equal(git(dir, 'branch', '--list', 'fix/*'), '');
+  assert.ok(!fs.existsSync(path.join(dir, 'test/clamp.test.js')));
+});
+
+test('/sir:fix documents --here: argument hint, the CLI flag, and no branch switch or per-finding PR', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', 'skills', 'fix', 'SKILL.md'), 'utf8');
+  const { data, body } = require('../lib/frontmatter').split(text);
+  assert.match(String(data['argument-hint']), /--here/);
+  assert.match(body, /`sir fix apply <profile> <run_id> --here --json [^`]+`/);
+  const here = body.split('\n').filter((l) => /--here/.test(l)).join('\n');
+  assert.match(here, /no `git switch`/);
+  assert.match(here, /no per-finding PR/);
+  assert.match(here, /refuses on the default branch/);
 });

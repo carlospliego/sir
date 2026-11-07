@@ -4,13 +4,17 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { ROOT, initRepo, cli, git, tmpdir } = require('./helpers');
 
 // check.sh exits with the code in ./status; prints a marker when setup ran; sleeps when ./slow exists;
+// prints ./failures and, when ./print-path exists, a failure line that holds its own directory;
 // leaves an untracked file behind so worktree removal has to force.
 const CHECK = [
   'if [ -f .setup-ran ]; then echo setup-seen; fi',
   'if [ -f slow ]; then sleep 5; fi',
+  'if [ -f failures ]; then cat failures; fi',
+  'if [ -f print-path ]; then echo "FAIL $(pwd)/x.test.js"; fi',
   'touch leftover.tmp',
   'if [ -n "$COUNTER" ]; then echo run >> "$COUNTER"; fi',
   'exit "$(cat status)"',
@@ -33,7 +37,10 @@ function repo({ base = {}, head = {}, checks = {} } = {}) {
   const baseSha = git(dir, 'rev-parse', 'HEAD');
   for (const [rel, content] of Object.entries(head)) {
     if (content === null) fs.rmSync(path.join(dir, rel));
-    else fs.writeFileSync(path.join(dir, rel), content);
+    else {
+      fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+      fs.writeFileSync(path.join(dir, rel), content);
+    }
   }
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'task work');
@@ -238,4 +245,196 @@ test('/sir:do: a pre_existing failure is recorded and asked about once, never re
   const step = (n) => skill.split(`## Step ${n} `)[1].split('\n## ')[0];
   assert.match(step(5), /`pre_existing: true`[^\n]*record it[^\n]*ask the user once[^\n]*never start a repair attempt/);
   assert.match(step(7), /`pre_existing: true`[^\n]*never (counts as|starts) a repair attempt/);
+});
+
+// A `git` on PATH that logs each call, then runs the real git.
+function gitShim() {
+  const dir = tmpdir('sir-git-shim-');
+  const log = path.join(dir, 'calls.log');
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  fs.writeFileSync(path.join(dir, 'git'), `#!/bin/sh\necho "$*" >> '${log}'\nexec '${real}' "$@"\n`, { mode: 0o755 });
+  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean) : []);
+  return { env: { PATH: `${dir}${path.delimiter}${process.env.PATH}` }, calls };
+}
+
+const cwdLine = (log) => /^# cwd: (.*)$/m.exec(fs.readFileSync(log, 'utf8'))[1];
+
+test('baseline [F-correctness-3]: pre_existing is true only when every failure line of this run also fails at the base', () => {
+  const added = repo({ base: { failures: 'not ok 1 - A\n' }, head: { failures: 'not ok 1 - A\nnot ok 2 - B\n' }, checks: { setup: 'true' } });
+  let [t] = cli(added.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
+  assert.equal(t.base.result, 'fail');
+  assert.equal(t.pre_existing, false, 'the task added failure B');
+  assert.match(t.note, /not ok - B/, 'the note names the new failure line');
+
+  const renumbered = repo({ base: { failures: 'not ok 7 - A\nnot ok 8 - B\n# fail 2\n' }, head: { failures: 'not ok 1 - A\n# fail 1\nok 2 - C\n' }, checks: { setup: 'true' } });
+  [t] = cli(renumbered.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
+  assert.equal(t.pre_existing, true, 'digits are ignored, and fewer failures than the base is still pre-existing');
+  assert.ok(!('note' in t));
+
+  const paths = repo({ base: { 'print-path': 'x\n' }, checks: { setup: 'true' } });
+  [t] = cli(paths.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
+  assert.equal(t.pre_existing, true, 'a failure line naming its own checkout matches the same line in the base worktree');
+
+  const skill = fs.readFileSync(path.join(ROOT, 'skills/do/SKILL.md'), 'utf8');
+  const step5 = skill.split('## Step 5 ')[1].split('\n## ')[0];
+  assert.doesNotMatch(step5, /did not cause|not caused by/, 'Step 5 does not claim the task left a pre-existing failure alone');
+});
+
+test('baseline [F-correctness-4, F-testing-3]: a check run from a subdirectory re-runs there, and the cache key includes the subdirectory', () => {
+  const pkg = { 'pkgA/check.sh': CHECK, 'pkgA/status': '1\n', 'pkgB/check.sh': CHECK, 'pkgB/status': '0\n' };
+  const { dir, counter } = repo({ base: pkg, head: { 'pkgB/status': '1\n' }, checks: { setup: 'true' } });
+  let [t] = cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001', '--cwd', path.join(dir, 'pkgA')]).json.results;
+  assert.equal(t.pre_existing, true);
+  assert.equal(t.base.cached, false);
+  assert.match(cwdLine(t.base.log), /baseline-wt\/[^/]+\/pkgA$/, 'the base run is in the same subdirectory');
+
+  [t] = cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001', '--cwd', path.join(dir, 'pkgB')]).json.results;
+  assert.equal(t.base.cached, false, 'the cached pkgA result is not reused for pkgB');
+  assert.equal(t.base.result, 'pass');
+  assert.equal(t.pre_existing, false);
+  assert.match(cwdLine(t.base.log), /\/pkgB$/);
+  assert.equal(runs(counter), 4);
+  assertNoBaseWorktree(dir);
+});
+
+test('baseline [F-correctness-10]: a subdirectory missing at the base commit gives pre_existing null, never a root-level run', () => {
+  const { dir, counter } = repo({ head: { 'pkg/new/check.sh': CHECK, 'pkg/new/status': '1\n' }, checks: { setup: 'touch setup-was-run' } });
+  const [t] = cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001', '--cwd', path.join(dir, 'pkg/new')]).json.results;
+  assert.equal(t.result, 'fail');
+  assert.equal(t.pre_existing, null);
+  assert.equal(t.base.result, 'error');
+  assert.match(t.base.error, /pkg\/new.*did not exist at the base commit/);
+  assert.equal(runs(counter), 1, 'only the task-side run ran; the root check.sh (which fails) did not');
+  assert.ok(!('setup' in t.base), 'no setup ran either');
+  assertNoBaseWorktree(dir);
+});
+
+test('baseline [F-correctness-7]: an exception in the baseline gives pre_existing null with the error; later checks run and run state is saved', () => {
+  const { dir } = repo({ checks: { setup: 'true', lint: 'echo lint-ok' } });
+  fs.mkdirSync(path.join(dir, '.sir/runs'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.sir/runs/baseline-wt'), 'not a directory\n');
+  const r = cli(dir, ['checks', 'run', 'test', 'lint', '--task', 'DEMO-001']);
+  assert.equal(r.code, 1);
+  assert.ok(r.json && r.json.results, `JSON results, not a crash: ${r.stdout}${r.stderr}`);
+  const byName = Object.fromEntries(r.json.results.map((c) => [c.name, c]));
+  assert.equal(byName.test.result, 'fail');
+  assert.equal(byName.test.pre_existing, null);
+  assert.equal(byName.test.base.result, 'error');
+  assert.match(byName.test.base.error, /baseline-wt|ENOTDIR|EEXIST/);
+  assert.equal(byName.lint.result, 'pass');
+  const state = cli(dir, ['task', 'state', 'DEMO-001']).json;
+  assert.deepEqual(state.checks.map((c) => c.name).sort(), ['lint', 'test']);
+  assert.equal(state.checks.find((c) => c.name === 'test').pre_existing, null);
+});
+
+test('baseline [F-performance-1]: one checks run makes at most one base worktree and runs checks.setup once for every failing check', () => {
+  const setupRuns = path.join(tmpdir('sir-setup-'), 'runs');
+  const { dir } = repo({ checks: { setup: `echo s >> ${setupRuns}`, lint: 'sh check.sh', typecheck: 'sh check.sh' } });
+  const shim = gitShim();
+  const failing = cli(dir, ['checks', 'run', 'test', 'lint', 'typecheck', '--task', 'DEMO-001'], undefined, shim.env).json.results;
+  assert.equal(failing.length, 3);
+  for (const t of failing) assert.equal(t.pre_existing, true, t.name);
+  assert.equal(shim.calls().filter((c) => c.startsWith('worktree add')).length, 1, shim.calls().join('\n'));
+  assert.equal(runs(setupRuns), 1, 'setup ran once');
+  assert.equal(new Set(failing.map((t) => cwdLine(t.base.log))).size, 1, 'every base check ran in the same worktree');
+  assert.ok(failing.every((t) => t.base.setup && t.base.setup.result === 'pass'), 'each base record names the shared setup');
+  assert.ok(!shim.calls().some((c) => c.includes('show-prefix')), 'the subdirectory is found without git');
+  assertNoBaseWorktree(dir);
+});
+
+test('baseline [F-performance-2]: a setup failure or a timeout at the base is cached like pass and fail', () => {
+  const setupRuns = path.join(tmpdir('sir-setup-'), 'runs');
+  const badSetup = repo({ checks: { setup: `echo s >> ${setupRuns}; exit 3` } });
+  let [t] = cli(badSetup.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
+  assert.equal(t.pre_existing, null);
+  assert.equal(t.base.setup.result, 'fail');
+  assert.equal(t.base.cached, false);
+  assert.equal(fs.readdirSync(path.join(badSetup.dir, '.sir/runs/baseline')).length, 1, 'the setup failure is cached');
+  [t] = cli(badSetup.dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results;
+  assert.equal(t.pre_existing, null);
+  assert.equal(t.base.cached, true);
+  assert.equal(t.base.result, 'error');
+  assert.match(t.base.error, /checks\.setup failed/);
+  assert.equal(t.base.setup.result, 'fail');
+  assert.equal(runs(setupRuns), 1, 'setup did not run again');
+  assert.equal(runs(badSetup.counter), 2, 'task run twice, base never');
+
+  const slow = repo({ base: { slow: 'x\n' }, head: { slow: null } });
+  [t] = cli(slow.dir, ['checks', 'run', 'test', '--task', 'DEMO-001', '--timeout', '1']).json.results;
+  assert.match(t.base.error, /timed out/);
+  assert.equal(t.base.cached, false);
+  [t] = cli(slow.dir, ['checks', 'run', 'test', '--task', 'DEMO-001', '--timeout', '1']).json.results;
+  assert.equal(t.base.cached, true);
+  assert.equal(t.base.result, 'error');
+  assert.match(t.base.error, /timed out/);
+  assert.equal(t.pre_existing, null);
+  assertNoBaseWorktree(slow.dir);
+});
+
+test('baseline [F-performance-6]: a cache hit starts no git process', () => {
+  const { dir } = repo({ checks: { setup: 'true', lint: 'sh check.sh' } });
+  assert.equal(cli(dir, ['checks', 'run', 'test', 'lint', '--task', 'DEMO-001']).json.results[0].base.cached, false);
+  const shim = gitShim();
+  const r = cli(dir, ['checks', 'run', 'test', 'lint', '--task', 'DEMO-001'], undefined, shim.env);
+  assert.ok(r.json.results.every((t) => t.base.cached === true && t.pre_existing === true), JSON.stringify(r.json.results));
+  assert.deepEqual(shim.calls(), [], 'no git process on a cache hit');
+});
+
+test('baseline [F-testing-3]: a changed command or setup misses the cache', () => {
+  const { dir } = repo({ checks: { setup: 'true' } });
+  const cfg = path.join(dir, '.sir/config.yaml');
+  assert.equal(cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results[0].base.cached, false);
+  assert.equal(cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results[0].base.cached, true);
+  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/sh check\.sh"/, 'sh ./check.sh"'));
+  assert.equal(cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results[0].base.cached, false, 'changed command');
+  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/setup: "true"/, 'setup: "true; true"'));
+  assert.equal(cli(dir, ['checks', 'run', 'test', '--task', 'DEMO-001']).json.results[0].base.cached, false, 'changed setup');
+});
+
+test('baseline [F-testing-3]: a {task} setup with no valid task id is not run, and the verdict says why', () => {
+  const { dir, base } = repo({ checks: { setup: 'touch .setup-ran-{task}' } });
+  assert.equal(cli(dir, ['task', 'state', 'bad-id', '--json', JSON.stringify({ base_commit: base })]).code, 0);
+  const [t] = cli(dir, ['checks', 'run', 'test', '--task', 'bad-id']).json.results;
+  assert.equal(t.result, 'fail');
+  assert.equal(t.base.result, 'fail');
+  assert.equal(t.pre_existing, null);
+  assert.ok(!('setup' in t.base), 'setup did not run');
+  assert.match(t.note, /\{task\}/, 'the note says checks.setup needs a task id');
+});
+
+test('checks.runWithBaseline [F-design-3]: lib/checks owns when to baseline, setup {task}, the subdirectory and the setup exclusion', () => {
+  const checks = require('../lib/checks');
+  assert.equal(typeof checks.runWithBaseline, 'function');
+  const sub = { 'sub/check.sh': CHECK, 'sub/status': '1\n' };
+  const { dir, base } = repo({ base: sub, checks: { setup: 'true' } });
+  const runsDir = path.join(dir, '.sir/runs');
+  const results = checks.runWithBaseline({ root: dir, cwd: path.join(dir, 'sub'), runsDir, task: 'DEMO-001', baseCommit: base, timeoutSec: 60,
+    configured: { test: 'sh check.sh', setup: 'touch .setup-{task}', lint: null }, names: ['all'] });
+  assert.deepEqual(results.map((r) => r.name), ['test', 'lint'], '`all` leaves setup out');
+  const [t, lint] = results;
+  assert.equal(t.pre_existing, true);
+  assert.match(cwdLine(t.base.log), /\/sub$/);
+  assert.match(fs.readFileSync(t.base.setup.log, 'utf8'), /touch \.setup-DEMO-001/, '{task} substituted in setup');
+  assert.equal(lint.result, 'skipped');
+  const asCheck = checks.runWithBaseline({ root: dir, cwd: dir, runsDir, task: 'DEMO-001', baseCommit: base, configured: { setup: 'false' }, names: ['setup'] });
+  assert.equal(asCheck[0].result, 'fail');
+  assert.ok(!('base' in asCheck[0]), 'setup run by name is never re-run at the base');
+  assertNoBaseWorktree(dir);
+
+  const cmdSrc = fs.readFileSync(path.join(ROOT, 'bin/commands/checks.js'), 'utf8');
+  assert.match(cmdSrc, /checks\.runWithBaseline\(/);
+  assert.doesNotMatch(cmdSrc, /checks\.baseline\(|show-prefix|'setup'|\{task\}'|withTask/, 'the CLI handler holds no baseline policy');
+});
+
+test('checks.setup [F-maintainability-4, F-api-contract-7]: documented as reserved in the config schema, /sir:do Step 5 and the changelog', () => {
+  const schema = JSON.parse(fs.readFileSync(path.join(ROOT, 'schemas/config.schema.json'), 'utf8'));
+  const desc = schema.properties.checks.description;
+  assert.match(desc, /`setup` is reserved/);
+  assert.match(desc, /left out of `all`/);
+  assert.match(desc, /base worktree/);
+  const skill = fs.readFileSync(path.join(ROOT, 'skills/do/SKILL.md'), 'utf8');
+  const step5 = skill.split('## Step 5 ')[1].split('\n## ')[0];
+  assert.match(step5, /`checks\.setup`[^\n]*reserved[^\n]*`all`[^\n]*base worktree/);
+  const unreleased = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8').split('## [Unreleased]')[1].split('\n## [')[0];
+  assert.match(unreleased, /`checks\.setup`[^\n]*reserved/);
 });
