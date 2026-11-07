@@ -81,6 +81,35 @@ test('full ship: plan → prepare → commit → verify → push → PR → ship
   assert.equal(cu.removed.length, 1);
 });
 
+// A finished review run on disk: run.json (with the reviewed head when given) and its report.
+function reviewRun(dir, profile, id, { head, branch, recommendation }) {
+  const d = path.join(dir, '.sir', 'runs', 'review', profile, id);
+  fs.mkdirSync(d, { recursive: true });
+  fs.writeFileSync(path.join(d, 'run.json'), JSON.stringify({ run_id: id, profile, ...(head ? { head, branch } : {}) }));
+  const md = `# Code review — ${id}\n\n**Recommendation: ${recommendation}** · 0 validated finding(s)\n`;
+  fs.writeFileSync(path.join(d, 'REVIEW-REPORT.md'), md);
+  fs.writeFileSync(path.join(dir, '.sir', 'runs', 'review', profile, 'LATEST-REPORT.md'), md);
+}
+
+test('PR body quotes only reviews whose head commit is on the ship branch and not on the default branch', () => {
+  const { dir, wt } = doneTask();
+  git(wt, 'add', '-A');
+  git(wt, 'commit', '-q', '-m', 'subtract');
+  const taskHead = git(wt, 'rev-parse', 'HEAD');
+  const mainHead = git(dir, 'rev-parse', 'main');
+  reviewRun(dir, 'code', '20261101-100000', { head: taskHead, branch: 'sir/demo-001', recommendation: 'OK' });
+  // Newer, but of an older PR already on main: never quoted in this PR.
+  reviewRun(dir, 'code', '20261102-100000', { head: mainHead, branch: 'main', recommendation: 'FIX-BEFORE-MERGE' });
+  reviewRun(dir, 'security', '20261102-110000', { head: mainHead, branch: 'task/older', recommendation: 'BLOCK' });
+  // Recorded before runs carried their head: left out.
+  reviewRun(dir, 'legacy', '20261102-120000', { recommendation: 'OK (legacy)' });
+  const prep = cli(dir, ['ship', 'prepare'], undefined, env());
+  assert.equal(prep.code, 0, prep.stdout);
+  const body = fs.readFileSync(path.join(dir, prep.json.pr_body_file), 'utf8');
+  assert.match(body, /- code review: \*\*Recommendation: OK\*\*/);
+  assert.doesNotMatch(body, /FIX-BEFORE-MERGE|BLOCK|security review|legacy/, body);
+});
+
 test('ship refuses: no origin, default-branch commit, version drift detected', () => {
   const { dir } = doneTask();
   git(dir, 'remote', 'remove', 'origin');

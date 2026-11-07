@@ -46,7 +46,7 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     const meta = review.init({ cwd: where, runsRoot: c.runs, profileId, kind, paths, base, lite, defaultBranch: c.defaultBranch, work: c.work });
     out({ run_id: meta.run_id, ...(meta.reused ? { reused: true } : {}), profile: meta.profile, scope: { kind: meta.scope.kind, base: meta.scope.base, files: meta.scope.files.length, list: meta.scope.files.slice(0, 50) },
       lite: meta.lite, signals: meta.signals, specialists: meta.specialists.map((s) => ({ id: s.id, loop: s.loop, brief: s.brief })), skipped: meta.skipped,
-      prepass: meta.prepass.map((p) => ({ name: p.name, available: p.available, relevant: p.relevant })), estimate: meta.estimate, known_root_issues: meta.known_root_issues, cwd: meta.cwd });
+      prepass: meta.prepass.map((p) => ({ name: p.name, available: p.available, relevant: p.relevant })), estimate: meta.estimate, known_root_issues: meta.known_root_issues, cwd: meta.cwd, branch: meta.branch, head: meta.head });
   });
 
   cmd('review profiles', 'Review profiles sir provides', () => {
