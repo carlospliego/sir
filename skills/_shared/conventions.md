@@ -19,14 +19,14 @@ Every sir skill follows these rules. Skills link here instead of restating them.
 - One question at a time. Never present a multi-question form.
 - Offer a recommended answer first when there is a sensible default.
 - "Use your best judgment" / "you decide" means: state the assumption in one line, then continue.
-- Batch blocking questions once, up front, as a numbered list, only where a skill says so (`/sir:do` survey step).
+- Batch blocking questions once, up front, as a numbered list, only where a skill says so (`/sir:do` survey step; `/sir:plan`'s build mode, the one question round of a `/sir:build`).
 - Never invent facts the user must supply (business intent, acceptance thresholds, credentials).
 
 ## Writing
 - Create and change files with the Write and Edit tools, never through the shell (`cat > f`, `echo … >`, `tee`, heredocs): those are the calls a hands-off run gets stopped on.
 - Never overwrite an existing user file silently. The CLI refuses; if you must replace, ask first and pass `--replace`.
 - Only the orchestrating session writes shared files (`work/todo.md`, task contracts, `.sir/`). Subagents return data.
-- Never commit except in `/sir:ship` and `/sir:fix`. Never push, force-push, or stash outside them.
+- Never commit except in `/sir:ship`, `/sir:fix` and a `/sir:build` (whose `/sir:do` commits each task through `sir task commit`). Never push, force-push, or stash outside them.
 
 ## Reporting
 - End with a short, fixed-shape handoff: **`<ID> — <title>`**, what changed (paths), what is next.

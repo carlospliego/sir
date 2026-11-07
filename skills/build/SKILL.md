@@ -1,0 +1,65 @@
+---
+name: build
+description: Hands-off, from a brief to a green pull request. Asks one round of questions, then runs plan, do, review, fix and ship in build mode with no further input - each verified task is committed onto a build/<slug> branch, review findings at build.fix_min (default medium) and above are fixed with red-green proof, lower ones are filed as tasks, and the PR lists every assumption the build made. Stops only on a stop condition (a question with no recommendation, an exhausted repair cap, a wrong contract, a budget) and resumes later. Use when the user says "build", "take this brief to a PR", or "hands-off".
+argument-hint: "<brief path> | <slug>"
+disable-model-invocation: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git show*), Bash(git ls-files*), Bash(git fetch*), Bash(git pull --ff-only*), Bash(git worktree*), Bash(git rev-parse*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
+---
+
+# /sir:build — brief → green PR
+
+A thin conductor. `sir build status` says which stage is next, from files sir already writes; you run that stage by following its skill in **build mode**, then ask again. One question round (in plan), no approvals, no waiting.
+
+Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
+
+## Step 0 — Start or resume
+- The argument (its first word) is a brief path (a file, usually `work/briefs/<slug>.md`) or a slug. A brief's slug is its basename without `.md`.
+- Brief path: `sir build start <slug> --brief <path>`. Slug: `sir build start <slug>`. It moves the main checkout to `build/<slug>` (cut from its HEAD) or switches back to it. A refusal (`ok: false`): report its `reason` and stop.
+- `resumed: true` with `state.stopped` set: the user running `/sir:build <slug>` again means the cause is addressed. Run `sir build resume <slug>` and say which stop it clears.
+
+## Step 1 — Read the stages
+Run every stage in this session: read `${CLAUDE_PLUGIN_ROOT}/skills/<stage>/SKILL.md` the first time the stage comes up, and follow it with its `## Build mode` section applied (it overrides the named steps only; everything else runs as written). `<slug>` in a build mode is this build's slug.
+
+## Step 2 — The loop
+Run `sir build status <slug>`, act on `next`, then run status again. Repeat until `next` is `done` or `stopped`.
+- `plan` — [/sir:plan](../plan/SKILL.md#build-mode) `feature <slug>` in build mode, from the brief; `detail` is the stage to resume at (`spec`, `plan` or `tasks`). The build's one question round happens here.
+- `do` — [/sir:do](../do/SKILL.md#build-mode) `<detail>` in build mode (`detail` is the task id, the next in dependency order).
+- `review` — [/sir:review](../review/SKILL.md#build-mode) in build mode: `code --yes` on the build branch.
+- `fix` — [/sir:fix](../fix/SKILL.md#build-mode) in build mode for the review run `review.run_id`.
+- `ship` — [/sir:ship](../ship/SKILL.md#build-mode) in build mode, Steps 1 to 6.
+- `ready` — the PR exists but the last `sir ship ready` was not green: [/sir:ship](../ship/SKILL.md#build-mode) in build mode, from Step 5 item 5 (the ready and repair loop) through item 6.
+- `stopped` — report `detail` (the reason, or `budget exceeded: …`) and go to Step 3.
+- `done` — go to Step 3.
+
+Between stages there is nothing to ask and nothing to wait for. If a stage ends and status names the same `next` and `detail` as before it, stop: `sir build stop <slug> --reason "no progress at <next>: <detail>" --stage <next>`.
+
+## Stop conditions
+After the question round, the build stops only for these. Each stops with `sir build stop <slug> --reason "<text>" --stage <stage>` from the stage that hits it; the next status says `stopped`.
+- A `/sir:do` question with no recommendation (`--stage do`).
+- An exhausted repair cap: a task's AC after the exhaustion report (`--stage do`), or CI still red after the ship repair cap (`--stage ready`).
+- A contract found wrong or impossible (`--stage do`).
+- A `pre_existing` check failure with `build.on_pre_existing: stop` (`--stage do`).
+- A critical or high finding whose fix fails its red→green proof (`--stage fix`).
+- The budget exceeded (`build.budget` in `.sir/config.yaml`): nothing to run; `sir build status` reports `stopped` itself at the next stage boundary.
+- A policy deny it cannot route around (`--stage <the stage>`): never retry a denied call in another form.
+
+Anything else a stage would stop and hand to a person for (a ship blocker, a PR conflict, `only_untracked`) stops the build the same way. A stopped build stays on `build/<slug>`; once the cause is addressed, `/sir:build <slug>` runs `sir build resume <slug>` and picks up where it stopped. A budget stop clears only when the limit is raised.
+
+## Step 3 — Report
+From the last `sir build status` (`shipped`, `tasks`, `review`, `fixed`, `assumptions`) and `sir build budget <slug>`:
+```
+/sir:build <slug> — done | stopped at <stage>: <reason>
+PR: <shipped.url | none>   Branch: build/<slug>
+Tasks: <id> ✓ integrated · …
+Review: <review.run_id>, <review.upheld> upheld   Fixed: <fixed.fixed | none>
+Filed: <fixed.filed | none>
+Assumptions: <assumptions.count> in <assumptions.file>
+Budget: <used.tool_calls> tool calls, <used.tokens> tokens (subagents not counted)
+```
+On a stop, add what to do about it and that `/sir:build <slug>` resumes. Never report `done` unless `sir build status` said `done`.
+
+## Guardrails
+- **One question round**, in plan. After it, a question with a recommendation is answered with it and recorded (`sir build assume`); one without stops the build.
+- **Never commit or push yourself.** Commits come from `sir task commit`, `sir fix apply --here` and `sir ship commit`; the push is `/sir:ship`'s. Never on the default branch, never a force-push.
+- **Never skip verification, a red→green proof or `sir ship verify`** to keep a build moving: stop it instead.
+- **Never edit `.sir/runs/build/`** by hand: state changes go through `sir build …`.

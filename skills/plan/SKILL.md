@@ -42,3 +42,11 @@ Run `sir plan check <slug>` and fix every error (warnings: tighten or explain). 
 - **Never write code** or run anything that changes the repo beyond `work/specs|initiatives/` and the CLI's imports.
 - **One gate at a time**; never skip an approval, and never record one the user did not give.
 - **Never invent numbers or business facts** (thresholds, SLAs, metrics) — ask, or mark them as open questions.
+
+## Build mode
+When [/sir:build](../build/SKILL.md) runs this stage: `feature <slug>`, the build's brief, and resume at the stage `sir build status` named. These override the named steps; the rest runs as written, Phase 0 included. `/sir:build` starting the build is the approval of every gate below.
+- **Phase 1:** the brief replaces the interview. Read it, finish Phase 0, then put **every** question for the spec and the plan (scope, edge cases, interfaces, test approach) in **one numbered list**, each with your recommended answer, and ask it **once**. That is the only question round of the whole build. No question → skip the round.
+- **Answers:** put the user's answers in the spec's Constraints & assumptions. Each question the user leaves to you ("you decide", "use your recommendations", no answer) takes its recommendation and is recorded: write `{"stage": "plan", "question", "answer", "why"}` to `.sir/runs/input/assume-<n>.json` and run `sir build assume <slug> --json .sir/runs/input/assume-<n>.json`. A question that comes up after the round is never asked: take its recommendation and record it the same way; one with no sensible recommendation goes in Open questions.
+- **Phases 2 and 3:** no gate waits. Write spec.md, run `sir plan approve <slug> spec`; write plan.md, run `sir plan approve <slug> plan`.
+- **Phase 4:** write tasks.json and run `sir plan check <slug>` until it has no errors; no gate.
+- **Phase 5:** run `sir plan import <slug>`, offer nothing, and return to the build loop.

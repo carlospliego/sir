@@ -57,3 +57,9 @@ Offer `/sir:fix` for critical/high findings. Do not start it unasked.
 - **Never edit code, commit, or push** in this skill.
 - **Never paste one specialist's findings into another specialist's or a validator's prompt** — independence is the point.
 - If a specialist or validator crashes, report the gap (coverage shows it); never fill it in yourself.
+
+## Build mode
+When [/sir:build](../build/SKILL.md) runs this stage, run `/sir:review code --yes`: the default scope, which is the build branch against the default branch. Never ask the user anything. These override the named steps; the rest runs as written.
+- **Step 1:** `empty: true`, or `scope.only_untracked` true (it should never happen on a committed branch), stops the build: `sir build stop <slug> --reason "review scope: <reason>" --stage review`.
+- **Step 2** is skipped (`--yes`).
+- **Step 7:** present the report, offer nothing, and return to the build loop; `/sir:fix` runs next in build mode.
