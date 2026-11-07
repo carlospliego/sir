@@ -20,5 +20,5 @@ This repo is one Claude Code plugin, **sir**, a software-development harness. Th
 ## Commands (repo root)
 - `npm run lint && npm test` — lint, unit tests and the deterministic e2e suite in `test/e2e/` (must pass before every commit).
 - `npm run validate` — `claude plugin validate --strict` for the plugin and its marketplace.
-- `npm run e2e` — live headless sessions (costs tokens). `npm run e2e:hands-off` runs plan → do in auto mode with only the permissions sir's skills grant. `npm run e2e:build` runs `/sir:build` from a brief to a green PR in auto mode, against a local origin and a gh stub (not part of `pr-check`).
-- `npm run pr-check` — run before opening a PR: everything CI runs plus the live hands-off case (`--no-live` to skip it).
+- `npm run e2e` — live headless sessions (costs tokens). `npm run e2e:hands-off` runs plan → do in auto mode with only the permissions sir's skills grant. `npm run e2e:build` runs `/sir:build` from a brief to a green PR in auto mode, against a local origin and a gh stub.
+- `npm run pr-check` — run before opening a PR: everything CI runs plus both live cases, `hands-off-auto` and `hands-off-build`, in parallel (`--no-live` to skip them).

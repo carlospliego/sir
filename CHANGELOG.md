@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.1.0] — 2026-11-07
+
 ### Added
 - `/sir:build <brief path | slug>` takes a brief to a green PR, hands-off. It runs `sir build start`, then loops: `sir build status` names the next stage, and the build runs that stage's skill in build mode, until `next` is `done` or `stopped`. It ends with a report: the PR URL, tasks, review, fixes, filed follow-ups, the assumptions count and file, and the budget used. Only a person can start it (`disable-model-invocation: true`, because it pushes), and its `allowed-tools` cover every command its stages run. It stops only on a stop condition. Those are a question with no recommendation, an exhausted repair cap (task or CI), a wrong contract, a `pre_existing` failure under `build.on_pre_existing: stop`, a critical or high fix that fails its proof, the budget, and a policy deny. The stage that hits one runs `sir build stop`, and `/sir:build <slug>` later resumes with `sir build resume`. For the report, `sir build status` now also returns `fixed` (the review run, the findings fixed and the tasks filed), so a later session can name them too.
 - A `## Build mode` section in `/sir:plan`, `/sir:do`, `/sir:review`, `/sir:fix` and `/sir:ship`. Each overrides named steps only:
@@ -19,6 +21,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - `sir task commit <ID> [--cwd <worktree>]` commits a task with a `verified` receipt in its worktree as `<ID>: <title>`. It stages every change except sir state (`work/`, `.sir/`, `.claude/worktrees/`) and records the sha as `commit` in run state. It never commits on the default branch, and running it again commits nothing.
 - The PR body from `sir ship prepare` gets an `## Assumptions` section on a `/sir:build` branch, listing each entry of `work/specs/<slug>/assumptions.md`.
 - A `build` block in `.sir/config.yaml`: `version` (`keep`, `patch`, `minor` or `major`; default `keep`), `fix_min` (default `medium`), `on_pre_existing` (`continue` or `stop`) and `budget` (`max_tool_calls` and `max_tokens`, default `null`, which means no limit). Once a budget is exceeded, `sir build status` reports `next: stopped`.
+
+### Changed
+- `npm run pr-check` runs both live cases, `hands-off-auto` and `hands-off-build` (the whole `/sir:build` chain to a PR, about $1.40 and 5 minutes), in parallel, so the check takes about as long as the slower one.
 
 ### Fixed
 - The policy gate denied `rm -rf src` but let `mv src /tmp/gone` through as a plain local write, though both take the files out of the repository. A new destructive rule, `mv-out-of-repo`, covers `mv` (including `-t` and `--target-directory`) and `rsync --remove-source-files` from inside the repository to outside it. Renames inside the repository, moves into it, and moves of sir scratch (`.sir/runs/`, the OS temp directory) are unchanged.
