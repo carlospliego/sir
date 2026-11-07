@@ -4,7 +4,12 @@ Index of tasks. Each entry links to its contract in `tasks/`. Managed by `/sir:t
 
 ## Open
 
-- [ ] `SIR-006` — Receipt keeps pre_existing on check entries (lib/receipt.js drops it)
+- [ ] `SIR-006` — Receipt keeps pre_existing on check entries (lib/receipt.js drops it) → [SIR-006.md](tasks/SIR-006.md)
+- [ ] `SIR-008` — sir ship ready: robust --wait, strict flags, bounded log fetching → [SIR-008.md](tasks/SIR-008.md)
+- [ ] `SIR-009` — ship commit --paths: literal paths only, no-op when unchanged → [SIR-009.md](tasks/SIR-009.md)
+- [ ] `SIR-010` — Check baselines: correct verdicts, shared base worktree, documented setup → [SIR-010.md](tasks/SIR-010.md)
+- [ ] `SIR-011` — Gate and hooks: keep payloads on timeout, one decision-log writer, docs → [SIR-011.md](tasks/SIR-011.md)
+- [ ] `SIR-012` — One GitHub client, one repair procedure, accurate SPEC and CHANGELOG → [SIR-012.md](tasks/SIR-012.md)
 
 ## Done
 
