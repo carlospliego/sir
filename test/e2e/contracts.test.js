@@ -221,6 +221,19 @@ test('contract: a --json path that does not exist is reported as a missing file,
   }
 });
 
+test('contract: in a worktree session, JSON input files go inside the current worktree (conventions and CLI hint agree)', () => {
+  // Seen in a dry run: the model kept writing .sir/runs/input/*.json to the main checkout's path from a
+  // worktree session, and Claude Code refused every write.
+  const conv = read('skills/_shared/conventions.md');
+  const line = conv.split('\n').find((l) => l.includes('.sir/runs/input/'));
+  assert.match(line, /inside the current worktree/, 'the input-file rule says where to write in a worktree session');
+  assert.match(line, /never (to )?the main checkout/i, 'and names the path that is refused');
+  const { cli, initRepo: init } = require('../helpers');
+  const r = cli(init(), ['task', 'add', '--json', '.sir/runs/input/missing.json']);
+  assert.match(r.json.error, /inside the current worktree/, 'the missing-file hint uses the same words');
+  assert.match(r.json.error, /not the main checkout/);
+});
+
 test('contract: /sir:do cuts the task worktree from an explicit base, the sha it checkpoints', () => {
   // Seen in a dry run: EnterWorktree with `name` branches from origin/<default>, not from the local HEAD the
   // task builds on, so a task got a stale base and the session rebuilt the worktree by hand.
