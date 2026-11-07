@@ -33,6 +33,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - SIR-004 — sir ship ready, and /sir:ship waits for green CI and repairs it
 - SIR-005 — Remove multi-task /sir:do and the implementer agent
 - SIR-007 — Fix the review mediums in ship ready and the baseline
+- SIR-008 — sir ship ready: robust --wait, strict flags, bounded log fetching
+- SIR-009 — ship commit --paths: literal paths only, no-op when unchanged
+- SIR-011 — Gate and hooks: keep payloads on timeout, one decision-log writer, docs
 
 ## [4.0.0] — 2026-10-21
 

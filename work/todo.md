@@ -5,14 +5,14 @@ Index of tasks. Each entry links to its contract in `tasks/`. Managed by `/sir:t
 ## Open
 
 - [ ] `SIR-006` — Receipt keeps pre_existing on check entries (lib/receipt.js drops it) → [SIR-006.md](tasks/SIR-006.md)
-- [ ] `SIR-008` — sir ship ready: robust --wait, strict flags, bounded log fetching → [SIR-008.md](tasks/SIR-008.md)
-- [ ] `SIR-009` — ship commit --paths: literal paths only, no-op when unchanged → [SIR-009.md](tasks/SIR-009.md)
 - [ ] `SIR-010` — Check baselines: correct verdicts, shared base worktree, documented setup → [SIR-010.md](tasks/SIR-010.md)
-- [ ] `SIR-011` — Gate and hooks: keep payloads on timeout, one decision-log writer, docs → [SIR-011.md](tasks/SIR-011.md)
 - [ ] `SIR-012` — One GitHub client, one repair procedure, accurate SPEC and CHANGELOG → [SIR-012.md](tasks/SIR-012.md)
 
 ## Done
 
+- [x] `SIR-011` — Gate and hooks: keep payloads on timeout, one decision-log writer, docs → [SIR-011.md](done/SIR-011.md)
+- [x] `SIR-009` — ship commit --paths: literal paths only, no-op when unchanged → [SIR-009.md](done/SIR-009.md)
+- [x] `SIR-008` — sir ship ready: robust --wait, strict flags, bounded log fetching → [SIR-008.md](done/SIR-008.md)
 - [x] `SIR-007` — Fix the review mediums in ship ready and the baseline → [SIR-007.md](done/SIR-007.md)
 - [x] `SIR-005` — Remove multi-task /sir:do and the implementer agent → [SIR-005.md](done/SIR-005.md)
 - [x] `SIR-004` — sir ship ready, and /sir:ship waits for green CI and repairs it → [SIR-004.md](done/SIR-004.md)

@@ -1,0 +1,71 @@
+{
+  "task_id": "SIR-011",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Verifier PASS: parseInput parses buffered text on timeout keeping inputError timeout; pre-tool still denied; test loops over every HANDLERS event. Refuter CONFIRMED by spawning pre-tool and stop with stdin held open.",
+          "file": "hooks/bin/_io.js",
+          "line": 36,
+          "quote": "if (timedOut) return { input: parseRaw(raw).input, meta: { inputError: 'timeout' } };"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Verifier PASS: hooks/bin/_gate-log.js is the single writer (same fields, redaction, 5 MB rotation) and single envelope builder; sir-hook.js and policy-gate.js both use it. Refuter CONFIRMED via grep of lib/hooks/bin.",
+          "file": "hooks/bin/_gate-log.js",
+          "line": 53,
+          "quote": "function decision(permissionDecision, reason) {\n  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason: reason } };"
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Verifier PASS: every spawned case uses a throwaway cwd (asserted in spawnHook/spawnHeldOpen); last test snapshots and checks the sir checkout log. Refuter CONFIRMED. Lines appended by other live sessions are ignored by design (decision recorded in the contract Constraints).",
+          "file": "test/gate-fail-closed.test.js",
+          "line": 321,
+          "quote": "test('gate: the sir checkout\\'s own .sir/runs/policy-decisions.jsonl is unchanged after this file runs', () => {"
+        },
+        {
+          "index": 4,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Verifier PASS: test preloads broken-policy.js so lib/policy fails to load; Read/Grep/Glob pass, Bash/Edit/Write denied. Refuter CONFIRMED by running it.",
+          "file": "test/gate-fail-closed.test.js",
+          "line": 230,
+          "quote": "test('gate: when lib/policy fails to load, Read, Grep and Glob pass and Bash, Edit and Write are denied', () => {"
+        },
+        {
+          "index": 5,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Verifier PASS: README Hooks and Safety plus SPEC.md 7.1/7.2 describe fail-closed in every mode and document SIR_HOOK_STDIN_MS next to SIR_POLICY=off. Refuter CONFIRMED.",
+          "file": "README.md",
+          "line": 126,
+          "quote": "**The gate fails closed, in every mode (warn included).** If the gate itself errors (a bug, or `lib/policy` failing to load), every tool outside the read-only set is denied"
+        },
+        {
+          "index": 6,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "Verifier PASS (second verifier; the first returned UNCLEAR because the gate blocked its own /tmp redirection): lint ok, 243/243 tests. Refuter CONFIRMED: both exit 0.",
+          "file": "package.json",
+          "line": 1,
+          "quote": "ℹ tests 243\nℹ pass 243\nℹ fail 0"
+        }
+      ]
+    }
+  ]
+}
