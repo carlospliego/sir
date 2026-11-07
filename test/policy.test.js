@@ -130,6 +130,18 @@ test('read-only agents may write scratch output into the OS temp directory', () 
   }
 });
 
+// SIR-015: `rm -rf src` was denied while `mv src /tmp/gone` passed as a plain local write, though both
+// take the files out of the repository.
+test('moving repo files out of the repo is destructive, like deleting them', () => {
+  for (const c of ['mv src /tmp/gone', 'mv lib/ship.js /tmp/x.js', 'mv -t /tmp/x src', 'rsync -a --remove-source-files src/ /tmp/x']) {
+    const { r, hits } = hitsFor(c);
+    assert.equal(r.class, 'destructive', c);
+    assert.ok(hits.has('mv-out-of-repo'), `${c} (hits: ${[...hits]})`);
+    assert.equal(r.decision, 'deny', `${c}: warn mode blocks destructive`);
+  }
+  assert.equal(hitsFor('mv src/a.js /tmp/a.js', { agentType: 'sir:ac-refuter' }).r.decision, 'deny');
+});
+
 test('read-only agents still may not write in the repo, .sir/, home, or as a protected command via /tmp', () => {
   const os = require('os');
   const rf = { agentType: 'sir:ac-refuter' };

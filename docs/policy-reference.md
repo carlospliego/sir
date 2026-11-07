@@ -62,6 +62,13 @@ Recursive delete outside sir's scratch areas.
 - Matches: `rm -rf build`, `rm -r src`, `rm -Rf /`, `sudo rm -rf ~/x`, `find . -name '*.js' -delete`, `find src -exec rm {} \;`
 - Does not match: `rm -rf .sir/runs/logs`, `rm -rf /tmp/x`, `rm a.txt`, `git rm -r --cached x`
 
+#### `mv-out-of-repo`
+
+Moves files out of the repository, which removes them from it like a delete.
+
+- Matches: `mv src /tmp/gone`, `mv lib/ship.js /tmp/x.js`, `mv -t /tmp/x src`, `mv --target-directory=/tmp/x src`, `mv -f a.txt ~/x`, `rsync -a --remove-source-files src/ /tmp/x`
+- Does not match: `mv a.js b.js`, `mv src/a.js lib/`, `mv /tmp/x.js src/x.js`, `mv .sir/runs/x /tmp/y`, `mv /tmp/a /tmp/b`, `rsync -a src/ /tmp/x`, `cp -r src /tmp/x`
+
 #### `infra-destroy`
 
 Destroys infrastructure or cluster resources.

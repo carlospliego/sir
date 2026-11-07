@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- The policy gate denied `rm -rf src` but let `mv src /tmp/gone` through as a plain local write, though both take the files out of the repository. A new destructive rule, `mv-out-of-repo`, covers `mv` (including `-t` and `--target-directory`) and `rsync --remove-source-files` from inside the repository to outside it. Renames inside the repository, moves into it, and moves of sir scratch (`.sir/runs/`, the OS temp directory) are unchanged.
+
+### Shipped tasks
+- SIR-015 — Gate treats moving repo files out of the repo like deleting them
+
 ## [5.0.0] — 2026-11-06
 
 Breaking: multi-task `/sir:do` (`/sir:do A B C`, `next N`) and the `sir:implementer` agent are removed (see Removed).

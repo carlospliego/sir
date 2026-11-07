@@ -435,6 +435,6 @@ test('checks.setup [F-maintainability-4, F-api-contract-7]: documented as reserv
   const skill = fs.readFileSync(path.join(ROOT, 'skills/do/SKILL.md'), 'utf8');
   const step5 = skill.split('## Step 5 ')[1].split('\n## ')[0];
   assert.match(step5, /`checks\.setup`[^\n]*reserved[^\n]*`all`[^\n]*base worktree/);
-  const unreleased = require('./helpers').currentChangelog();
+  const unreleased = require('./helpers').changelogSection('5.0.0'); // shipped in 5.0.0
   assert.match(unreleased, /`checks\.setup`[^\n]*reserved/);
 });
