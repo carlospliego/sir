@@ -49,7 +49,7 @@ A failure marked `pre_existing: true` also fails at the task's base commit, so t
 Checkpoint `verifying` and follow [the AC verification procedure](../_shared/ac-verification.md) with `cwd` = the work directory.
 
 ## Step 7 — Repair loop (bounded)
-For each failing AC: checkpoint `repairing` with `"attempts": <n>`, fix exactly what the evidence names, re-run the checks, then re-verify **only the failing ACs** (`"partial": true`). The cap is `verify.repair_cap` (`sir config get verify.repair_cap`, default 3) attempts per item.
+Follow the [bounded repair procedure](../_shared/repair-loop.md) (cap, recording, pre-existing failures). Here an item is a failing AC: before each attempt checkpoint `repairing` with `"attempts": <n>`, then fix exactly what the evidence names, re-run the checks, and re-verify **only the failing ACs** (`"partial": true`).
 A check failure with `pre_existing: true` never counts as a repair attempt (Step 5 covers it).
 When an item exhausts the cap → write the [exhaustion report](../_shared/exhaustion-report.md) and stop. UNCLEAR at any point → stop and ask.
 
