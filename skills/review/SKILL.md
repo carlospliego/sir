@@ -13,7 +13,8 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 
 ## Step 1 — Scope & roster
 Profile = first argument; the active kit decides which exist (`sir review profiles` — software: `code` (default), `security`, and `spec`/`plan` for documents). Scope default = changes on this branch vs the default branch, including uncommitted work; `--all` = whole repo; `--paths a,b`; `--task <ID>` = that task's worktree changes; `--spec <slug>` = a `/sir:plan` feature (spec profile → spec.md; plan profile → plan.md + tasks.json, with spec.md as the reference).
-Run `sir review init <profile> [flags]`. If `scope.files` is 0, say so and ask whether to review `--all` instead.
+Run `sir review init <profile> [flags]`. If `empty` is true (no files in scope, or nothing outside sir's own state: `.sir/`, `work/`, and the `.gitignore`/`CLAUDE.md` that `/sir:init` writes), say so with its `reason` and stop without spawning agents; offer `--all` or `--paths`, and do not start either unasked.
+If `scope.only_untracked` is true, every file to review is untracked (`scope.untracked`), which may be scratch rather than the change: list them in Step 2 and ask whether they belong in the review, even with `--yes`.
 
 ## Step 2 — Confirm (skip with `--yes`)
 Show one box: profile, scope (kind, file count, base), specialists (with which loop), skipped specialists and why, pre-pass tools available / not installed, and `estimate.approx_input_tokens`. Ask once: **run it?** (recommended: yes). Offer `--lite` if the estimate is large.
