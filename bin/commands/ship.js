@@ -16,12 +16,16 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     out(r);
     return r.ok ? 0 : 1;
   });
-  cmd('ship commit', 'Commit staged ship changes with the user-approved message: ship commit --message-file F | --json {"message": "...", "paths": [...]} [--paths a,b] (stage and commit exactly these; never .sir/runs/)', (args, flags) => {
+  cmd('ship commit', 'Commit staged ship changes with the user-approved message: ship commit --message-file F | --json {"message": "...", "paths": [...]} [--paths a,b] (stage and commit exactly these literal files, no globs or :magic; never .sir/runs/; exit 2 on a bad paths list)', (args, flags) => {
     const input = flags.json !== undefined ? readInput(flags) || {} : {};
     const message = flags['message-file'] ? fs.readFileSync(flags['message-file'], 'utf8') : input.message;
-    const paths = typeof flags.paths === 'string' ? flags.paths.split(',').map((p) => p.trim()).filter(Boolean) : Array.isArray(input.paths) ? input.paths : null;
-    if (flags.paths === true) throw new Error('--paths needs a comma-separated list');
-    const r = ship.commit(cwdOf(flags), { message, paths });
+    const usage = 'usage: ship commit --message-file F | --json {"message": "...", "paths": ["a", ...]} [--paths a,b]; paths are a non-empty list of literal file paths';
+    // --paths wins over a JSON `paths`; either, once given, must be a non-empty list of non-empty strings.
+    let paths;
+    if (flags.paths !== undefined) paths = typeof flags.paths === 'string' ? flags.paths.split(',').map((p) => p.trim()).filter(Boolean) : null;
+    else if (Object.prototype.hasOwnProperty.call(input, 'paths')) paths = input.paths;
+    if (paths !== undefined && !ship.validPaths(paths)) { out({ error: usage }); return 2; }
+    const r = ship.commit(cwdOf(flags), { message, paths: paths || null });
     out(r);
     return r.ok ? 0 : 1;
   });
