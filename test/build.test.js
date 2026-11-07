@@ -214,6 +214,8 @@ test('build status: next runs plan → do (dependency order) → review → fix 
   assert.equal(cli(dir, ['build', 'mark', 'feat-x', 'fixed', '--json', jsonFile({ review_run: '20260102-000000', fixed: ['F-correctness-1', 'F-correctness-3'], filed: ['DEMO-003'] })]).code, 0);
   s = status(dir).json;
   assert.equal(s.next, 'ship');
+  // The /sir:build report names the fixes and filed tasks, also from a later session: status carries them.
+  assert.deepEqual(s.fixed, { review_run: '20260102-000000', fixed: ['F-correctness-1', 'F-correctness-3'], filed: ['DEMO-003'] });
 
   assert.equal(cli(dir, ['build', 'mark', 'feat-x', 'shipped', '--json', jsonFile({ pr: 7, url: 'https://github.com/o/r/pull/7' })]).code, 0);
   s = status(dir).json;

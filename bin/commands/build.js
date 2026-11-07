@@ -18,7 +18,7 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     return done(build.start(cwdOf(flags), args[0], { brief: flags.brief || null }));
   });
 
-  cmd('build status', `Next stage of a build (read-only): build status <slug> → {next: ${build.NEXT.join('|')}, detail, plan, tasks[{id, step, commit, integrated}], review, budget, stopped, assumptions}`, (args, flags) => {
+  cmd('build status', `Next stage of a build (read-only): build status <slug> → {next: ${build.NEXT.join('|')}, detail, plan, tasks[{id, step, commit, integrated, depends_on}], review, budget, stopped, assumptions, fixed, shipped}`, (args, flags) => {
     if (!args[0]) return usage('build status <slug>');
     return done(build.status(cwdOf(flags), args[0]));
   });
