@@ -63,6 +63,116 @@ test('ship commit --paths refuses a path under .sir/runs/ or outside the repo, a
   assert.equal(git(dir, 'diff', '--cached', '--name-only'), '', 'nothing was staged');
 });
 
+test('ship commit --paths naming files with no changes is a no-op: ok, committed false, exit 0', () => {
+  const { dir, msg } = onShipBranch();
+  fs.writeFileSync(path.join(dir, 'c.txt'), 'c2\n');
+  git(dir, 'add', 'c.txt'); // staged, but not named: must not be committed by the no-op
+  fs.writeFileSync(path.join(dir, 'b.txt'), 'b2\n'); // modified, not named
+  const head = git(dir, 'rev-parse', 'HEAD');
+  for (const args of [['--paths', 'a.txt', '--message-file', msg], ['--json', JSON.stringify({ message: 'Fix CI: test', paths: ['a.txt'] })]]) {
+    const r = cli(dir, ['ship', 'commit', ...args]);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(r.json.ok, true);
+    assert.equal(r.json.committed, false);
+    assert.equal(r.json.head, head);
+  }
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+  assert.deepEqual(git(dir, 'diff', '--cached', '--name-only').split('\n'), ['c.txt'], 'c.txt is still staged, uncommitted');
+  assert.deepEqual(git(dir, 'diff', '--name-only').split('\n'), ['b.txt'], 'b.txt is still modified, unstaged');
+});
+
+test('ship commit --paths with one changed and one unchanged file commits just the changed one', () => {
+  const { dir, msg } = onShipBranch();
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'a2\n');
+  const r = cli(dir, ['ship', 'commit', '--paths', 'a.txt,b.txt', '--message-file', msg]);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.json.committed, true);
+  assert.deepEqual(r.json.files, ['a.txt']);
+});
+
+test('ship commit: a JSON `paths` that is present but not an array of non-empty strings is a usage error (exit 2), and nothing is committed', () => {
+  const { dir } = onShipBranch();
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'a2\n');
+  fs.writeFileSync(path.join(dir, 'c.txt'), 'c2\n');
+  git(dir, 'add', 'c.txt'); // staged: a fallback to "commit what is staged" would commit it
+  const head = git(dir, 'rev-parse', 'HEAD');
+  for (const paths of ['a.txt', 'a.txt,b.txt', null, 7, true, {}, {0: 'a.txt'}, [], [''], ['  '], ['a.txt', ''], ['a.txt', 3], [null], [['a.txt']]]) {
+    const r = cli(dir, ['ship', 'commit', '--json', JSON.stringify({ message: 'Fix CI: test', paths })]);
+    assert.equal(r.code, 2, `${JSON.stringify(paths)}: ${r.stdout}${r.stderr}`);
+    assert.match(r.json.error, /^usage: /, JSON.stringify(paths));
+    assert.doesNotMatch(r.stderr, /\n\s+at /, 'no stack trace');
+  }
+  for (const flag of [['--paths'], ['--paths', ','], ['--paths', ' , ']]) {
+    const r = cli(dir, ['ship', 'commit', ...flag, '--json', '{"message": "Fix CI: test"}']);
+    assert.equal(r.code, 2, `${flag.join(' ')}: ${r.stdout}${r.stderr}`);
+    assert.match(r.json.error, /^usage: /);
+  }
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head, 'nothing was committed');
+  assert.deepEqual(git(dir, 'diff', '--cached', '--name-only').split('\n'), ['c.txt'], 'the index is untouched');
+});
+
+test('ship commit --paths refuses glob characters and leading-`:` pathspec magic, and commits nothing', () => {
+  const { dir, msg } = onShipBranch();
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'a2\n');
+  fs.writeFileSync(path.join(dir, 'b.txt'), 'b2\n');
+  fs.writeFileSync(path.join(dir, 'untracked.txt'), 'u\n');
+  fs.mkdirSync(path.join(dir, '.sir', 'runs'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.sir', 'runs', 'x'), '{}\n');
+  const head = git(dir, 'rev-parse', 'HEAD');
+  for (const bad of ['*', ':(icase).SIR/RUNS/x', 'a.txt,*', '?.txt', '[ab].txt', '.sir/run[s]/x', ':/a.txt', ':(top)', ':!b.txt', 'a.txt,:(glob)**']) {
+    const r = cli(dir, ['ship', 'commit', '--paths', bad, '--message-file', msg]);
+    assert.equal(r.code, 1, `${bad}: ${r.stdout}${r.stderr}`);
+    assert.equal(r.json.ok, false);
+    assert.match(r.json.reason, /^refusing /, bad);
+    const j = cli(dir, ['ship', 'commit', '--json', JSON.stringify({ message: 'Fix CI: test', paths: bad.split(',') })]);
+    assert.equal(j.code, 1, `json ${bad}: ${j.stdout}${j.stderr}`);
+    assert.match(j.json.reason, /^refusing /, bad);
+  }
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head, 'nothing was committed');
+  assert.equal(git(dir, 'diff', '--cached', '--name-only'), '', 'nothing was staged');
+});
+
+test('ship commit --paths refuses .sir/runs/ in any letter case', () => {
+  const { dir, msg } = onShipBranch();
+  const head = git(dir, 'rev-parse', 'HEAD');
+  for (const bad of ['.SIR/RUNS/x', '.Sir/runs', '.sir/RUNS/a.json']) {
+    const r = cli(dir, ['ship', 'commit', '--paths', bad, '--message-file', msg]);
+    assert.equal(r.code, 1, `${bad}: ${r.stdout}`);
+    assert.match(r.json.reason, /refusing .*\.sir\/runs/, bad);
+  }
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+});
+
+test('ship commit --paths hands git the paths as literal pathspecs', () => {
+  const { dir, msg } = onShipBranch();
+  // With ordinary pathspecs, git reads `b\.txt` as a pattern that matches b.txt; literally it names no file.
+  fs.writeFileSync(path.join(dir, 'b.txt'), 'b2\n');
+  const head = git(dir, 'rev-parse', 'HEAD');
+  const r = cli(dir, ['ship', 'commit', '--paths', 'b\\.txt', '--message-file', msg]);
+  assert.equal(r.json.committed === true, false, r.stdout);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head, 'b.txt was not committed through a pattern');
+  assert.equal(git(dir, 'diff', '--cached', '--name-only'), '', 'nothing was staged');
+
+  // And every git call that takes the paths carries --literal-pathspecs: record argv through a git wrapper on PATH.
+  const realGit = require('child_process').execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  const bin = tmpdir('gitlog-');
+  const log = path.join(bin, 'argv.log');
+  // One record per call (\036), one field per argument (\037): the commit message spans several lines.
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nprintf '%s\\037' "$@" >> '${log}'\nprintf '\\036' >> '${log}'\nexec '${realGit}' "$@"\n`, { mode: 0o755 });
+  fs.writeFileSync(path.join(dir, 'a.txt'), 'a2\n');
+  const ok = cli(dir, ['ship', 'commit', '--paths', 'a.txt', '--message-file', msg], undefined, { PATH: `${bin}:${process.env.PATH}` });
+  assert.equal(ok.code, 0, ok.stdout + ok.stderr);
+  assert.deepEqual(ok.json.files, ['a.txt']);
+  const calls = fs.readFileSync(log, 'utf8').split('\x1e').filter(Boolean).map((c) => c.split('\x1f').slice(0, -1));
+  const withPaths = calls.filter((argv) => argv.includes('a.txt'));
+  const sub = (argv) => argv.find((a) => !a.startsWith('-'));
+  assert.deepEqual(withPaths.map(sub), ['add', 'diff', 'commit'], `git calls that received the path: ${JSON.stringify(withPaths)}`);
+  for (const argv of withPaths) {
+    assert.equal(argv[0], '--literal-pathspecs', JSON.stringify(argv));
+    assert.deepEqual(argv.slice(argv.indexOf('--')), ['--', 'a.txt'], JSON.stringify(argv));
+  }
+});
+
 test('ship commit --paths still refuses the default branch', () => {
   const dir = initRepo({ 'a.txt': 'a\n' });
   fs.writeFileSync(path.join(dir, 'a.txt'), 'a2\n');

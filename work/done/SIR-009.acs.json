@@ -1,0 +1,51 @@
+{
+  "task_id": "SIR-009",
+  "runs": [
+    {
+      "date": "2026-11-06",
+      "commit": null,
+      "results": [
+        {
+          "index": 1,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "commit() stages the named paths, then returns ok:true, committed:false when `git --literal-pathspecs diff --cached --name-only -- <paths>` is empty; the CLI exits 0 on ok. The test 'naming files with no changes is a no-op' covers --paths and --json, with HEAD unchanged and other staged/modified files untouched. Refuter confirmed.",
+          "file": "lib/ship.js",
+          "line": 273,
+          "quote": "if (!d.out) return { ok: true, committed: false, reason: 'the named paths have no changes', head: repo.headCommit(root) };"
+        },
+        {
+          "index": 2,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "The CLI detects a present JSON `paths` with hasOwnProperty and checks it with ship.validPaths (a non-empty array of non-blank strings). On failure it prints a usage error and returns 2 before ship.commit runs. The test covers string, null, number, boolean, object, [], [''], mixed and nested arrays (exit 2, usage error, no stack trace, HEAD and index unchanged). Refuter confirmed by running the CLI.",
+          "file": "bin/commands/ship.js",
+          "line": 28,
+          "quote": "if (paths !== undefined && !ship.validPaths(paths)) { out({ error: usage }); return 2; }"
+        },
+        {
+          "index": 3,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "commit() refuses any path containing *, ? or [ or starting with ':' before calling git. add, diff and commit go through lit(), which prepends --literal-pathspecs. A test runs '*' and ':(icase).SIR/RUNS/x' (plus other forms) via --paths and --json: exit 1, a 'refusing' reason, HEAD unchanged, nothing staged. An argv-recording git wrapper test shows --literal-pathspecs is argv[0] for add/diff/commit. Refuter found no bypass.",
+          "file": "lib/ship.js",
+          "line": 264,
+          "quote": "if (/[*?[]/.test(p) || p.startsWith(':')) return { ok: false, reason: `refusing ${p}: paths are literal; glob characters and leading-\\`:\\` pathspec magic are not allowed` };"
+        },
+        {
+          "index": 4,
+          "verdict": "PASS",
+          "method": "verifier+refuter",
+          "refuter": "confirmed",
+          "evidence": "The verifier and the refuter each ran it in the worktree: npm run lint exit 0 (sir lint: ok, checklist 15/15); npm test exit 0, 241/241 pass.",
+          "file": "package.json",
+          "line": 1,
+          "quote": "ℹ tests 241\nℹ pass 241\nℹ fail 0"
+        }
+      ]
+    }
+  ]
+}

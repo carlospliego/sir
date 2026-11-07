@@ -31,8 +31,14 @@ function readStdin(timeoutMs = stdinTimeout()) {
 
 // Parse a raw hook payload. inputError: null | 'empty' | 'unparseable' | 'timeout' | 'no-tool-name'.
 // 'no-tool-name' (not an object with a string tool_name) only matters to pre-tool; other events ignore it.
+// On a timeout the buffered text is still parsed: a complete JSON object whose pipe was simply left
+// open reaches the handlers, while inputError stays 'timeout' so the pre-tool gate still denies.
 function parseInput(raw, timedOut) {
-  if (timedOut) return { input: {}, meta: { inputError: 'timeout' } };
+  if (timedOut) return { input: parseRaw(raw).input, meta: { inputError: 'timeout' } };
+  return parseRaw(raw);
+}
+
+function parseRaw(raw) {
   if (!raw || !raw.trim()) return { input: {}, meta: { inputError: 'empty' } };
   let v;
   try { v = JSON.parse(raw); } catch { return { input: {}, meta: { inputError: 'unparseable' } }; }
