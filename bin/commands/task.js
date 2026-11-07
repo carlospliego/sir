@@ -43,7 +43,12 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
         fs.writeFileSync(file, task.render({ ...inp, id }));
         lint = task.lint(task.parse(fs.readFileSync(file, 'utf8')), { expectId: id });
       }
-      return { ok: true, id, todo: path.relative(ctx.root, ctx.paths.todo), file: file && path.relative(ctx.root, file), lint };
+      // An entry with no contract is never ready: `task next` lists it under needs_plan until it gets one.
+      const needsPlan = !hasContract || !!(lint && lint.errors.length);
+      return {
+        ok: true, id, todo: path.relative(ctx.root, ctx.paths.todo), file: file && path.relative(ctx.root, file), lint, needs_plan: needsPlan,
+        ...(hasContract ? {} : { hint: `${id} has no contract yet, so /sir:do next will not pick it: run /sir:do ${id} to plan it, or file it with --json {title, goal, acceptance_criteria}` }),
+      };
     };
     // With --idempotency-key, a retried call (e.g. after a timeout) replays the first result.
     if (!flags['idempotency-key']) { out(add()); return 0; }

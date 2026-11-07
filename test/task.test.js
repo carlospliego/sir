@@ -108,6 +108,27 @@ test('CLI: next ranks ready, needs_plan and blocked', () => {
   assert.deepEqual(cli(dir, ['task', 'next']).json.pick, ['DEMO-002']);
 });
 
+// Dry run: a follow-up filed with `task add --title` had a todo line and no contract, so `/sir:do next`
+// never picked it up and said nothing was ready.
+test('CLI: an entry-only task add says the task needs a contract; one with a draft contract is ready', () => {
+  const dir = initRepo();
+  const bare = cli(dir, ['task', 'add', '--title', 'Follow-up without a contract']);
+  assert.equal(bare.code, 0, bare.stdout);
+  assert.equal(bare.json.needs_plan, true);
+  assert.match(bare.json.hint, /no contract/);
+  assert.match(bare.json.hint, /\/sir:do DEMO-001/);
+  const titleOnly = cli(dir, ['task', 'add', '--json', JSON.stringify({ title: 'Also bare' })]);
+  assert.equal(titleOnly.json.needs_plan, true, 'a --json with only a title is entry-only too');
+  const n = cli(dir, ['task', 'next']).json;
+  assert.deepEqual(n.needs_plan.map((x) => x.id), ['DEMO-001', 'DEMO-002']);
+  assert.match(n.needs_plan[0].reasons.join(' '), /no task file/);
+  assert.deepEqual(n.pick, []);
+  const draft = cli(dir, ['task', 'add', '--json', JSON.stringify({ title: 'Follow-up with a draft', goal: 'Keep pre_existing in receipts for every check entry.', inputs: 'Noticed during DEMO-001 in `lib/receipt.js`.', acceptance_criteria: ['a receipt written for a pre-existing failure has pre_existing: true'] })]);
+  assert.equal(draft.code, 0, draft.stdout);
+  assert.equal(draft.json.needs_plan, false);
+  assert.deepEqual(cli(dir, ['task', 'next']).json.pick, ['DEMO-003'], '/sir:do next can pick a follow-up filed with a contract');
+});
+
 test('todo lock serializes concurrent adds', async () => {
   const dir = initRepo();
   const { spawn } = require('child_process');

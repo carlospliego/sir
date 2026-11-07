@@ -30,7 +30,7 @@ Then write it: save the contract with the Write tool to `.sir/runs/input/task.js
 and run `sir task add --json .sir/runs/input/task.json`.
 - If the result has `errors`, fix them with the user and retry. Never pass `--force` unless the user explicitly wants a draft.
 - If it has `warnings`, show them and ask once whether to tighten the ACs.
-- For a quick capture with no contract yet, `sir task add --title "..."` records the entry; `/sir:do <ID>` will plan it later.
+- For a quick capture with no contract yet, `sir task add --title "..."` records the entry; it reports `needs_plan: true`, `sir task next` lists it under needs plan (never ready), and `/sir:do <ID>` plans it later.
 
 Hand off: **`<ID> — <title>`**, contract path, todo updated, and "run `/sir:do <ID>` to execute".
 
