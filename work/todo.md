@@ -6,6 +6,7 @@ Index of tasks. Each entry links to its contract in `tasks/`. Managed by `/sir:t
 
 ## Done
 
+- [x] `SIR-015` — Gate treats moving repo files out of the repo like deleting them → [SIR-015.md](done/SIR-015.md)
 - [x] `SIR-014` — Read-only agents may write scratch files in the OS temp directory → [SIR-014.md](done/SIR-014.md)
 - [x] `SIR-013` — Done-gate lets a stop through while the task's own agents are running → [SIR-013.md](done/SIR-013.md)
 - [x] `SIR-012` — One GitHub client, one repair procedure, accurate SPEC and CHANGELOG → [SIR-012.md](done/SIR-012.md)

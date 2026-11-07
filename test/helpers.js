@@ -64,16 +64,13 @@ function initRepo(files = {}, answers = { prefix: 'DEMO' }, opts) {
   return dir;
 }
 
-// The current release notes of CHANGELOG.md: [Unreleased] while it has content, otherwise the newest
-// released version (a release moves [Unreleased] under its version heading).
-function currentChangelog() {
+// The body of one CHANGELOG.md section: changelogSection('5.0.0') or changelogSection('Unreleased').
+// Tests that pin what a release says name that release, so later entries never move them.
+function changelogSection(name) {
   const text = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8');
-  const sections = text.split(/\n(?=## \[)/).filter((s) => s.startsWith('## ['));
-  const unreleased = sections.find((s) => s.startsWith('## [Unreleased]'));
-  const body = (s) => s.slice(s.indexOf('\n') + 1);
-  if (unreleased && body(unreleased).trim()) return body(unreleased);
-  const released = sections.find((s) => !s.startsWith('## [Unreleased]'));
-  return released ? body(released) : '';
+  const s = text.split(/\n(?=## \[)/).find((x) => x.startsWith(`## [${name}]`));
+  if (!s) throw new Error(`CHANGELOG.md has no ## [${name}] section`);
+  return s.slice(s.indexOf('\n') + 1);
 }
 
-module.exports = { ROOT, CLI, tmpdir, mkRepo, git, gitEnv, cli, hook, initRepo, currentChangelog };
+module.exports = { ROOT, CLI, tmpdir, mkRepo, git, gitEnv, cli, hook, initRepo, changelogSection };

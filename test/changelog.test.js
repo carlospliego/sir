@@ -5,10 +5,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { currentChangelog } = require('./helpers');
+const { changelogSection } = require('./helpers');
 
-// [Unreleased] until a release, then that release's section.
-const unreleased = currentChangelog();
+// These changes shipped in 5.0.0.
+const unreleased = changelogSection('5.0.0');
 const section = (name) => {
   const m = new RegExp(`(?:^|\\n)### ${name}\\n([\\s\\S]*?)(?=\\n### |$)`).exec(unreleased);
   assert.ok(m, `[Unreleased] has a ### ${name} section`);
