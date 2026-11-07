@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- The deterministic half of `/sir:build`, which takes a brief to a green PR (the skill itself comes separately). New CLI commands, `sir build start|status|assume|mark|stop|resume|budget|integrate` (`lib/build.js`), all printing JSON, with exit 0 ok, 1 refused, 2 usage. `sir build start <slug> --brief <path>` moves the main checkout to a new branch `build/<slug>` cut from its HEAD, and writes `.sir/runs/build/<slug>/state.json`, which is never committed. Run it again and it resumes the build. `sir build status <slug>` is read-only. It works out `next` from files sir already writes, checking in this order: `stopped`, `plan`, `do` (with the next task in dependency order), `review`, `fix`, `ship`, `ready`, `done`. `sir build assume` records a question the build answered itself in `work/specs/<slug>/assumptions.md`, which is committed. `sir build mark … fixed|shipped`, `sir build stop --reason` and `sir build resume` record the stages the build cannot read from disk. `sir build budget` counts the tool calls and tokens traced since the build started; subagent transcripts are not counted. `sir build integrate <slug> <ID>` fast-forwards the build branch to a committed task.
+- `sir task commit <ID> [--cwd <worktree>]` commits a task with a `verified` receipt in its worktree as `<ID>: <title>`. It stages every change except sir state (`work/`, `.sir/`, `.claude/worktrees/`) and records the sha as `commit` in run state. It never commits on the default branch, and running it again commits nothing.
+- The PR body from `sir ship prepare` gets an `## Assumptions` section on a `/sir:build` branch, listing each entry of `work/specs/<slug>/assumptions.md`.
+- A `build` block in `.sir/config.yaml`: `version` (`keep`, `patch`, `minor` or `major`; default `keep`), `fix_min` (default `medium`), `on_pre_existing` (`continue` or `stop`) and `budget` (`max_tool_calls` and `max_tokens`, default `null`, which means no limit). Once a budget is exceeded, `sir build status` reports `next: stopped`.
+
 ### Fixed
 - The policy gate denied `rm -rf src` but let `mv src /tmp/gone` through as a plain local write, though both take the files out of the repository. A new destructive rule, `mv-out-of-repo`, covers `mv` (including `-t` and `--target-directory`) and `rsync --remove-source-files` from inside the repository to outside it. Renames inside the repository, moves into it, and moves of sir scratch (`.sir/runs/`, the OS temp directory) are unchanged.
 
