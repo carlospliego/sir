@@ -22,6 +22,7 @@ Or for one session from a checkout: `claude --plugin-dir /path/to/sir`. Then, in
 | Step | Skill | What it does |
 |---|---|---|
 | Set up | `/sir:init` | Detect the stack, confirm checks, scaffold `.sir/` (config, policy, lessons) and `work/` (todo index, task contracts). Idempotent. |
+| Spec | `/sir:spec <name>` | The product spec, *what* and *why*: one-question-at-a-time interview → `docs/<name>.md` (a feature: `docs/features/<name>.md`) with numbered, testable requirements, decisions, non-goals and constraints → `sir spec check` → an independent `/sir:review spec` pass → your approval. Hands off to `/sir:plan initiative` or `/sir:build`. Never writes stories, tasks or code. |
 | Plan | `/sir:plan feature <slug>` | Context sweep → discovery → `spec.md` → `plan.md` → `tasks.json`, each gated; traceability check; imports tasks as contracts. `initiative <slug>` for bigger efforts: architecture and roadmap docs, then one brief per roadmap feature (`work/briefs/<feature>.md`) for `/sir:build`. |
 | Capture | `/sir:task add` | One-question-at-a-time interview → a task contract with falsifiable ACs. `task next` ranks what is ready. |
 | Execute | `/sir:do <ID>` | Survey → one round of blocking questions → worktree → implement → checks → **independent verification** → bounded repair → receipt. Resumable. Never commits. |
@@ -40,7 +41,8 @@ Skills orchestrate, subagents do scoped work under explicit tool allowlists, and
 ```mermaid
 flowchart LR
     U([You]) --> INIT["/sir:init<br/>detect stack, scaffold .sir/ + work/"]
-    INIT --> PLAN["/sir:plan feature|initiative<br/>spec.md → plan.md → tasks.json"]
+    INIT --> SPEC["/sir:spec name<br/>docs/name.md: what and why"]
+    SPEC --> PLAN["/sir:plan feature|initiative<br/>spec.md → plan.md → tasks.json"]
     U --> TASK["/sir:task add|next|list|show<br/>contracts with falsifiable ACs"]
     PLAN -->|imports tasks| CONTRACTS[("work/tasks/*<br/>work/todo.md")]
     TASK --> CONTRACTS

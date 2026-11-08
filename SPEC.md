@@ -131,7 +131,7 @@ The playbook's 10-component blueprint, and what `sir` provides for each.
 
 ---
 
-## 5. Skills (9)
+## 5. Skills
 
 Lean set merged from the playbook's 19. All invoked as `/sir:<name>`. Each SKILL.md ≤~300 lines; bulk goes into sibling files. Side-effecting skills set `disable-model-invocation: true`.
 
@@ -139,6 +139,7 @@ Lean set merged from the playbook's 19. All invoked as `/sir:<name>`. Each SKILL
 |---|---|---|---|
 | `init` | setup | init | Detect stack, write `.sir/config.yaml`, scaffold `work/`, CLAUDE.md (if absent), `.gitignore` entries, suggested permissions. Idempotent; re-run fills gaps only. Ends with on-disk ✓/✗ check. |
 | `task` | intake | add-task, next | `task add` (one-question-at-a-time interview → contract file + todo entry, mkdir lock, ID uniqueness), `task next [N]` (rank by readiness: well-formed contract, deps met), `task list`. |
+| `spec` | product spec | — | The product spec (what and why) for a new project or a feature: reads the repo and any draft, interviews one question at a time, writes `docs/<name>.md` or `docs/features/<name>.md` (sections: Goal, Users and main flows, Requirements as `- R-n:` lines, Decisions already made, Non-goals, Constraints, Open questions), runs `sir spec check` (required sections, numbered requirements falsifiable by the AC lint, design links that exist) and an independent `/sir:review spec` pass, then hands off to `plan initiative` or `build`. Writes no stories, tasks or code; never commits. |
 | `plan` | spec + plan | prd, plan, set-context | `plan feature <slug>`: discovery (≤8 questions) → `spec.md` → `plan.md` → `tasks.json` → **import into todo.md** as real task contracts. `plan initiative <slug>`: project/architecture/roadmap/verification docs, then `sir plan briefs` writes `work/briefs/<feature>.md` for each roadmap feature, one `/sir:build` each. Phase 0 is a read-only codebase sweep. Each phase gated. Plan-only: never writes code. |
 | `do` | execute | do-task | `do <ID…>` (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) — now `do <ID>` or `do next`: refuse if ACs missing/unfalsifiable → survey subagent → one batched list of blocking questions → sync pre-flight → worktree → implement → `checks.*` → `verify` (repair loop ≤ cap) → receipt → mark done. Never commits. Multi-ID: one worktree agent per ID with structured returns. (Removed 2026-11-06 by hands-off-prereqs: tasks run one at a time.) |
 | `verify` | verify | ac | Standalone independent AC verification (the shared engine `do` uses). Writes `.acs.json`, flips checkboxes, stamps date from `date +%F`. |

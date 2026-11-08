@@ -63,7 +63,7 @@ function parseFrontmatter(file) {
 // Every skill is classified by how it writes files. A skill that writes with Claude's own Write/Edit tools
 // must list both in allowed-tools, so its writes do not wait on the session's permission mode. A skill that writes only through
 // the sir CLI must not list them. A new skill has to be added to one of the two sets.
-const WRITES_WITH_TOOLS = new Set(['build', 'do', 'init', 'plan', 'retro', 'ship']);
+const WRITES_WITH_TOOLS = new Set(['build', 'do', 'init', 'plan', 'retro', 'ship', 'spec']);
 const WRITES_WITH_CLI = new Set(['fix', 'metrics', 'review', 'task', 'verify']);
 
 function allowedTools(data) {
