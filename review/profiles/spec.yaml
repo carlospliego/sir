@@ -29,6 +29,10 @@ specialists:
     title: Feasibility & risk
     categories: [infeasible-requirement, risky-requirement, blast-radius, missing-rollback]
     proof: "the requirement and the concrete constraint (technical, time, data, legal) that makes it infeasible or risky"
+  - id: simplicity
+    title: Simplicity
+    categories: [over-engineering, unneeded-requirement, unneeded-dependency, speculative-generality]
+    proof: "the passage, the goal or requirement it serves, and why that goal is still met without it or with the simpler alternative named"
   - id: scope
     title: Scope & stakeholders
     categories: [scope-creep, missing-non-goal, stakeholder-conflict, success-metric-gap]

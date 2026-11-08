@@ -118,3 +118,34 @@ test('a new repo gets its scaffold as the roadmap\'s first feature, not a hand-w
   const sec = plan.slice(plan.indexOf('## initiative <slug>'), plan.indexOf('## Guardrails'));
   assert.match(sec, /phase 1 .*`scaffold`/i, 'the initiative proposes the scaffold as phase 1 when the repo has no code');
 });
+
+test('the spec review has a simplicity lens, and its lenses read product specs (R-n requirements, flows) as well as stories', () => {
+  const yaml = require('../lib/yaml');
+  const p = yaml.parse(fs.readFileSync(path.join(ROOT, 'review/profiles/spec.yaml'), 'utf8'));
+  const s = p.specialists.find((x) => x.id === 'simplicity');
+  assert.ok(s, 'a simplicity specialist');
+  assert.ok(s.categories.includes('over-engineering') && s.proof, 'with its categories and proof standard');
+  const brief = fs.readFileSync(path.join(ROOT, 'review/specialists/spec/simplicity.md'), 'utf8');
+  for (const c of s.categories) assert.match(brief, new RegExp('`' + c + '`'), `the brief owns ${c}`);
+  for (const id of ['testability', 'completeness', 'consistency']) {
+    assert.match(fs.readFileSync(path.join(ROOT, `review/specialists/spec/${id}.md`), 'utf8'), /R-n/, `${id} reads R-n requirements`);
+  }
+});
+
+test('spec check warns when the goal has no measurable success criterion', () => {
+  const dir = repo();
+  write(dir, 'docs/my-game.md', GOOD.replace('Players finish a level in one sitting. Success: 60% of new players finish level 1.', 'Players have a great time with the game.'));
+  const r = cli(dir, ['spec', 'check', 'docs/my-game.md']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.match(r.json.warnings.join('\n'), /Goal has no measurable success criterion/);
+  write(dir, 'docs/my-game.md', GOOD);
+  assert.doesNotMatch(cli(dir, ['spec', 'check', 'docs/my-game.md']).json.warnings.join('\n'), /Goal has no/);
+});
+
+test('/sir:spec interviews until every section is answered, including edge cases, data, privacy and devices', () => {
+  const body = fs.readFileSync(path.join(ROOT, 'skills/spec/SKILL.md'), 'utf8');
+  const step = body.slice(body.indexOf('## Step 2'), body.indexOf('## Step 3'));
+  for (const topic of [/edge cases/i, /fail/i, /data/i, /privacy/i, /devices|platforms/i, /anything else/i]) assert.match(step, topic);
+  assert.match(step, /at most 15/i);
+  assert.doesNotMatch(step, /at most 10/i);
+});

@@ -228,6 +228,10 @@ test('review init: a scope with nothing outside sir state is an empty-scope resu
   assert.ok(c.scope.list.includes('src/a.js') && c.run_id);
   // An explicit --paths at a sir-owned file is the user's call: it is reviewed.
   assert.equal(cli(dir, ['review', 'init', 'code', '--paths', '.gitignore']).json.empty, undefined);
+  // A file named with --paths is the review's subject, not scratch: an untracked one is never flagged
+  // (/sir:spec reviews the spec it just wrote, before the user commits it).
+  const p = cli(dir, ['review', 'init', 'code', '--paths', 'notes.md']).json;
+  assert.deepEqual([p.scope.untracked, p.scope.only_untracked], [['notes.md'], false]);
 });
 
 test('/sir:review stops on an empty scope without spawning agents', () => {

@@ -20,6 +20,7 @@
     "bench": "node scripts/bench-hooks.js --max-pre 60 --max-post 50",
     "e2e:hands-off": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js hands-off-auto",
     "e2e:build": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js hands-off-build",
+    "e2e:spec": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js spec-draft",
     "pr-check": "node scripts/pr-check.js"
   }
 }

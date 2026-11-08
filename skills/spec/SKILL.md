@@ -23,16 +23,21 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 Read the draft (if any), the other specs in `docs/`, and what is in `docs/design/`. For a feature, also sweep the code it touches (Glob/Grep, the key files, `git log` on them) so you can name what exists. Do not ask what you can read.
 
 ## Step 2 — Interview, one at a time
-At most 10 questions, **one at a time**, each with a recommended answer when there is a sensible default. Skip any the draft or the code already answers. In this order:
-1. The goal, and how the user will know it worked (a number where one exists).
-2. Who uses it, and their main flows.
-3. The requirements: draft them yourself from the answers so far, show them as `R-n` lines, and ask which are wrong or missing.
-4. Decisions already made: platform, language, frameworks, storage, anything settled.
-5. Non-goals.
-6. Constraints: performance with numbers, privacy, cost, allowed or banned dependencies.
-7. Design: does it have UI, and which files in `docs/design/` show which requirement?
+Ask **one question at a time**, each with a recommended answer when there is a sensible default, until every section below is answered; at most 15 questions in all. Skip what the draft or the code already answers, and ask a follow-up when an answer opens a gap. Cover, in this order:
+1. **Goal**, and how the user will know it worked (a number where one exists).
+2. **Users and their main flows.**
+3. **Requirements:** draft them yourself from the answers so far, show them as `R-n` lines, and ask which are wrong or missing.
+4. **Edge cases and failure states** for each main flow: errors, empty states, no network, interrupted or repeated actions, limits.
+5. **Data:** what is stored, where, for how long, and what happens on update or reinstall.
+6. **Accounts and privacy:** sign-in, personal data, what leaves the device.
+7. **Platforms and devices:** targets, oldest supported version, screen sizes, accessibility.
+8. **Decisions already made:** language, frameworks, storage, services, anything settled.
+9. **Non-goals.**
+10. **Constraints:** performance with numbers, cost, allowed or banned dependencies.
+11. **Design:** does it have UI, and which files in `docs/design/` show which requirement?
+12. **"Anything else** a builder should know that we haven't covered?"
 
-"You decide" or "use your recommendation" → state the assumption in one line and write it under Decisions already made. Never invent numbers or business facts: what the user does not know goes in Open questions.
+Topics that don't apply (no UI, no accounts) take one line, not a question. "You decide" or "use your recommendation" → state the assumption in one line and write it under Decisions already made. Never invent numbers or business facts: what the user does not know goes in Open questions.
 
 ## Step 3 — Write and check
 Write the spec into the path from Step 0 with Write and Edit, keeping the template's sections in order: Goal, Users and main flows, Requirements, Decisions already made, Non-goals, Constraints, Open questions.
