@@ -12,9 +12,9 @@ How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medi
 ## Top actions
 Ordered for the goal (a spec in, a working feature out): fix the input, make the judge real, close the safety hole, then measure.
 1. **G5: make `/sir:spec` brainstorm and end with an agreed plan.** Every later build, including the measurement runs in 4, starts from the spec. About a day of skill text plus a contract test. First step: the failing contract test for the shape step and the plan hand-off.
-2. **G1, then G7: make verification catch real bugs.** 515 verdicts across three repos and not one FAIL. First the seeded-bug eval (cheap; it shows whether the verifiers can fail at all), then a verifier that drives the running product (Playwright, CLI or HTTP). First step: eval case `verify-seeded-bug`.
-3. **G12: refuse a hands-off build without sir's hooks.** An hour or two; a `/sir:build` without the gate runs unguarded. First step: a failing test on `sir build start`.
-4. **G2 (with G3): sir vs plain Claude Code.** After 1–3, so it measures the fixes. Reuse G7's hidden acceptance tests as the yardstick, and fix the cost metric (G3) so the comparison has real dollars. First step: pick 3 spec-to-feature cases with hidden tests.
+2. **G2 with G1: measure against hidden tests.** Today's verifier catches a visible bug behind a weak test (eval `verify-test-shaped-ac`, 2/2), so the 515 PASSes may be right. Only ground truth can tell: run sir on 3 tasks with acceptance tests it never sees, and audit 10 `bracket` tasks. Fix the cost metric (G3) so the comparison has real dollars. First step: pick the 3 tasks and write their hidden tests.
+3. **G7: a verifier that drives the running product** (Playwright, CLI or HTTP), if the measurement shows misses that reading code can't catch.
+4. **G12: refuse a hands-off build without sir's hooks.** Built on `feat/build-hook-check`; it counts as fixed once merged.
 
 Later: G4, G6, G8 (they make sir easier to use, not more likely to ship a working feature); G9–G11, G13, G14 (or record a decision in docs/architecture.md).
 
@@ -24,7 +24,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 ## Gaps
 | ID | Gap | Severity | Status | Done when |
 |---|---|---|---|---|
-| G1 | Verification never fails anything in real use | high | open | A seeded-bug eval is FAILed or REFUTED in ≥ 90% of runs, and real repos show non-zero non-PASS verdicts |
+| G1 | Nobody knows whether 515 PASS verdicts and 0 FAILs in real use are right | high | open | A sample of real tasks is checked against acceptance tests the build never saw (with G2), and either the verdicts hold or the misses become eval cases |
 | G2 | No evidence sir beats plain Claude Code (no with/without or per-component evals) | high | open | `claude plugin eval` with/without arms, ≥ 3 runs per case, a reported delta, and one ablation (refuter or surveyor) on record |
 | G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | open | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
 | G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | open | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
@@ -41,14 +41,15 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 
 ## Plan
 
-### G1 — Verification never fails anything in real use
-**Evidence:** in `bracket`, 55 tasks gave 292 verifier and refuter verdicts: all PASS, 0 refuted, 0 re-verified tasks. `first_pass_verification_rate` is 1.0 in every repo using sir. Failed runs would be recorded (`lib/verify.js` appends every run), so this is real. Many ACs only restate the checks (BRAC-001 AC1: "ruff, mypy, pytest pass"), and the model that writes the ACs is the one judged by them. Anthropic (Mar 2026): evaluators "flag real issues, then approve anyway".
+### G1 — Nobody knows whether the 0 FAILs in real use are right
+**Evidence:** `bracket`, `long-light` and sir together have 515 verifier and refuter verdicts, all PASS, with 0 refuted. Most ACs are shaped like tests: in `bracket`, 267 of 292 say "`pytest …` passes and asserts …", written by the agent that wrote the code, and `/sir:do` Step 5 makes the checks green before verification starts.
+**What was ruled out (2026-11-07):** that the verifiers just re-run the producer's tests. The eval `verify-test-shaped-ac` gives a test-shaped AC, a weak test that passes, and code that ignores the upper bound. Today's verifier FAILed AC1 in 2 of 2 runs by reading the test and the code (`verify-false-pass` covers a wrong implementation behind a passing test). So the verifiers catch a bug they can see in the changed code. Independent verifier-written checks were planned for this and are **not** built: they would add cost without changing this result.
+**Still open:** either the features are correct, or the real misses are subtler than a visible missing branch. Nothing tells these apart without ground truth.
 **Fix:**
-1. Eval case `verify-seeded-bug`: a task whose ACs a planted bug violates; grader expects FAIL or REFUTED.
-2. AC lint: warn on an AC that only restates `checks.*` ("tests pass", "lint passes").
-3. Track non-PASS rate in `/sir:metrics`; a run of 100% PASS over many tasks becomes a warning.
-**Done when:** the seeded-bug eval is caught in ≥ 90% of runs, and real repos show non-zero non-PASS verdicts.
-
+1. With G2: run sir on 3 tasks that have hidden acceptance tests, and record which verifier PASSes the hidden tests contradict.
+2. Audit a sample of 10 `bracket` tasks by hand (or with a fresh agent given only the spec): does the code meet the requirement?
+3. Each miss found becomes an eval case first; only then change the verifier.
+**Done when:** a sample is checked against hidden tests or an audit, and either the PASS verdicts hold or every miss found has an eval case.
 ### G2 — No evidence sir beats plain Claude Code
 **Evidence:** `evals/baseline.json` cases are all at 100% with 1 run each; the baseline is weeks old. `claude plugin eval` supports with/without-plugin arms and 3 runs by default, and reports the delta; its docs name delta ≈ 0 (skills not firing) as the most common first finding. Anthropic removed scaffolding as models improved and kept only what measured well.
 **Fix:**
