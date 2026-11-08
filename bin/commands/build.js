@@ -13,9 +13,9 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
   const usage = (text) => { out({ error: `usage: ${text}` }); return 2; };
   const has = (v) => typeof v === 'string' && v.trim() !== '';
 
-  cmd('build start', 'Start or resume a build: build start <slug> --brief <path> (cuts build/<slug> from the main checkout HEAD and switches to it; refuses a non-kebab-case slug, a missing brief, tracked changes outside sir state, or the branch checked out in another worktree; with existing state, switches back and returns resumed: true, --brief not needed)', (args, flags) => {
+  cmd('build start', 'Start or resume a build: build start <slug> --brief <path> (cuts build/<slug> from the main checkout HEAD and switches to it; refuses a non-kebab-case slug, a missing brief, tracked changes outside sir state, the branch checked out in another worktree, or, with --session <id>, a session the sir SessionStart hook never traced (its hooks are not loaded); with existing state, switches back and returns resumed: true, --brief not needed)', (args, flags) => {
     if (!args[0]) return usage('build start <slug> --brief <path>');
-    return done(build.start(cwdOf(flags), args[0], { brief: flags.brief || null }));
+    return done(build.start(cwdOf(flags), args[0], { brief: flags.brief || null, session: typeof flags.session === 'string' ? flags.session : null }));
   });
 
   cmd('build status', `Next stage of a build (read-only): build status <slug> → {next: ${build.NEXT.join('|')}, detail, plan, tasks[{id, step, commit, integrated, depends_on}], review, budget, stopped, assumptions, fixed, shipped}`, (args, flags) => {

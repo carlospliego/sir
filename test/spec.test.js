@@ -103,6 +103,7 @@ test('/sir:spec: interviews one question at a time, checks and reviews the spec,
   assert.match(body, /spec --paths <path>/, 'with the spec profile on the spec file');
   assert.match(body, /\/sir:plan initiative <name>/, 'a new project hands off to the initiative');
   assert.match(body, /\/sir:build docs\/features\/<name>\.md/, 'a new feature hands off to a build');
+  assert.doesNotMatch(body, /for risky code/i, 'planning a feature is not optional');
   assert.match(body, /Never commit/i);
   assert.match(body, /no user stories|never writes? (user )?stories/i, 'it is not a third planner');
   const tools = String(data['allowed-tools']).split(/,\s*(?![^()]*\))/).map((t) => t.trim());
@@ -144,8 +145,48 @@ test('spec check warns when the goal has no measurable success criterion', () =>
 
 test('/sir:spec interviews until every section is answered, including edge cases, data, privacy and devices', () => {
   const body = fs.readFileSync(path.join(ROOT, 'skills/spec/SKILL.md'), 'utf8');
-  const step = body.slice(body.indexOf('## Step 2'), body.indexOf('## Step 3'));
+  const step = body.slice(body.indexOf('## Step 3 — Interview'), body.indexOf('## Step 4'));
+  assert.ok(step.length > 0, 'the interview is Step 3');
   for (const topic of [/edge cases/i, /fail/i, /data/i, /privacy/i, /devices|platforms/i, /anything else/i]) assert.match(step, topic);
   assert.match(step, /at most 15/i);
   assert.doesNotMatch(step, /at most 10/i);
+});
+
+test('/sir:spec shapes the idea before the interview: restate, challenge, 2–3 approaches, the user picks', () => {
+  const body = fs.readFileSync(path.join(ROOT, 'skills/spec/SKILL.md'), 'utf8');
+  const start = body.indexOf('## Step 2 — Shape');
+  assert.ok(start > body.indexOf('## Step 1 — Context'), 'the shape step comes after the context sweep');
+  assert.ok(start < body.indexOf('## Step 3 — Interview'), 'and before the interview');
+  const step = body.slice(start, body.indexOf('## Step 3'));
+  assert.match(step, /restate/i, 'it restates the idea back');
+  assert.match(step, /smaller first version/i, 'it challenges the scope');
+  assert.match(step, /2–3 approaches/, 'it proposes alternatives');
+  assert.match(step, /trade-offs/i);
+  assert.match(step, /recommend/i, 'with a recommendation');
+  assert.match(step, /Decisions already made/, 'the pick is recorded in the spec');
+  assert.match(step, /one at a time/i);
+  assert.match(step, /draft/i, 'a draft that already settles the approach is confirmed, not re-brainstormed');
+  assert.match(step, /always show/i, 'the shape is shown even when recommendations are taken (found live: it was done silently)');
+  const handoff = body.slice(body.indexOf('## Step 7'), body.indexOf('## Guardrails'));
+  assert.match(handoff, /Shape:/, 'the hand-off names the approach picked and what was cut');
+});
+
+test('/sir:spec ends with an agreed plan: after approval it offers /sir:plan feature in the same session', () => {
+  const { data, body } = fm.split(fs.readFileSync(path.join(ROOT, 'skills/spec/SKILL.md'), 'utf8'));
+  const approve = body.slice(body.indexOf('## Step 6 — Approve'), body.indexOf('## Guardrails'));
+  assert.ok(approve.length > 0, 'Step 6 is Approve');
+  assert.match(approve, /\/sir:plan feature <name>/, 'a feature is planned next');
+  assert.match(approve, /skills\/plan\/SKILL\.md/, 'by following the plan skill in this turn');
+  assert.match(approve, /source/i, 'with the spec as its source');
+  assert.match(approve, /recommended/i, 'planning now is the recommended answer');
+  const tools = String(data['allowed-tools']).split(/,\s*(?![^()]*\))/).map((t) => t.trim());
+  const plan = String(fm.split(fs.readFileSync(path.join(ROOT, 'skills/plan/SKILL.md'), 'utf8')).data['allowed-tools']).split(/,\s*(?![^()]*\))/).map((t) => t.trim());
+  assert.deepEqual(plan.filter((t) => !tools.includes(t)), [], 'its allowed-tools cover the plan it runs');
+});
+
+test('PDLC.md agrees with /sir:spec: shape first, and a feature is always planned before it is built', () => {
+  const pdlc = fs.readFileSync(path.join(ROOT, 'PDLC.md'), 'utf8');
+  const step2 = pdlc.slice(pdlc.indexOf('## Step 2: Spec'), pdlc.indexOf('## Step 3'));
+  assert.match(step2, /2–3 approaches/, 'Step 2 describes the shape step');
+  assert.match(step2, /\/sir:plan feature/, 'Step 2 ends by planning a feature');
 });

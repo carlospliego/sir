@@ -1,7 +1,7 @@
 'use strict';
 // The FSAD playbook's 15-question harness checklist, as executable checks against the real
 // mechanisms. `node scripts/checklist-audit.js` renders the results to docs/checklist.md.
-// The goal in SPEC.md §1 is met when every Q passes in CI.
+// The goal is met when every Q passes; npm run pr-check runs them before every PR.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

@@ -483,3 +483,43 @@ test('ship prepare: no Assumptions section off a build branch or without the fil
 test('lib/build NEXT lists every value status can return', () => {
   assert.deepEqual(build.NEXT, ['stopped', 'plan', 'do', 'review', 'fix', 'ship', 'ready', 'done']);
 });
+
+// G12: a hands-off build must not run without sir's hooks (policy gate, done-gate, return validator).
+// The SessionStart hook traces a session_start row for the session; without one, the hooks are not loaded.
+function traceSessionStart(dir, session) {
+  const f = path.join(dir, '.sir/runs/traces.jsonl');
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.appendFileSync(f, JSON.stringify({ ts: new Date().toISOString(), session, event: 'session_start' }) + '\n');
+}
+
+test('build start --session refuses when sir\'s hooks never traced that session, and creates no branch', () => {
+  const dir = setup();
+  traceSessionStart(dir, 'other-session');
+  const r = cli(dir, ['build', 'start', 'feat-x', '--brief', 'work/briefs/feat-x.md', '--session', 'sess-1']);
+  assert.equal(r.code, 1, r.stdout);
+  assert.equal(r.json.ok, false);
+  assert.match(r.json.reason, /hooks/i);
+  assert.match(r.json.reason, /sess-1/);
+  assert.equal(String(git(dir, 'branch', '--list', 'build/feat-x')).trim(), '', 'no build branch');
+  assert.ok(!fs.existsSync(statePath(dir)), 'no build state');
+});
+
+test('build start --session starts once the SessionStart hook traced that session; resume checks the new session too', () => {
+  const dir = setup();
+  traceSessionStart(dir, 'sess-1');
+  const r = cli(dir, ['build', 'start', 'feat-x', '--brief', 'work/briefs/feat-x.md', '--session', 'sess-1']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.resumed, false);
+  const again = cli(dir, ['build', 'start', 'feat-x', '--session', 'sess-2']);
+  assert.equal(again.code, 1, again.stdout);
+  assert.match(again.json.reason, /sess-2/);
+  traceSessionStart(dir, 'sess-2');
+  assert.equal(cli(dir, ['build', 'start', 'feat-x', '--session', 'sess-2']).json.resumed, true);
+});
+
+test('/sir:build passes its session to build start, so the hook check always runs', () => {
+  const body = fs.readFileSync(path.join(__dirname, '..', 'skills/build/SKILL.md'), 'utf8');
+  const step0 = body.slice(body.indexOf('## Step 0'), body.indexOf('## Step 1'));
+  for (const m of step0.matchAll(/`sir build start [^`]*`/g)) assert.match(m[0], /--session \$\{CLAUDE_SESSION_ID\}/, m[0]);
+  assert.ok([...step0.matchAll(/`sir build start [^`]*`/g)].length >= 2, 'both forms (brief path and slug) are shown');
+});
