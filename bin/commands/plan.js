@@ -21,6 +21,12 @@ module.exports = ({ cmd, out, cwdOf }) => {
     const cwd = cwdOf(flags);
     out(plan.status(work.context(cwd), args[0], { cwd }));
   });
+  cmd('plan briefs', 'Write work/briefs/<feature>.md for every feature in an initiative roadmap (never overwrites): plan briefs <initiative> [--source a.md,b/]', (args, flags) => {
+    const source = typeof flags.source === 'string' ? flags.source.split(',').map((x) => x.trim()).filter(Boolean) : [];
+    const r = plan.briefs(work.context(cwdOf(flags)), args[0], { source });
+    out(r);
+    return r.ok ? 0 : 1;
+  });
   cmd('plan import', 'Create task contracts from tasks.json (dependency order, idempotent)', (args, flags) => {
     const r = plan.importTasks(work.context(cwdOf(flags)), args[0]);
     out(r);

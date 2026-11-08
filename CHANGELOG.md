@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- `sir plan briefs <initiative> [--source a.md,b/]` writes `work/briefs/<feature>.md` for every feature in an initiative's `roadmap.md`, in build order. Each brief links the source spec or design, the initiative's project, architecture and verification docs, its phase's exit criteria and the features it depends on. It never overwrites a brief, and it refuses (writing nothing) when a phase lists no features, a feature is not a kebab-case slug or appears twice, or a phase depends on one that is not earlier. `/sir:plan initiative` runs it after the last gate and reports the `/sir:build` command for each brief, so a new project goes from spec to builds without writing briefs by hand. The roadmap template now says what the Features column becomes.
+
 ### Removed
 - `.sir/runs/env.json` and `lib/env.js`. Init, SessionStart and PreCompact wrote it so kit plugins could find the CLI; no kit plugins exist since 4.0.0 and nothing read it.
 - The last kit and book wording in shipped prose, comments and tests (`/sir:review` profiles, the review specialist and validator agents, `sir task claim`), and the dead `kit:` option in `scripts/build-eval-scaffolds.js`. `test/software-only.test.js` fails if a kit or book reference comes back in shipped files, or if anything writes `env.json`.

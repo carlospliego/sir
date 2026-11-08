@@ -22,7 +22,7 @@ Or for one session from a checkout: `claude --plugin-dir /path/to/sir`. Then, in
 | Step | Skill | What it does |
 |---|---|---|
 | Set up | `/sir:init` | Detect the stack, confirm checks, scaffold `.sir/` (config, policy, lessons) and `work/` (todo index, task contracts). Idempotent. |
-| Plan | `/sir:plan feature <slug>` | Context sweep → discovery → `spec.md` → `plan.md` → `tasks.json`, each gated; traceability check; imports tasks as contracts. `initiative <slug>` for bigger efforts. |
+| Plan | `/sir:plan feature <slug>` | Context sweep → discovery → `spec.md` → `plan.md` → `tasks.json`, each gated; traceability check; imports tasks as contracts. `initiative <slug>` for bigger efforts: architecture and roadmap docs, then one brief per roadmap feature (`work/briefs/<feature>.md`) for `/sir:build`. |
 | Capture | `/sir:task add` | One-question-at-a-time interview → a task contract with falsifiable ACs. `task next` ranks what is ready. |
 | Execute | `/sir:do <ID>` | Survey → one round of blocking questions → worktree → implement → checks → **independent verification** → bounded repair → receipt. Resumable. Never commits. |
 | Verify | `/sir:verify <ID>` | Human-authored `enumerate:` gates, one read-only verifier per AC, an adversarial refuter per PASS, recorded evidence. |
