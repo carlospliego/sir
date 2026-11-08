@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Removed
+- `.sir/runs/env.json` and `lib/env.js`. Init, SessionStart and PreCompact wrote it so kit plugins could find the CLI; no kit plugins exist since 4.0.0 and nothing read it.
+- The last kit and book wording in shipped prose, comments and tests (`/sir:review` profiles, the review specialist and validator agents, `sir task claim`), and the dead `kit:` option in `scripts/build-eval-scaffolds.js`. `test/software-only.test.js` fails if a kit or book reference comes back in shipped files, or if anything writes `env.json`.
+
 ## [5.1.0] — 2026-11-07
 
 ### Added

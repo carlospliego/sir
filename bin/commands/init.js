@@ -16,7 +16,6 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     const root = rootOf(flags);
     const answers = readInput(flags) || {};
     const res = init.apply(root, detect.detect(root), answers);
-    require('../../lib/env').write(root);
     out({ root, created: res.created, updated: res.updated, kept: res.kept, config: res.config });
   });
 

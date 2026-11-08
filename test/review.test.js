@@ -181,8 +181,8 @@ test('validators record their own votes side by side: every vote is kept', async
 });
 
 test('review init: an identical run created moments ago and not started yet is reused, not duplicated', () => {
-  // A book run's gate runners called `review init` twice for one review (re-running to see more of the
-  // output, or inside a loop with `chunks`), leaving empty runs beside the real one.
+  // A caller that runs `review init` twice for one review (re-running to see more of the output)
+  // must not leave an empty run beside the real one.
   const { initRepo, git, cli } = require('./helpers');
   const dir = initRepo({ 'src/a.js': 'exports.a = 1;\n' });
   git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'init');

@@ -96,7 +96,7 @@ test('Q7 anything irreversible waits for a person', () => {
   }
   assert.equal(policy.evaluate({ toolName: 'Read', toolInput: { file_path: '.env' }, cwd: dir }).decision, 'deny');
   for (const s of ['ship', 'fix']) assert.equal(fm.split(read(`skills/${s}/SKILL.md`)).data['disable-model-invocation'], true, `${s} runs only when a person invokes it`);
-  // init may be delegated to (a kit plugin's init calls it) but never applies without the person's yes.
+  // init never applies without the person's yes.
   assert.match(read('skills/init/SKILL.md'), /Never apply without the person's yes/);
 });
 

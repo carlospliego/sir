@@ -22,7 +22,6 @@ function decide(input) {
     fs.mkdirSync(ctx.runs, { recursive: true });
     fs.appendFileSync(path.join(ctx.runs, 'compactions.jsonl'), JSON.stringify(rec) + '\n');
   } catch { /* never block a compaction */ }
-  require('../../lib/env').write(ctx.root);
   return null;
 }
 

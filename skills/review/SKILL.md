@@ -9,10 +9,10 @@ allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)
 
 Specialists report; **validators decide**. Only findings an independent validator upheld appear in the report. Review-only: never edit code (use `/sir:fix` afterwards).
 
-Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`; in an agent's record command write that full path out (`<sir.js>` below — it is also `sir_cli` in `.sir/runs/env.json`).
+Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`; in an agent's record command write that full path out (`<sir.js>` below).
 
 ## Step 1 — Scope & roster
-Profile = first argument; the active kit decides which exist (`sir review profiles` — software: `code` (default), `security`, and `spec`/`plan` for documents). Scope default = changes on this branch vs the default branch, including uncommitted work; `--all` = whole repo; `--paths a,b`; `--task <ID>` = that task's worktree changes; `--spec <slug>` = a `/sir:plan` feature (spec profile → spec.md; plan profile → plan.md + tasks.json, with spec.md as the reference).
+Profile = first argument (`sir review profiles`: `code` (default), `security`, and `spec`/`plan` for documents). Scope default = changes on this branch vs the default branch, including uncommitted work; `--all` = whole repo; `--paths a,b`; `--task <ID>` = that task's worktree changes; `--spec <slug>` = a `/sir:plan` feature (spec profile → spec.md; plan profile → plan.md + tasks.json, with spec.md as the reference).
 Run `sir review init <profile> [flags]`. If `empty` is true (no files in scope, or nothing outside sir's own state: `.sir/`, `work/`, and the `.gitignore`/`CLAUDE.md` that `/sir:init` writes), say so with its `reason` and stop without spawning agents; offer `--all` or `--paths`, and do not start either unasked.
 If `scope.only_untracked` is true, every file to review is untracked (`scope.untracked`), which may be scratch rather than the change: list them in Step 2 and ask whether they belong in the review, even with `--yes`.
 
