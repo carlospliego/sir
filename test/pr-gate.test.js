@@ -121,3 +121,54 @@ test('pr-gate: .claude/settings.json registers the hook on Bash', () => {
   const hit = entries.find((e) => e.matcher === 'Bash' && e.hooks.some((h) => /scripts\/pr-gate\.js"? hook/.test(h.command)));
   assert.ok(hit, 'a PreToolUse Bash hook runs scripts/pr-gate.js hook');
 });
+
+// The PR's head, not where the shell starts: the hook's cwd is where Claude's shell is before the command runs.
+function twoTrees() {
+  const repo = mkRepo({ 'a.txt': 'one\n', '.gitignore': '.claude/worktrees/\n' });
+  const wt = path.join(repo, '.claude', 'worktrees', 'feat');
+  git(repo, 'worktree', 'add', '-q', '-b', 'feat', wt);
+  fs.writeFileSync(path.join(wt, 'a.txt'), 'feature\n');
+  git(wt, 'commit', '-qam', 'feature work');
+  return { repo, wt };
+}
+
+test('pr-gate hook: a PR opened after `cd` into the checked worktree is judged by that worktree', () => {
+  const { repo, wt } = twoTrees();
+  gate.writeStamp(wt, { live: true, tree: gate.workingTree(wt) });
+  assert.equal(hook(repo, `cd ${wt} && git push -u origin feat && gh pr create --fill`).status, 0, 'the checked worktree, reached by cd');
+  assert.equal(hook(repo, `cd "${wt}"; gh pr create --fill`).status, 0, 'a quoted path');
+  assert.equal(hook(repo, 'cd .claude/worktrees/feat && gh pr create --fill').status, 0, 'a path relative to the cwd');
+  assert.equal(hook(repo, 'gh pr create --fill').status, 2, 'the main checkout itself was not checked');
+});
+
+test('pr-gate hook: an unchecked head is blocked even when the shell sits in a checked checkout', () => {
+  const { repo, wt } = twoTrees();
+  gate.writeStamp(repo, { live: true, tree: gate.workingTree(repo) });
+  assert.equal(hook(repo, 'gh pr create --fill').status, 0, 'the checked checkout');
+  const head = hook(repo, 'gh pr create --head feat --fill');
+  assert.equal(head.status, 2, '--head names a branch that was never checked');
+  assert.match(head.stderr, /feat/);
+  assert.equal(hook(repo, 'gh pr create -H feat --fill').status, 2);
+  assert.equal(hook(repo, 'gh pr create --head=feat --fill').status, 2);
+  assert.equal(hook(repo, `cd ${wt} && gh pr create --fill`).status, 2, 'cd into an unchecked worktree');
+});
+
+test('pr-gate hook: --head on the checked branch passes from anywhere, owner:branch included', () => {
+  const { repo, wt } = twoTrees();
+  gate.writeStamp(wt, { live: true, tree: gate.workingTree(wt) });
+  assert.equal(hook(repo, 'gh pr create --head feat --fill').status, 0);
+  assert.equal(hook(repo, 'gh pr create --head someone:feat --fill').status, 0);
+  assert.equal(hook(repo, 'gh pr create --base main --head "feat" --title t --body "cd /nowhere && gh pr create"').status, 0, 'text in the body is not a cd');
+});
+
+test('pr-gate hook: fails closed when it cannot tell what the PR holds', () => {
+  const { repo } = twoTrees();
+  gate.writeStamp(repo, { live: true, tree: gate.workingTree(repo) });
+  const dyn = hook(repo, 'cd $WT && gh pr create --fill');
+  assert.equal(dyn.status, 2, 'a cd target in a variable');
+  assert.match(dyn.stderr, /cannot tell/);
+  const missing = hook(repo, 'gh pr create --head no-such-branch --fill');
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /no-such-branch/);
+  assert.equal(hook(repo, 'cd /definitely/not/here && gh pr create --fill').status, 2, 'a cd target that does not exist');
+});

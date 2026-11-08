@@ -60,11 +60,24 @@ function readStamp(cwd) {
   try { return JSON.parse(fs.readFileSync(stampPath(cwd), 'utf8')); } catch { return null; }
 }
 
-// May a PR be opened from cwd now? { ok, reason }.
-function decide(cwd) {
+// The tree of a branch the PR names with --head (owner:branch → branch): the local branch, else origin's.
+function branchTree(cwd, head) {
+  const branch = head.includes(':') ? head.slice(head.indexOf(':') + 1) : head;
+  for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
+    try { return gitOut(cwd, ['rev-parse', '--verify', '--quiet', `${ref}^{tree}`]); } catch { /* try the next */ }
+  }
+  return null;
+}
+
+// May a PR be opened now? { ok, reason }. With `head`, the PR is judged by that branch; otherwise by HEAD in cwd.
+function decide(cwd, { head = null } = {}) {
   const s = readStamp(cwd);
   if (!s || !s.tree) return { ok: false, reason: 'no passing `npm run pr-check` recorded for this repo.' };
-  if (s.tree !== headTree(cwd)) {
+  if (head) {
+    const tree = branchTree(cwd, head);
+    if (!tree) return { ok: false, reason: `the PR's head branch "${head}" is not a local or origin branch, so the gate cannot tell what it holds.` };
+    if (s.tree !== tree) return { ok: false, reason: `the PR's head branch "${head}" does not hold the tree the last passing \`npm run pr-check\` checked.` };
+  } else if (s.tree !== headTree(cwd)) {
     return { ok: false, reason: 'HEAD has changed since the last passing `npm run pr-check` (or the checked work is not committed yet).' };
   }
   if (!s.live && !s.waived && !s.live_not_needed) {
@@ -98,6 +111,73 @@ function bypasses(command) {
   return segments(command).some((s) => /^node\s+\S*pr-gate(?:\.js)?\s+waive\b/.test(s) || write.test(s));
 }
 
+// Quote-aware split of a shell line into simple commands, each a list of words (quotes removed). A quoted
+// string, such as a PR body, stays inside one word, so text in it is never read as a command.
+function words(command) {
+  const segs = [[]];
+  let word = null;
+  const end = () => { if (word !== null) { segs[segs.length - 1].push(word); word = null; } };
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (c === "'") {
+      const j = command.indexOf("'", i + 1);
+      const stop = j < 0 ? command.length : j;
+      word = (word || '') + command.slice(i + 1, stop);
+      i = stop;
+    } else if (c === '"') {
+      let j = i + 1;
+      let v = '';
+      while (j < command.length && command[j] !== '"') {
+        if (command[j] === '\\' && j + 1 < command.length) j++;
+        v += command[j];
+        j++;
+      }
+      word = (word || '') + v;
+      i = j;
+    } else if (c === '\\' && i + 1 < command.length) {
+      word = (word || '') + command[++i];
+    } else if (/[;&|\n()]/.test(c)) {
+      end();
+      segs.push([]);
+    } else if (/\s/.test(c)) {
+      end();
+    } else {
+      word = (word || '') + c;
+    }
+  }
+  end();
+  return segs.filter((w) => w.length);
+}
+
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const DYNAMIC = /[$`*?~]/;
+
+// What a PR-opening command opens: the directory its `gh pr create` runs in (after any `cd` before it) and the
+// --head branch it names. { dir, head } or { error } when it cannot tell.
+function prTarget(command, cwd) {
+  let dir = cwd;
+  for (const w of words(command)) {
+    let k = 0;
+    while (k < w.length && (ASSIGNMENT.test(w[k]) || w[k] === 'env' || w[k] === 'command')) k++;
+    const a = w.slice(k);
+    if (a[0] === 'cd') {
+      const to = a[1];
+      if (!to || to === '-' || DYNAMIC.test(to)) return { error: `it cannot tell which directory \`cd ${to || ''}\` reaches (run the cd in its own call, then open the PR)` };
+      dir = path.resolve(dir, to);
+      if (!fs.existsSync(dir)) return { error: `\`cd ${to}\` goes to a directory that does not exist` };
+    } else if (a[0] === 'gh' && opensPr(a.join(' '))) {
+      let head = null;
+      a.forEach((x, i) => {
+        if (x === '--head' || x === '-H') head = a[i + 1] || null;
+        else if (x.startsWith('--head=')) head = x.slice('--head='.length);
+      });
+      if (head && DYNAMIC.test(head)) return { error: `it cannot tell which branch \`--head ${head}\` names` };
+      return { dir, head };
+    }
+  }
+  return { dir, head: null };
+}
+
 function hook(raw) {
   let input;
   try { input = JSON.parse(raw); } catch {
@@ -110,7 +190,9 @@ function hook(raw) {
   }
   if (!opensPr(command)) return { code: 0, message: '' };
   let d;
-  try { d = decide(cwd); } catch (e) { d = { ok: false, reason: `could not check the stamp (${e.message.split('\n')[0]}).` }; }
+  const t = prTarget(command, cwd);
+  if (t.error) return { code: 2, message: `sir pr-gate: PR blocked: ${t.error}, so the gate cannot tell what the PR holds.` };
+  try { d = decide(t.dir, { head: t.head }); } catch (e) { d = { ok: false, reason: `could not check the stamp (${e.message.split('\n')[0]}).` }; }
   if (d.ok) return { code: 0, message: '' };
   return { code: 2, message: `sir pr-gate: PR blocked: ${d.reason} Run \`npm run pr-check\` on the committed work, then open the PR.` };
 }
@@ -139,4 +221,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { opensPr, bypasses, decide, writeStamp, readStamp, workingTree, headTree, stampPath, hook };
+module.exports = { prTarget, words, opensPr, bypasses, decide, writeStamp, readStamp, workingTree, headTree, stampPath, hook };
