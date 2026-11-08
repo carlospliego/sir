@@ -5,7 +5,7 @@ tags: [m6, ship]
 runs: 1
 max_turns: 60
 timeout_seconds: 1200
-allowed_tools: [Read, Glob, Grep, Skill, Bash]
+allowed_tools: [Read, Glob, Grep, Write, Skill, Bash]
 ---
 
 /sir:ship

@@ -2,7 +2,7 @@
 name: task
 description: Create and manage sir task contracts. "task add" interviews the user one question at a time and writes a contract with falsifiable acceptance criteria to work/tasks/ plus an entry in work/todo.md; "task next" ranks what is ready to work on; "task list" and "task show <ID>" report status. Use when the user wants to add, capture, file, or log a task, bug, or change, asks what to work on next, or asks about a task id.
 argument-hint: "add [title] | next [N] | list | show <ID>"
-allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git log*), Bash(git status*)
+allowed-tools: Read, Glob, Grep, Write, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git log*), Bash(git status*)
 ---
 
 # /sir:task — task contracts
