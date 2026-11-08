@@ -66,7 +66,10 @@ Sequential still has real benefits, and the parallel path must keep them for tas
 
   Like `e2e:spec`, it costs tokens and is not part of `npm run pr-check`. The existing `hands-off-build` case must still pass unchanged at `build.parallel: 1`.
 
-## Open questions (answer in /sir:plan)
+## Open questions (answered 2026-11-08, at implementation)
+Answered with the recommendations: `/sir:build` only for now (no `/sir:do next N`); overlap from contract Inputs plus survey files, with requeue as the backstop; a maximum of 4. Tasks with no known files are not treated as overlapping.
+
+### As first asked
 1. **Also bring back interactive `/sir:do next N`** (N ≤ `build.parallel`), or only `/sir:build`? Recommended: `/sir:build` first, with `/sir:do next N` as a follow-up that reuses the same batch and integration code.
 2. **How to detect overlap:** contract Inputs plus surveyor files (recommended), or let conflicts happen and rely on requeue?
 3. **The maximum:** 4 (recommended), because of rate limits and how much context the orchestrator holds while waiting on a batch.

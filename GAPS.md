@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 17/100** · open 15 · partial 1 · fixed 2 · weighted debt 31.5 of 38
+**Score: 26/100** · open 13 · partial 2 · fixed 3 · weighted debt 28 of 38
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -25,7 +25,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 |---|---|---|---|---|
 | G1 | Nobody knows whether 515 PASS verdicts and 0 FAILs in real use are right | high | partial | A sample of real tasks is checked against acceptance tests the build never saw (with G2), and either the verdicts hold or the misses become eval cases |
 | G2 | No evidence sir beats plain Claude Code (no with/without or per-component evals) | high | open | `claude plugin eval` with/without arms, ≥ 3 runs per case, a reported delta, and one ablation (refuter or surveyor) on record |
-| G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | open | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
+| G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | partial | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
 | G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | open | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
 | G5 | `/sir:spec` interviews but doesn't brainstorm or end with an agreed plan; its hand-off contradicts PDLC.md | high | fixed | `/sir:spec` has a shape step (challenge, 2–3 approaches, a pick) and its hand-off always leads to `/sir:plan feature`; a contract test checks both |
 | G6 | Ceremony isn't sized to the change: two specs per feature, no documented quick path | medium | open | PDLC.md documents a small-change path, and the product spec and feature spec are merged or the duplication is justified in docs/architecture.md |
@@ -33,7 +33,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G8 | Specs drift after merge: nothing checks `docs/features/*.md` still matches the code | medium | open | A `sir spec drift` check (or review profile) flags a requirement the code no longer meets, with a test |
 | G9 | All review comes from one model family | low | open | An optional second-model reviewer is supported and documented, with an eval comparing findings |
 | G10 | No threat model for hands-off runs: prompt injection, network egress, sandboxing | high | open | docs/ has a threat model, `/sir:build` recommends or checks a sandbox, and the gate's limits are stated |
-| G11 | Tasks run one at a time: no parallel worktrees, and implementation runs on the main session's model | medium | open | With `build.parallel` > 1, independent tasks in a `/sir:build` run at once in their own worktrees on the routed implement model, are verified as today and integrated in dependency order; deterministic tests and a live parallel build case pass |
+| G11 | Tasks run one at a time: no parallel worktrees, and implementation runs on the main session's model | medium | fixed | With `build.parallel` > 1, independent tasks in a `/sir:build` run at once in their own worktrees on the routed implement model, are verified as today and integrated in dependency order; deterministic tests and a live parallel build case pass |
 | G12 | A hands-off run can start with sir's hooks not loaded | medium | fixed | `sir build start` refuses (or warns) when this session has no sir hook trace, with a test |
 | G13 | Claude Code only, while others ship to many harnesses and AGENTS.md is a standard | low | open | docs/architecture.md records the decision, or the core CLI and skills run on a second harness |
 | G14 | No skill that diagnoses a failed or expensive run from its traces | low | open | A `/sir:diagnose` (or metrics mode) explains one real failed run from `.sir/runs` |
@@ -70,6 +70,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 2. Report USD per accepted change by model alias.
 3. Count subagent usage in the build budget; investigate the `long-light` zero-shipped case.
 **Done when:** a test pins weighted totals, metrics report USD, and the budget includes subagents.
+**Status (2026-11-08): partial.** Item 3 is done: SubagentStop trace rows carry the subagent transcript's tokens, and `sir build budget` counts them (`used.subagent_tokens`; `test/parallel-build.test.js`). Cache-read weighting and USD remain.
 **Update (2026-11-08):** tokens per accepted change keep growing with the cache-read total (`bracket` 323M → 334M, `long-light` 160M → 175M), which no real cost moved that much. Claude Code 2.1.316 added `CLAUDE_CODE_SUBAGENT_EFFORT`: subagents (verifiers, refuters) can run at a lower effort than the session, a cost lever the budget should see. The bench smoke run measured sir at about 28× plain's cost on an easy task.
 
 ### G4 — The learning loop is unused
@@ -132,7 +133,8 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Evidence:** `/sir:build` is sequential; a one-task build took 19 min in the bench smoke run. The parallel path also put implementation on the routed `implement` tier (a cheaper model); now `/sir:do` implements on the main session's model. Sequential still gives real benefits for dependent tasks: no merge step (`sir build integrate` fast-forwards), one verified path, the session that surveyed also implements.
 **Fix:** `work/briefs/parallel-build.md` (branch `feat/parallel-plan`): opt-in `build.parallel`, batches of ready tasks with no overlapping files, a restored `sir:implementer` confined to its worktree, verification unchanged, cherry-pick integration with a requeue-then-stop fallback on conflict, subagents counted in the budget (with G3).
 **Done when:** with `build.parallel` > 1, independent tasks in a `/sir:build` run at once on the routed implement model, are verified as today and integrated in dependency order; the deterministic tests and a live parallel build case pass.
-**Update (2026-11-08):** the brief is merged (PR #33), with no code yet, so it stays open. Thoughtworks Radar Vol 35 ("subagents for better context management", Trial) recommends 2–4 at a time, which matches the brief's cap of 4.
+**Status (2026-11-08): fixed.** `build.parallel` (1–4), `batch` in `sir build status`, the `sir:implementer` agent confined by the gate, cherry-pick integration with requeue and stop, `/sir:do` build-mode batch steps. `test/parallel-build.test.js` (13 tests) and the live case `hands-off-build-parallel` pass: 6/6 graders, a batch of three then the dependent task, four task commits on the PR, no denials, $2.78 and 419 s for four tasks (the sequential `hands-off-build` takes about 5 minutes for one). Its first run had 2 gate denials (the implementer wrote files through a shell variable); the agent now writes with Write/Edit only.
+**Earlier update (2026-11-08):** the brief is merged (PR #33), with no code yet, so it stays open. Thoughtworks Radar Vol 35 ("subagents for better context management", Trial) recommends 2–4 at a time, which matches the brief's cap of 4.
 ### G12 — A hands-off run can start without sir's hooks
 **Evidence:** `/reload-plugins` reported 0 hooks in a session where sir was expected. `/sir:build` without the gate, done-gate and return validator runs unguarded.
 **Fix:** failing test: `sir build start` refuses or warns when the current session has no `session-start` trace from sir's hook.
@@ -226,5 +228,5 @@ Eval baseline: updated 2026-10-18 (21 days ago), 18 cases, at least 1 run(s) eac
 | Date | Score | Open | Partial | Fixed | Note |
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
-| 2026-11-08 | 17 | 15 | 1 | 2 | G5, G12 fixed (PRs #30, #31); G1 partial (bracket audit 8/10 meet, 0 miss); G10 raised to high; new G15–G18 (version pin, isolated live cases, scheduled evals, skill transparency) |
+| 2026-11-08 | 26 | 13 | 2 | 3 | G11 fixed (parallel builds, live case 6/6); G3 partial (subagents in the budget). G10, G15, G16 landed but await the next /gaps review |
 <!-- gaps:history:end -->

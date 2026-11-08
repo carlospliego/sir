@@ -23,7 +23,7 @@ Run every stage in this session: read `${CLAUDE_PLUGIN_ROOT}/skills/<stage>/SKIL
 ## Step 2 — The loop
 Run `sir build status <slug>`, act on `next`, then run status again. Repeat until `next` is `done` or `stopped`.
 - `plan` — [/sir:plan](../plan/SKILL.md#build-mode) `feature <slug>` in build mode, from the brief; `detail` is the stage to resume at (`spec`, `plan` or `tasks`). The build's one question round happens here.
-- `do` — [/sir:do](../do/SKILL.md#build-mode) `<detail>` in build mode (`detail` is the task id, the next in dependency order).
+- `do` — [/sir:do](../do/SKILL.md#build-mode) `<detail>` in build mode (`detail` is the task id, the next in dependency order). When `batch` lists more than one task (`build.parallel` above 1), run them together as [/sir:do's batch](../do/SKILL.md#a-batch) describes.
 - `review` — [/sir:review](../review/SKILL.md#build-mode) in build mode: `code --yes` on the build branch.
 - `fix` — [/sir:fix](../fix/SKILL.md#build-mode) in build mode for the review run `review.run_id`.
 - `ship` — [/sir:ship](../ship/SKILL.md#build-mode) in build mode, Steps 1 to 6.
@@ -54,7 +54,7 @@ Tasks: <id> ✓ integrated · …
 Review: <review.run_id>, <review.upheld> upheld   Fixed: <fixed.fixed | none>
 Filed: <fixed.filed | none>
 Assumptions: <assumptions.count> in <assumptions.file>
-Budget: <used.tool_calls> tool calls, <used.tokens> tokens (subagents not counted)
+Budget: <used.tool_calls> tool calls, <used.tokens> tokens (<used.subagent_tokens> in subagents)
 ```
 On a stop, add what to do about it and that `/sir:build <slug>` resumes. Never report `done` unless `sir build status` said `done`.
 

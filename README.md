@@ -34,7 +34,7 @@ Or for one session from a checkout: `claude --plugin-dir /path/to/sir`. Then, in
 | Review | `/sir:review [code\|security\|spec\|plan]` | Pre-pass linters/scanners → parallel read-only specialists → validators uphold or reject every finding against a proof standard → validated report + re-review ledger. |
 | Fix | `/sir:fix` | Validated findings → fix-author proposal → regression test proven red→green → commit on a fix branch → PR on approval. |
 | Ship | `/sir:ship` | Ship branch (never the default), merge task worktrees, archive tasks, changelog + version, approved commit, from-disk verify, push, PR with evidence, shipped predicates. |
-| Build | `/sir:build <brief>` | Hands-off, from a brief to a green PR: one question round, then plan → do (each task committed onto `build/<slug>`) → review → fix → ship. Assumptions it made are listed in the PR. Optional budget. |
+| Build | `/sir:build <brief>` | Hands-off, from a brief to a green PR: one question round, then plan → do (each task committed onto `build/<slug>`; with `build.parallel` above 1, independent tasks run together, each built by a `sir:implementer` in its own worktree) → review → fix → ship. Assumptions it made are listed in the PR. Optional budget, subagents included. |
 | Measure | `/sir:metrics` | Paired speed/quality KPIs (first-pass verification, repairs, cycle time, cost per accepted change, review precision, repeat incidents, policy friction) computed from sir's own records. |
 | Improve | `/sir:retro` | Mine policy decisions, traces, verification history and reviews → one approved fix per recurring failure (test, rule, lesson, description). |
 
@@ -124,6 +124,8 @@ flowchart LR
 ## Safety: the permission gate
 
 A `PreToolUse` hook classifies every tool call (each shell segment, including `$(…)`, heredocs and `bash -c`; every path read or written) and can only **tighten** Claude Code's own permissions — it never returns "allow".
+
+The gate judges one call at a time; it is not a boundary. It cannot see what a test script does, limit where data goes over the network, or stop a prompt injection that leads to an allowed call. Run hands-off builds in Claude Code's OS sandbox (`sir policy suggest-settings --write`; `sir build start` warns when it is off). [docs/threat-model.md](docs/threat-model.md) lists what sir stops, what it does not, and what you provide.
 
 | Class | enforce | warn (default for new repos) |
 |---|---|---|
