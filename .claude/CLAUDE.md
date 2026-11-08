@@ -1,6 +1,6 @@
 # sir — development guide (for agents working on this repo)
 
-This repo is one Claude Code plugin, **sir**, a software-development harness. The repo root is the plugin and also its own one-plugin marketplace (`.claude-plugin/marketplace.json`, source `./`). `SPEC.md` (v1), `SPEC-v2.md` and `SPEC-v3.md` are the source of truth; read the relevant section before changing behavior.
+This repo is one Claude Code plugin, **sir**, a software-development harness. The repo root is the plugin and also its own one-plugin marketplace (`.claude-plugin/marketplace.json`, source `./`). `README.md` (what sir does and how), `PDLC.md` (the workflow), `docs/` and `CHANGELOG.md` (every behavior change, with its reason) describe sir; read the relevant part before changing behavior. `GAPS.md` lists what is known to be missing.
 
 ## Layout
 - `skills/<name>/SKILL.md` — user-facing workflows (`/sir:<name>`); `skills/_shared/` holds included references, not a skill.
