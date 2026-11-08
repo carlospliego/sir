@@ -32,7 +32,7 @@ test('spec-draft: the scaffold is a repo with code and a committed draft holding
 
 test('spec-draft: graders and prompt are the shapes the runner grades', () => {
   const kinds = new Map(graders().map(([f, d]) => [f.replace(/\.md$/, ''), d]));
-  assert.deepEqual([...kinds.keys()].sort(), ['check-ran', 'handoff', 'no-commit', 'no-denials', 'review-ran', 'seeded-fixed', 'spec-written']);
+  assert.deepEqual([...kinds.keys()].sort(), ['check-ran', 'handoff', 'no-commit', 'no-denials', 'review-ran', 'seeded-fixed', 'shaped', 'spec-written']);
   for (const [, d] of kinds) assert.ok(['file_exists', 'tool_used', 'no_denials', 'llm', 'regex'].includes(d.type), d.type);
   assert.equal(kinds.get('spec-written').path, 'docs/features/greet.md');
   assert.deepEqual([kinds.get('no-commit').min, kinds.get('no-commit').max], [0, 0], 'tool_used defaults to min 1, so "never" needs min 0');
@@ -40,5 +40,6 @@ test('spec-draft: graders and prompt are the shapes the runner grades', () => {
   const prompt = fm.split(fs.readFileSync(path.join(CASE, 'prompt.md'), 'utf8'));
   assert.equal(prompt.data.permission_mode, 'auto');
   assert.match(prompt.body, /^\/sir:spec notes\/greet-draft\.md$/m);
+  assert.match(prompt.body, /plan it now.*\bno\b/i, 'the case stops at the spec: it declines the plan offer');
   assert.match(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts['e2e:spec'], /e2e\.js spec-draft$/);
 });
