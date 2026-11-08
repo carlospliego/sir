@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node scripts/test.js",
-    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/checklist-audit.js --check",
+    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/checklist-audit.js --check && node scripts/gaps.js check",
     "validate": "claude plugin validate --strict . && claude plugin validate --strict .claude-plugin/marketplace.json",
     "check": "npm run lint && npm test",
     "inventory": "claude --plugin-dir . plugin details sir",
@@ -21,6 +21,7 @@
     "e2e:hands-off": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js hands-off-auto",
     "e2e:build": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js hands-off-build",
     "e2e:spec": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js spec-draft",
-    "pr-check": "node scripts/pr-check.js"
+    "pr-check": "node scripts/pr-check.js",
+    "gaps": "node scripts/gaps.js"
   }
 }
