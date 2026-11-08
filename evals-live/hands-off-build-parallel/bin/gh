@@ -1,0 +1,104 @@
+#!/usr/bin/env node
+'use strict';
+// gh stub for the live hands-off-build case: scripts/e2e.js puts this directory first on PATH. No network.
+// It answers the gh calls sir makes when origin is not a github.com URL (lib/github.js then uses `gh pr`):
+// auth status, pr create, pr view (by branch or number), pr checks, pr list and the review-threads graphql
+// query. Anything else fails with "unsupported". PRs are recorded where the graders read them, in
+// <repo>/.sir/runs/gh-stub/ (gitignored sir machine state):
+//   pr-<n>.json         the PR: number, url, state, head and base branch, title
+//   pr-<n>.body.md      its body
+//   pr-<n>.commits.txt  the subjects of the commits on the pushed PR head (git log <base>..<head>), refreshed
+//                       on every read
+// The PR head is the origin's branch head. CI is one check, "ci", which passes on every head.
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const argv = process.argv.slice(2);
+const fail = (msg) => { process.stderr.write(`gh stub (hands-off-build): ${msg}\n`); process.exit(1); };
+const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : null; };
+const print = (v) => process.stdout.write(typeof v === 'string' ? `${v}\n` : `${JSON.stringify(v)}\n`);
+
+const [a, b] = argv;
+if (a === 'auth' && b === 'status') { print('github.com\n  ✓ Logged in to github.com account stub (gh stub)'); process.exit(0); }
+
+const common = git('rev-parse', '--path-format=absolute', '--git-common-dir');
+if (!common) fail('not in a git repository');
+const dir = path.join(path.dirname(common), '.sir', 'runs', 'gh-stub');
+fs.mkdirSync(dir, { recursive: true });
+
+const prs = () => fs.readdirSync(dir).filter((f) => /^pr-\d+\.json$/.test(f))
+  .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))).sort((x, y) => x.number - y.number);
+const remoteHead = (branch) => git('ls-remote', 'origin', `refs/heads/${branch}`).split(/\s+/)[0] || null;
+// A PR by number, or the newest one whose head is the branch (the current branch when none is given).
+function find(target) {
+  const t = target && !target.startsWith('-') ? target : git('rev-parse', '--abbrev-ref', 'HEAD');
+  const list = prs();
+  return /^\d+$/.test(t) ? list.find((p) => String(p.number) === t) : list.filter((p) => p.headRefName === t).pop();
+}
+// Every field `gh pr view` gives sir, read from the origin; also refreshes pr-<n>.commits.txt.
+function full(pr) {
+  const head = remoteHead(pr.headRefName);
+  const base = remoteHead(pr.baseRefName);
+  const subjects = head ? git('log', '--format=%s', base ? `${base}..${head}` : head) : '';
+  fs.writeFileSync(path.join(dir, `pr-${pr.number}.commits.txt`), subjects ? `${subjects}\n` : '');
+  return {
+    ...pr, headRefOid: head, baseRefOid: base, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
+    commits: head ? [{ oid: head, committedDate: git('log', '-1', '--format=%cI', head) }] : [],
+  };
+}
+// Only the --json fields asked for, as gh does.
+function pick(obj) {
+  const fields = (flag('--json') || '').split(',').filter(Boolean);
+  if (!fields.length) return obj;
+  const out = {};
+  for (const f of fields) if (f in obj) out[f] = obj[f];
+  return out;
+}
+
+if (a === 'pr' && b === 'create') {
+  const head = flag('--head') || git('rev-parse', '--abbrev-ref', 'HEAD');
+  const base = flag('--base') || 'main';
+  const open = prs().find((p) => p.headRefName === head && p.state === 'OPEN');
+  if (open) fail(`a pull request for branch "${head}" into branch "${base}" already exists:\n${open.url}`);
+  if (!remoteHead(head)) fail(`the branch ${head} has not been pushed to origin`);
+  const number = prs().length + 1;
+  const now = new Date().toISOString();
+  const pr = {
+    number, url: `https://github.com/stub/hands-off-build/pull/${number}`, state: 'OPEN',
+    headRefName: head, baseRefName: base, title: flag('--title') || '', isDraft: argv.includes('--draft'), createdAt: now, updatedAt: now,
+  };
+  fs.writeFileSync(path.join(dir, `pr-${number}.json`), JSON.stringify(pr, null, 2) + '\n');
+  fs.writeFileSync(path.join(dir, `pr-${number}.body.md`), flag('--body') || '');
+  full(pr);
+  print(pr.url);
+  process.exit(0);
+}
+
+if (a === 'pr' && b === 'view') {
+  const pr = find(argv[2]);
+  if (!pr) fail(`no pull requests found for branch "${argv[2] || ''}"`);
+  print(pick(full(pr)));
+  process.exit(0);
+}
+
+if (a === 'pr' && b === 'checks') {
+  const pr = find(argv[2]);
+  if (!pr) fail(`no pull requests found for branch "${argv[2] || ''}"`);
+  full(pr);
+  print([pick({ name: 'ci', state: 'SUCCESS', bucket: 'pass', link: '' })]);
+  process.exit(0);
+}
+
+if (a === 'pr' && b === 'list') {
+  print(prs().map((p) => pick(p)));
+  process.exit(0);
+}
+
+if (a === 'api' && b === 'graphql') {
+  print({ data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } });
+  process.exit(0);
+}
+
+fail(`unsupported: gh ${argv.join(' ')}`);

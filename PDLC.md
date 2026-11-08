@@ -56,6 +56,7 @@ Once per repo, for a [New Project](#new-project).
     build:
       fix_min: medium     # lowest review severity a build fixes; lower ones become follow-up tasks
       version: keep       # or a version bump when it ships
+      parallel: 1         # up to 4: independent tasks (no shared files) run at once, one implementer agent each
       budget: { max_tool_calls: null, max_tokens: null }
    ```
 
@@ -178,6 +179,7 @@ This is your last cheap chance to fix scope or approach: everything after it run
 
 1. **No questions:** you answered them while planning. Anything the build still has to decide itself is recorded in `work/specs/{name}/assumptions.md` and listed in the PR.
 2. **Hands-off:** each task (built, tested, independently verified, committed) → code review → fixes for medium and above → PR → CI repaired until green.
+   - **One task at a time by default.** With `build.parallel: 2` to `4`, up to that many ready tasks with no shared files run together. Each is built by a `sir:implementer` agent in its own worktree, on the `implement` model tier, and verified the same way. They land on `build/{name}` in dependency order: fast-forward, or a cherry-pick followed by the checks. A task that conflicts, or fails the checks after the pick, runs again on its own. A second failure stops the build.
 3. **If it stops** (a question with no safe answer, a repair limit used up, a wrong contract, the budget), fix the cause and run `/sir:build {name}` to resume.
 
 ---

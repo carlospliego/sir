@@ -355,7 +355,7 @@ test('build budget: counts trace rows since the build started; tokens are the la
   fs.writeFileSync(path.join(dir, '.sir/runs/traces.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
   let b = cli(dir, ['build', 'budget', 'feat-x']);
   assert.equal(b.code, 0, b.stdout);
-  assert.deepEqual(b.json, { used: { tool_calls: 3, tokens: 1700 }, limits: { max_tool_calls: null, max_tokens: null }, exceeded: false, over: [] });
+  assert.deepEqual(b.json, { used: { tool_calls: 3, tokens: 1700, subagent_tokens: 0 }, limits: { max_tool_calls: null, max_tokens: null }, exceeded: false, over: [] });
   fs.appendFileSync(path.join(dir, '.sir/config.yaml'), 'build:\n  budget:\n    max_tool_calls: 3\n    max_tokens: 1000\n');
   b = cli(dir, ['build', 'budget', 'feat-x']).json;
   assert.equal(b.exceeded, true);
@@ -367,11 +367,11 @@ test('build budget: counts trace rows since the build started; tokens are the la
   assert.deepEqual(s.budget, b);
 });
 
-test('build budget: help says subagent transcripts are not counted', () => {
+test('build budget: help says subagent transcripts are included', () => {
   const help = cli(setup(), []).stdout;
   const line = help.split('\n').find((l) => /^ {2}build budget\s/.test(l));
   assert.ok(line, 'build budget is listed');
-  assert.match(line, /subagent transcripts are not counted/i);
+  assert.match(line, /subagent transcripts included/i);
   for (const c of ['start', 'status', 'assume', 'mark', 'stop', 'resume', 'budget', 'integrate']) assert.match(help, new RegExp(`^ {2}build ${c}\\s`, 'm'), `build ${c}`);
 });
 
@@ -401,7 +401,7 @@ test('build integrate: needs the build branch checked out and a recorded commit;
   assert.deepEqual(readState(dir).integrated, ['DEMO-001'], 'listed once');
 });
 
-test('build integrate: refuses with the git error when the fast-forward is not possible', () => {
+test('build integrate: a task commit that no longer fast-forwards is cherry-picked onto the build branch', () => {
   const dir = setup();
   start(dir);
   planned(dir);
@@ -412,10 +412,10 @@ test('build integrate: refuses with the git error when the fast-forward is not p
   git(dir, 'commit', '-q', '-m', 'other');
   const head = git(dir, 'rev-parse', 'HEAD');
   const r = cli(dir, ['build', 'integrate', 'feat-x', 'DEMO-001']);
-  assert.equal(r.code, 1);
-  assert.match(r.json.reason, /fast-forward|Not possible/i);
-  assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
-  assert.deepEqual(readState(dir).integrated, []);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.mode, 'cherry-pick');
+  assert.equal(git(dir, 'rev-parse', 'HEAD~1'), head, 'one commit on top of the moved branch, never a merge');
+  assert.deepEqual(readState(dir).integrated, ['DEMO-001']);
 });
 
 // ------------------------------------------------------------------ config

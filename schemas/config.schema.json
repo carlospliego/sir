@@ -152,7 +152,7 @@
     },
     "build": {
       "type": "object",
-      "description": "/sir:build settings. version: the bump its ship makes (keep = --no-bump). fix_min: upheld review findings at this severity and above are fixed with /sir:fix --here; lower ones are filed as tasks. on_pre_existing: what a check that also fails at the base commit does (continue records an assumption; stop stops the build). budget: tool-call and token caps counted from .sir/runs/traces.jsonl since the build started (null = no limit); past one, the build stops at the next stage boundary.",
+      "description": "/sir:build settings. version: the bump its ship makes (keep = --no-bump). fix_min: upheld review findings at this severity and above are fixed with /sir:fix --here; lower ones are filed as tasks. on_pre_existing: what a check that also fails at the base commit does (continue records an assumption; stop stops the build). parallel: how many ready tasks with no shared files run at once, each built by a sir:implementer in its own worktree and integrated in dependency order (1 = one at a time, the default; at most 4). budget: tool-call and token caps counted from .sir/runs/traces.jsonl since the build started (null = no limit); past one, the build stops at the next stage boundary.",
       "additionalProperties": false,
       "properties": {
         "version": {
@@ -176,6 +176,11 @@
             "continue",
             "stop"
           ]
+        },
+        "parallel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
         },
         "budget": {
           "type": "object",
