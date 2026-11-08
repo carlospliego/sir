@@ -36,7 +36,7 @@ test('hidden tests load only the module the brief names', () => {
 });
 
 test('both arms start from the same code and brief; only the sir arm gets sir init and an origin', () => {
-  const c = bench.cases()[0];
+  const c = 'inventory';
   const plain = tmpdir('bench-plain-');
   const sir = tmpdir('bench-sir-');
   bench.scaffold(c, 'plain', plain);
@@ -44,7 +44,7 @@ test('both arms start from the same code and brief; only the sir arm gets sir in
   for (const d of [plain, sir]) {
     assert.equal(fs.readFileSync(path.join(d, 'work/briefs', `${c}.md`), 'utf8'), fs.readFileSync(path.join(ROOT, 'bench', c, 'brief.md'), 'utf8'));
     assert.equal(git(d, 'status', '--porcelain'), '', 'everything is committed');
-    assert.equal(fs.readFileSync(path.join(d, 'src/math.js'), 'utf8'), fs.readFileSync(path.join(plain, 'src/math.js'), 'utf8'));
+    assert.equal(fs.readFileSync(path.join(d, 'src/store.js'), 'utf8'), fs.readFileSync(path.join(ROOT, 'bench', c, 'repo/src/store.js'), 'utf8'), 'the existing app is laid over the scaffold');
   }
   assert.ok(!fs.existsSync(path.join(plain, '.sir')), 'plain has no sir state');
   assert.ok(fs.existsSync(path.join(sir, '.sir/config.yaml')), 'sir arm is initialized');
@@ -52,7 +52,7 @@ test('both arms start from the same code and brief; only the sir arm gets sir in
 });
 
 test('grading runs the hidden tests on the given commit: none pass before the work, all pass with the reference', () => {
-  const c = 'duration';
+  const c = 'lru';
   const dir = tmpdir('bench-grade-');
   bench.scaffold(c, 'plain', dir);
   const before = bench.grade(c, { repo: dir, commit: git(dir, 'rev-parse', 'HEAD') });
@@ -67,13 +67,26 @@ test('grading runs the hidden tests on the given commit: none pass before the wo
   assert.ok(!fs.existsSync(path.join(dir, 'test/hidden')), 'hidden tests never land in the run\'s repo');
 });
 
+test('a change to existing code: the base passes its own tests and only part of the hidden ones', () => {
+  for (const c of bench.cases().filter((x) => fs.existsSync(path.join(ROOT, 'bench', x, 'repo')))) {
+    const dir = tmpdir('bench-base-');
+    bench.scaffold(c, 'plain', dir);
+    const own = fs.readdirSync(path.join(dir, 'test')).filter((f) => f.endsWith('.test.js')).map((f) => path.join('test', f));
+    const env = { ...process.env }; delete env.NODE_TEST_CONTEXT;
+    execFileSync(process.execPath, ['--test', ...own], { cwd: dir, env, stdio: 'pipe' });
+    const base = bench.grade(c, { repo: dir, commit: git(dir, 'rev-parse', 'HEAD') });
+    assert.ok(base.pass > 0, `${c}: some regression tests pass on the base`);
+    assert.ok(base.pass <= bench.referenceTotal(c) / 2, `${c}: the base passes at most half (${base.pass})`);
+  }
+});
+
 test('the sir arm runs /sir:build on the brief; the plain arm gets no sir and commits on feature/<case>', () => {
-  assert.match(bench.promptFor('sir', 'csv'), /^\/sir:build work\/briefs\/csv\.md/);
-  const plain = bench.promptFor('plain', 'csv');
-  assert.match(plain, /work\/briefs\/csv\.md/);
-  assert.match(plain, /feature\/csv/);
+  assert.match(bench.promptFor('sir', 'invoice'), /^\/sir:build work\/briefs\/invoice\.md/);
+  const plain = bench.promptFor('plain', 'invoice');
+  assert.match(plain, /work\/briefs\/invoice\.md/);
+  assert.match(plain, /feature\/invoice/);
   assert.doesNotMatch(plain, /sir/i);
-  for (const arm of ['sir', 'plain']) assert.match(bench.promptFor(arm, 'csv'), /nobody will answer/i);
+  for (const arm of ['sir', 'plain']) assert.match(bench.promptFor(arm, 'invoice'), /nobody will answer/i);
 });
 
 test('parseNodeTest reads the summary; summarize averages per case and arm', () => {

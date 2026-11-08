@@ -5,7 +5,8 @@
 //   node scripts/bench.js [<case>...] [--arms sir,plain] [--runs N] [--parallel N] [--model sonnet] [--keep] [--json out.json]
 //
 // Each case is bench/<case>/: brief.md (everything the hidden tests check is stated in it), hidden/*.test.js
-// (require ../../src/<module>), and reference/ (a solution that passes them all; test/bench.test.js proves it).
+// (require ../../src/<module>), reference/ (a solution that passes them all; test/bench.test.js proves it), and
+// for a change to existing code, repo/ (the existing app, laid over the base scaffold; reference/ is laid over it).
 // Per run and arm, a fresh repo from scripts/eval-scaffolds/node-repo.sh gets the brief at work/briefs/<case>.md;
 // then one headless session runs in auto mode with no user plugins (--setting-sources project,local), and
 // nobody answers:
@@ -41,6 +42,8 @@ function cases() {
 // The repo a run starts from. Both arms get the same code and brief; the sir arm also gets sir's init and an origin.
 function scaffold(c, arm, dir) {
   execFileSync('bash', [path.join(ROOT, 'scripts', 'eval-scaffolds', 'node-repo.sh')], { cwd: dir, stdio: 'ignore' });
+  const existing = path.join(BENCH, c, 'repo');
+  if (fs.existsSync(existing)) fs.cpSync(existing, dir, { recursive: true });
   fs.mkdirSync(path.join(dir, 'work', 'briefs'), { recursive: true });
   fs.copyFileSync(path.join(BENCH, c, 'brief.md'), path.join(dir, 'work', 'briefs', `${c}.md`));
   if (arm === 'sir') {
@@ -65,12 +68,13 @@ function parseNodeTest(out) {
 // of printing its summary; grading always runs on its own.
 function cleanEnv() { const e = { ...process.env }; delete e.NODE_TEST_CONTEXT; return e; }
 
-// Run the case's hidden tests against `commit` of `repo` (or, with `srcDir`, against a copy of that src/).
-function grade(c, { repo, commit, srcDir } = {}) {
+// Run the case's hidden tests against `commit` of `repo` (or, with `trees`, against those directories laid over
+// each other in order).
+function grade(c, { repo, commit, trees } = {}) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `sir-bench-grade-${c}-`)));
   try {
-    if (srcDir) {
-      fs.cpSync(srcDir, path.join(dir, 'src'), { recursive: true });
+    if (trees) {
+      for (const t of trees) if (fs.existsSync(t)) fs.cpSync(t, dir, { recursive: true });
     } else {
       fs.rmSync(dir, { recursive: true, force: true });
       git(repo, 'worktree', 'add', '-q', '--detach', dir, commit);
@@ -82,13 +86,13 @@ function grade(c, { repo, commit, srcDir } = {}) {
     const r = spawnSync(process.execPath, ['--test', ...files.map((f) => path.join('test', 'hidden', f))], { cwd: dir, encoding: 'utf8', timeout: 120000, env: cleanEnv() });
     return parseNodeTest(`${r.stdout || ''}\n${r.stderr || ''}`);
   } finally {
-    if (!srcDir) tryGit(repo, 'worktree', 'remove', '--force', dir);
+    if (!trees) tryGit(repo, 'worktree', 'remove', '--force', dir);
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 
 function referenceTotal(c) {
-  const r = grade(c, { srcDir: path.join(BENCH, c, 'reference', 'src') });
+  const r = grade(c, { trees: [path.join(BENCH, c, 'repo'), path.join(BENCH, c, 'reference')] });
   if (r.fail || !r.pass) throw new Error(`bench/${c}: the reference does not pass its hidden tests (${r.pass} pass, ${r.fail} fail)`);
   return r.pass;
 }
