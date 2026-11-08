@@ -4,18 +4,18 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 46/100** · open 10 · partial 3 · fixed 6 · weighted debt 21.5 of 40
+**Score: 50/100** · open 10 · partial 2 · fixed 7 · weighted debt 20 of 40
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
 
 ## Top actions
 Ranked by severity × how cheap the fix is.
-1. **G3: an honest cost metric.** High and cheap, and every cost comparison (G2, G6, budgets) depends on it. First step: a failing test that `lib/trace.js` keeps cache reads in their own weighted field and the metric reports USD (by alias) and latency per accepted change, as *The Scaffold Effect* recommends.
-2. **G19: mechanical checks for the parallel-build guardrails.** Medium and cheap, and it hardens what 5.2.0 just shipped. First step: a failing test that the done-gate blocks a Stop with a batch's second task mid-run after the first is `done`.
-3. **G2 with G1: a case plain Claude fails, then the ablation.** High; the most important open question is whether sir's cost buys anything. First step: build one case and run only the plain arm 3 times until it fails some runs (several interacting features with a trap, or a constrained context); then run sir against it, and sir with one independent critic instead of the per-AC fan-out.
+1. **G19: mechanical checks for the parallel-build guardrails.** Medium and cheap, and it hardens what 5.2.0 just shipped. First step: a failing test that the done-gate blocks a Stop with a batch's second task mid-run after the first is `done`.
+2. **G17: schedule the evals and live cases.** Medium and cheap; the parallel path and the cost pricing are now only checked by hand or by pr-check's two live cases. First step: a scheduled routine that runs the eval suite and `hands-off-build-parallel`, and reports regressions against `evals/baseline.json`.
+3. **G2 with G1: a case plain Claude fails, then the ablation.** Now measurable in USD per accepted change (G3). High; the most important open question is whether sir's cost buys anything. First step: build one case and run only the plain arm 3 times until it fails some runs (several interacting features with a trap, or a constrained context); then run sir against it, and sir with one independent critic instead of the per-AC fan-out.
 
-Then: G17 (schedule the evals; the parallel live case runs only by hand), G7 (a verifier that drives the product), G6 (size the ceremony). Later: G4, G8, G9, G13, G14, G18.
+Then: G7 (a verifier that drives the product), G6 (size the ceremony). Later: G4, G8, G9, G13, G14, G18.
 
 ## Where sir fits
 sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: spec → plan → tasks), methodology plugins (superpowers, Compound Engineering: worktrees, TDD, review, a branch that ends in a PR), and Anthropic's long-running-harness pattern (a contract for "done", a separate skeptical evaluator, state in files, resume). Its real difference is enforcement: deterministic CLIs, a fail-closed policy gate, receipts, and a rule that every prose guardrail has a mechanical check. Most of the field (superpowers, BMAD, GSD, memory banks) is prompts plus a bootstrap hook. On mechanical rigor sir is ahead of nearly everything; the gaps are about whether that machinery is producing signal. The first measurement (2026-11-08: 18 runs, both arms 100% on hidden tests, sir about 25× the cost) says that on single features of modest size it does not yet pay for itself. Outside studies find the same shape across harnesses (equal pass rates, up to 40× token spread), and that an independent critic helps at about 1.1–1.25× cost, so sir's case has to be made on harder work, at a lower cost per check.
@@ -25,7 +25,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 |---|---|---|---|---|
 | G1 | Nobody knows whether 515 PASS verdicts and 0 FAILs in real use are right | high | partial | A sample of real tasks is checked against acceptance tests the build never saw (with G2), and either the verdicts hold or the misses become eval cases |
 | G2 | No evidence sir beats plain Claude Code (no with/without or per-component evals) | high | partial | `claude plugin eval` with/without arms, ≥ 3 runs per case, a reported delta, and one ablation (refuter or surveyor) on record |
-| G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | partial | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
+| G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | fixed | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
 | G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | open | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
 | G5 | `/sir:spec` interviews but doesn't brainstorm or end with an agreed plan; its hand-off contradicts PDLC.md | high | fixed | `/sir:spec` has a shape step (challenge, 2–3 approaches, a pick) and its hand-off always leads to `/sir:plan feature`; a contract test checks both |
 | G6 | Ceremony isn't sized to the change: two specs per feature, no documented quick path | medium | open | PDLC.md documents a small-change path, and the product spec and feature spec are merged or the duplication is justified in docs/architecture.md |
@@ -75,7 +75,8 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 2. Report USD per accepted change by model alias.
 3. Count subagent usage in the build budget; investigate the `long-light` zero-shipped case.
 **Done when:** a test pins weighted totals, metrics report USD, and the budget includes subagents.
-**Status (2026-11-08): partial.** Item 3 is done: SubagentStop trace rows carry the subagent transcript's tokens, and `sir build budget` counts them (`used.subagent_tokens`; `test/parallel-build.test.js`). Cache-read weighting and USD remain.
+**Status (2026-11-08): fixed.** Each message is priced in USD by its model tier, with cache reads and writes at their own rates (`lib/pricing.js`). The root cause of the huge per-change numbers was attribution, not only weighting: a receipt carried the whole lifetime of every session that touched the task, and now it charges the task's own window plus its own subagents (`lib/trace.js` `taskCost`). `sir metrics` reports `usd_per_accepted_change` from priced receipts only; `sir build budget` reports `used.usd` and stops at `build.budget.max_usd`; the /gaps Evidence column is now USD with the priced count. `test/cost.test.js` pins all of it. Existing receipts in real repos are unpriced, so their USD column reads "0 of N priced" until new tasks run; a real number needs a build after 5.3.0. Still worth doing: investigate `long-light`'s tokens with 0 tasks shipped.
+**Earlier status (2026-11-08): partial.** Item 3 was done: SubagentStop trace rows carry the subagent transcript's tokens, and `sir build budget` counts them (`used.subagent_tokens`; `test/parallel-build.test.js`).
 **Update (2026-11-08, second run):** `bracket` rose again, 334M → 398M tokens per accepted change, with no change in real cost that size. Outside reference points: an independent critic costs 1.0–1.25× a baseline run (arXiv 2610.34577), and *The Scaffold Effect* (arXiv 2607.22585) proposes tokens and latency per solved task as the reporting standard, which is what this metric should become. Counting subagents (5.2.0) makes any `build.budget.max_tokens` trip sooner while cache reads still count at full weight.
 **Update (2026-11-08):** tokens per accepted change keep growing with the cache-read total (`bracket` 323M → 334M, `long-light` 160M → 175M), which no real cost moved that much. Claude Code 2.1.316 added `CLAUDE_CODE_SUBAGENT_EFFORT`: subagents (verifiers, refuters) can run at a lower effort than the session, a cost lever the budget should see. The bench smoke run measured sir at about 28× plain's cost on an easy task.
 
@@ -254,5 +255,5 @@ Eval baseline: updated 2026-10-18 (21 days ago), 18 cases, at least 1 run(s) eac
 | Date | Score | Open | Partial | Fixed | Note |
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
-| 2026-11-08 | 46 | 10 | 3 | 6 | second run: G10, G15, G16 fixed (proof checked); new G19 (parallel-build guardrails prose only); bracket 70 tasks, 0 non-PASS; research: verification and harness-cost studies reframe G2/G3 |
+| 2026-11-08 | 50 | 10 | 2 | 7 | G3 fixed: per-message USD pricing, per-task cost windows, USD in metrics, budget and evidence |
 <!-- gaps:history:end -->

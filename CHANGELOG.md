@@ -5,6 +5,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Fixed
+- **Task cost was charged for the whole session.** `sir receipt write` set a task's `cost.actual_tokens` to the full lifetime total of every session that touched it, so in a build that runs ten tasks in one session, each receipt carried the whole session. Cache reads counted at full weight too. That is why `tokens_per_accepted_change` read 398M on `bracket`. (GAPS.md G3.)
+  - A task is now charged for its own window (its first checkpoint to the receipt) of each session that worked it, read from that session's transcript by message timestamp, plus the subagents that ran for it. Trace rows record the transcript they read (`transcript`).
+  - Each message is priced by its own model in USD (`lib/pricing.js`: per-tier list rates; cache reads and writes, including the 5-minute and 1-hour TTLs, at their own rates; fast mode 2×). Receipts gain `cost.usd`.
+  - `sir metrics` reports `usd_per_accepted_change` and `accepted_changes_priced`. `tokens_per_accepted_change` now uses priced receipts only, so old whole-session totals drop out.
+  - `sir build budget` reports `used.usd` (sessions plus subagents), and `build.budget.max_usd` stops a build past it.
+  - Older models are priced at their tier's current rate, and windows that overlap in a parallel batch charge the shared session time to each task in it. `test/cost.test.js` covers each part.
 - The PR gate (`scripts/pr-gate.js`) judged a PR by where Claude's shell was before the command ran, not by the branch the PR opens. So `cd <checked worktree> && gh pr create` was blocked, and two kinds of PR could get through after a pr-check in a different checkout: `gh pr create --head <unchecked branch>` and `cd <unchecked worktree> && gh pr create`. It now compares the stamp with the PR's head: the `--head` branch (local or origin, `owner:branch` accepted), otherwise HEAD where `gh pr create` runs after any `cd` in the same command. A `cd` into a variable or a missing directory, or an unknown `--head` branch, is blocked. Quoted text such as a PR body is never read as a command. `test/pr-gate.test.js` covers each case.
 
 ## [5.2.0] — 2026-11-08

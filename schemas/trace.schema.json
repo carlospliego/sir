@@ -95,6 +95,12 @@
         },
         "total": {
           "type": "integer"
+        },
+        "usd": {
+          "type": "number"
+        },
+        "unpriced_tokens": {
+          "type": "integer"
         }
       }
     },
@@ -121,6 +127,13 @@
         "string",
         "null"
       ]
+    },
+    "transcript": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The transcript this row's tokens were read from (Stop, SessionStart: the session; SubagentStop: the subagent), so a task can be priced over its own window later."
     }
   }
 }

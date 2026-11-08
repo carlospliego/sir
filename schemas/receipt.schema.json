@@ -71,6 +71,7 @@
       "properties": {
         "estimate_tokens": { "type": ["integer", "null"] },
         "actual_tokens": { "type": ["integer", "null"] },
+        "usd": { "type": ["number", "null"], "description": "USD for this task: its window of each session that worked it, plus its subagents (lib/trace.js taskCost)." },
         "tool_calls": { "type": ["integer", "null"] }
       }
     },

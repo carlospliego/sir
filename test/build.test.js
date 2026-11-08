@@ -355,7 +355,7 @@ test('build budget: counts trace rows since the build started; tokens are the la
   fs.writeFileSync(path.join(dir, '.sir/runs/traces.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
   let b = cli(dir, ['build', 'budget', 'feat-x']);
   assert.equal(b.code, 0, b.stdout);
-  assert.deepEqual(b.json, { used: { tool_calls: 3, tokens: 1700, subagent_tokens: 0 }, limits: { max_tool_calls: null, max_tokens: null }, exceeded: false, over: [] });
+  assert.deepEqual(b.json, { used: { tool_calls: 3, tokens: 1700, subagent_tokens: 0, usd: 0 }, limits: { max_tool_calls: null, max_tokens: null, max_usd: null }, exceeded: false, over: [] });
   fs.appendFileSync(path.join(dir, '.sir/config.yaml'), 'build:\n  budget:\n    max_tool_calls: 3\n    max_tokens: 1000\n');
   b = cli(dir, ['build', 'budget', 'feat-x']).json;
   assert.equal(b.exceeded, true);
