@@ -174,7 +174,7 @@ test('contract: /sir:build lists the stop conditions, each with how it stops the
   }
   const body = skill('build').body;
   assert.match(body, /`sir build resume <slug>`/, 'a stopped build is resumed with sir build resume');
-  assert.match(body, /`sir build start <slug> --brief <path>`/);
+  assert.match(body, /`sir build start <slug> --brief <path> --session \$\{CLAUDE_SESSION_ID\}`/);
 });
 
 test('contract: the CLI rule matches how skills actually invoke the CLI', () => {

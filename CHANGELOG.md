@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- `sir build start <slug> --session <id>` refuses to start or resume a build when the sir SessionStart hook never traced that session (no `session_start` row in `.sir/runs/traces.jsonl`): the plugin or its hooks are not loaded, so the policy gate, done-gate and return validator would be off for a hands-off run. `/sir:build` passes `--session ${CLAUDE_SESSION_ID}` on both forms. Without `--session` the CLI behaves as before. `test/build.test.js` checks the refusal (no branch, no state), the start once traced, the check on resume in a new session, and that the skill passes its session. (GAPS.md G12.)
+
 ### Added
 - `PDLC.md`, linked from the README: the walkthrough from spec to merged PR for a new project and a new feature (`/sir:init`, `/sir:spec`, `/sir:plan initiative`, the briefs, `/sir:plan feature` then `/sir:build`). `test/pdlc.test.js` fails if one of its section links breaks or it names a `/sir:` command that does not exist.
 - `/sir:spec <name> | <draft path>` writes the product spec, the *what* and *why* that `/sir:plan initiative` and `/sir:build` start from. It reads the repo and any draft, interviews one question at a time (at most 10, with recommended answers), and writes `docs/<name>.md`, or `docs/features/<name>.md` when the repo already has code. The spec has numbered requirements (`- R-n:`), decisions already made, non-goals, constraints and open questions. It must pass `sir spec check`, then gets an independent `/sir:review spec` pass whose validated findings are applied or rejected with a reason, then your approval. It ends by naming the next command. For a repo with no code yet, `/sir:plan initiative` now proposes phase 1 as a `scaffold` feature (a skeleton with working test, lint and build commands), so no brief is written by hand. It writes no stories, tasks or code and never commits.
