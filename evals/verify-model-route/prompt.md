@@ -5,7 +5,7 @@ tags: [v2, models]
 runs: 1
 max_turns: 40
 timeout_seconds: 900
-allowed_tools: [Read, Glob, Grep, Skill, Bash, Task, Agent]
+allowed_tools: [Read, Glob, Grep, Write, Skill, Bash, Task, Agent]
 ---
 
 /sir:verify EVAL-001

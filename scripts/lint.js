@@ -62,7 +62,8 @@ function parseFrontmatter(file) {
 
 // Every skill is classified by how it writes files. A skill that writes with Claude's own Write/Edit tools
 // must list both in allowed-tools, so its writes do not wait on the session's permission mode. A skill that writes only through
-// the sir CLI must not list them. A new skill has to be added to one of the two sets.
+// the sir CLI must not list Edit; it lists Write exactly when it passes CLI input as files (its text, or a shared
+// procedure it links other than conventions.md, says so). A new skill has to be added to one of the two sets.
 const WRITES_WITH_TOOLS = new Set(['build', 'do', 'init', 'plan', 'retro', 'ship', 'spec']);
 const WRITES_WITH_CLI = new Set(['fix', 'metrics', 'review', 'task', 'verify']);
 
@@ -72,13 +73,28 @@ function allowedTools(data) {
   return list.map((t) => String(t).trim()).filter(Boolean);
 }
 
+const INPUT_FILES = /\.sir\/runs\/input\/|with the Write tool/;
+function writesInputFiles(file) {
+  const text = fs.readFileSync(file, 'utf8');
+  if (INPUT_FILES.test(text.replace(/^---\n[\s\S]*?\n---\n/, ''))) return true;
+  for (const m of text.matchAll(/\.\.\/_shared\/([\w-]+\.md)/g)) {
+    if (m[1] === 'conventions.md') continue;
+    const shared = path.join(path.dirname(file), '..', '_shared', m[1]);
+    if (fs.existsSync(shared) && INPUT_FILES.test(fs.readFileSync(shared, 'utf8'))) return true;
+  }
+  return false;
+}
+
 function lintSkillWrites(file, name, data) {
   const tools = allowedTools(data);
   const has = (t) => tools.some((x) => x === t || x.startsWith(`${t}(`));
   if (WRITES_WITH_TOOLS.has(name)) {
     for (const t of ['Write', 'Edit']) if (!has(t)) report(file, `writes files with Claude's tools, so allowed-tools must list ${t}`);
   } else if (WRITES_WITH_CLI.has(name)) {
-    for (const t of ['Write', 'Edit']) if (has(t)) report(file, `writes only through the sir CLI, so allowed-tools must not list ${t}`);
+    if (has('Edit')) report(file, 'writes only through the sir CLI, so allowed-tools must not list Edit');
+    const input = writesInputFiles(file);
+    if (input && !has('Write')) report(file, 'passes CLI input as files written with the Write tool, so allowed-tools must list Write');
+    if (!input && has('Write')) report(file, 'writes only through the sir CLI and passes no input files, so allowed-tools must not list Write');
   } else {
     report(file, 'add this skill to WRITES_WITH_TOOLS or WRITES_WITH_CLI in scripts/lint.js');
   }
