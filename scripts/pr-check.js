@@ -7,9 +7,12 @@
 //
 //   node scripts/pr-check.js [--no-live]
 //
+// A pass stamps the tree it checked; scripts/pr-gate.js blocks `gh pr create` without that stamp.
+//
 // Exit 0 = ready for a PR, 1 = something failed, 3 = the live case was cut short by the usage limit.
 const path = require('path');
 const { spawnSync } = require('child_process');
+const gate = require('./pr-gate');
 
 const ROOT = path.join(__dirname, '..');
 const LIVE_CASES = ['hands-off-auto', 'hands-off-build'];
@@ -34,8 +37,19 @@ function run(name, cmd, args) {
   return r.status;
 }
 
+// Record the pass for the PR gate, but only if the files did not change while the checks ran.
+function stamp(live, tree) {
+  if (gate.workingTree(ROOT) !== tree) {
+    console.log('! files changed while pr-check ran, so it was not recorded for the PR gate; re-run it');
+    return;
+  }
+  gate.writeStamp(ROOT, { live, tree });
+  if (!live) console.log('! recorded without the live cases: the PR gate still needs a full run (or the owner\'s waiver)');
+}
+
 function main(argv) {
   const live = !argv.includes('--no-live');
+  const tree = gate.workingTree(ROOT);
   let failed = STEPS.map(([n, c, a]) => run(n, c, a)).some((s) => s !== 0);
   let interrupted = false;
   if (live) {
@@ -45,6 +59,7 @@ function main(argv) {
   } else {
     console.log('! live hands-off cases skipped (--no-live)');
   }
+  if (!failed && !interrupted) stamp(live, tree);
   console.log(failed ? '\nNot ready for a PR.' : interrupted ? '\nLive case cut short by the usage limit; re-run after the reset.' : '\nReady for a PR.');
   return failed ? 1 : interrupted ? 3 : 0;
 }
