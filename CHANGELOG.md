@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.2.0] — 2026-11-08
+
 ### Changed
 - A PR gate for this repo: `npm run pr-check` is the only check before a PR now that CI is gone, and nothing stopped a PR opened without it. A pass now stamps the tree it checked (`<git common dir>/sir-pr-check.json`, never committed), and a Claude Code PreToolUse hook in `.claude/settings.json` runs `scripts/pr-gate.js`, which blocks `gh pr create` and `gh pr new` unless HEAD holds exactly the checked tree and the live cases ran. The hook only reads the stamp and runs no check, so it costs no tokens. Checking uncommitted work and then committing exactly that work still counts. The owner can waive the live cases for one tree with `node scripts/pr-gate.js waive "<reason>"` in their own terminal; the hook refuses running the waiver, or writing the stamp, from Claude. This is repo tooling and does not ship with the plugin. `test/pr-gate.test.js` checks the command matching, the stamp, the waiver, the hook's exit codes and its registration.
 - `sir build start` warns when Claude Code's OS sandbox is off for the repo (no `sandbox.enabled: true` in `.claude/settings.local.json`, `.claude/settings.json` or `~/.claude/settings.json`, the most specific winning), and says how to turn it on. `docs/threat-model.md`, linked from the README and PDLC.md, says what sir's gate stops, what it does not (prompt injection, network egress, code that runs, credentials in reach, `warn` mode, the supply chain) and what you provide, with a checklist for a hands-off build that includes `permissions.denyInsteadOfPrompting`. `test/threat-model.test.js` checks the settings layers, the warning and the document. (GAPS.md G10.)
