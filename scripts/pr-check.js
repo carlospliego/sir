@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// Run before opening a pull request: everything CI runs, plus the live hands-off cases CI cannot run
-// (they need a Claude session and cost tokens; --no-live skips them and says so). hands-off-auto is
+// Run before opening a pull request. sir has no CI, so this is the only check: lint, unit and e2e tests, plugin
+// validation, the eval scaffold check, and the live hands-off cases (they need a Claude session and cost tokens; --no-live skips them and says so). hands-off-auto is
 // plan → do; hands-off-build is the whole /sir:build chain to a PR (about $1.40 and 5 minutes). They run
 // in parallel, so the check takes about as long as the slower one.
 //
