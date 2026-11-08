@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 26/100** · open 13 · partial 2 · fixed 3 · weighted debt 28 of 38
+**Score: 30/100** · open 12 · partial 3 · fixed 3 · weighted debt 26.5 of 38
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -24,7 +24,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | ID | Gap | Severity | Status | Done when |
 |---|---|---|---|---|
 | G1 | Nobody knows whether 515 PASS verdicts and 0 FAILs in real use are right | high | partial | A sample of real tasks is checked against acceptance tests the build never saw (with G2), and either the verdicts hold or the misses become eval cases |
-| G2 | No evidence sir beats plain Claude Code (no with/without or per-component evals) | high | open | `claude plugin eval` with/without arms, ≥ 3 runs per case, a reported delta, and one ablation (refuter or surveyor) on record |
+| G2 | No evidence sir beats plain Claude Code (no with/without or per-component evals) | high | partial | `claude plugin eval` with/without arms, ≥ 3 runs per case, a reported delta, and one ablation (refuter or surveyor) on record |
 | G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | partial | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
 | G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | open | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
 | G5 | `/sir:spec` interviews but doesn't brainstorm or end with an agreed plan; its hand-off contradicts PDLC.md | high | fixed | `/sir:spec` has a shape step (challenge, 2–3 approaches, a pick) and its hand-off always leads to `/sir:plan feature`; a contract test checks both |
@@ -47,6 +47,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 ### G1 — Nobody knows whether the 0 FAILs in real use are right
 **Evidence:** `bracket`, `long-light` and sir together have 515 verifier and refuter verdicts, all PASS, with 0 refuted. Most ACs are shaped like tests: in `bracket`, 267 of 292 say "`pytest …` passes and asserts …", written by the agent that wrote the code, and `/sir:do` Step 5 makes the checks green before verification starts.
 **What was ruled out (2026-11-07):** that the verifiers just re-run the producer's tests. The eval `verify-test-shaped-ac` gives a test-shaped AC, a weak test that passes, and code that ignores the upper bound. Today's verifier FAILed AC1 in 2 of 2 runs by reading the test and the code (`verify-false-pass` covers a wrong implementation behind a passing test). So the verifiers catch a bug they can see in the changed code. Independent verifier-written checks were planned for this and are **not** built: they would add cost without changing this result.
+**Bench (2026-11-08):** on the 9 bench runs of `/sir:build`, every verified feature also passed every hidden acceptance test (lru 14/14, inventory 13/13, invoice 15/15, in each run), so on those cases the PASS verdicts held against ground truth.
 **Still open:** either the features are correct, or the real misses are subtler than a visible missing branch. Nothing tells these apart without ground truth.
 **Fix:**
 1. With G2: run sir on 3 tasks that have hidden acceptance tests, and record which verifier PASSes the hidden tests contradict.
@@ -61,7 +62,8 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 2. Run with and without the plugin, 3 runs each; record the delta and cost in `evals/history.jsonl`.
 3. One ablation: verification without the refuter, or `/sir:do` without the surveyor.
 **Done when:** a delta with ≥ 3 runs per arm, and one ablation, are on record.
-**Status (2026-11-08): open, work in progress.** `scripts/bench.js` and `bench/{duration,lru,csv}` (briefs, hidden tests, reference solutions) exist on the uncommitted `feat/bench` branch, not on `main`. One smoke run on `duration`: plain Claude Code 20/20 for $0.08 in 17 s; `/sir:build` 20/20 for $2.20 in 19 min (its review also fixed a backtracking regex the hidden tests don't measure). The cases are too easy to separate the arms (a ceiling), so they need to be harder (existing code across several files, a regression trap, interacting requirements) before the 3-run comparison. Found while building it: live sessions load the user's plugins (G16), and the evals had silently stopped recording results (G17).
+**Status (2026-11-08): partial.** The first delta with 3 runs per arm is on record (`npm run bench:features`, `bench/results.jsonl`). On `lru` (new module) and the brownfield cases `inventory` (reservations added to an existing store and CLI, with regression tests) and `invoice` (float-money bugs plus discounts across three files), **both arms passed every hidden test in all 18 runs: delta 0.** `/sir:build` averaged $3.01 and 596 s per case (lru $2.27 / 725 s, inventory $3.62 / 557 s, invoice $3.14 / 506 s); plain Claude Code (sonnet) averaged $0.12 and 31 s, about 25× cheaper and 19× faster. So on single-feature cases of this size, sir adds cost without a measured quality gain: the ceiling is plain Claude's, not the cases'. sir's review did find and file real issues the hidden tests don't measure (G11's live run filed two). Still missing for **fixed**: one ablation, and cases hard enough that plain Claude fails some runs (several interacting features from one spec, a spec with traps, longer horizons), which is the regime sir is built for.
+**Earlier status (2026-11-08):** `scripts/bench.js` and `bench/{duration,lru,csv}` (briefs, hidden tests, reference solutions) exist on the uncommitted `feat/bench` branch, not on `main`. One smoke run on `duration`: plain Claude Code 20/20 for $0.08 in 17 s; `/sir:build` 20/20 for $2.20 in 19 min (its review also fixed a backtracking regex the hidden tests don't measure). The cases are too easy to separate the arms (a ceiling), so they need to be harder (existing code across several files, a regression trap, interacting requirements) before the 3-run comparison. Found while building it: live sessions load the user's plugins (G16), and the evals had silently stopped recording results (G17).
 
 ### G3 — The cost metric is wrong and budgets don't bite
 **Evidence:** `lib/trace.js` adds `cache_read` into `total` at full weight, so `tokens_per_accepted_change` reads 3.9M (sir) and 323M (`bracket`). `long-light` reports 160M per accepted change with 0 tasks shipped, which looks like a separate bug. `sir build budget` excludes subagents; enforced budgets are deferred in IDEAS.md. Full harnesses typically cost 10–20× a solo run (Anthropic: $9 vs $200).
@@ -228,5 +230,5 @@ Eval baseline: updated 2026-10-18 (21 days ago), 18 cases, at least 1 run(s) eac
 | Date | Score | Open | Partial | Fixed | Note |
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
-| 2026-11-08 | 26 | 13 | 2 | 3 | G11 fixed (parallel builds, live case 6/6); G3 partial (subagents in the budget). G10, G15, G16 landed but await the next /gaps review |
+| 2026-11-08 | 30 | 12 | 3 | 3 | G2 partial: bench delta 0 over 18 runs (both arms 100%); sir ~25x cost. G11 fixed, G3 partial; G10, G15, G16 await the next /gaps review |
 <!-- gaps:history:end -->
