@@ -16,6 +16,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - `sir review init --paths` no longer flags `only_untracked` for files you named: they are the review's subject, not scratch. `/sir:spec` reviews the spec it just wrote, before you commit it, and the review stopped to ask whether the file belonged.
 
 ### Removed
+- The GitHub Actions workflow (`.github/workflows/ci.yml`). Checks run locally: `npm run pr-check` is required before every PR. `test/pr-check.test.js` checks that it runs lint, the tests, plugin validation and the eval scaffold check itself, and that no workflow comes back.
 - `.sir/runs/env.json` and `lib/env.js`. Init, SessionStart and PreCompact wrote it so kit plugins could find the CLI; no kit plugins exist since 4.0.0 and nothing read it.
 - The last kit and book wording in shipped prose, comments and tests (`/sir:review` profiles, the review specialist and validator agents, `sir task claim`), and the dead `kit:` option in `scripts/build-eval-scaffolds.js`. `test/software-only.test.js` fails if a kit or book reference comes back in shipped files, or if anything writes `env.json`.
 

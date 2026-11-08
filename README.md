@@ -158,7 +158,7 @@ node scripts/eval-report.js --from-e2e out.json   # pass rate / mean score vs ev
 node scripts/e2e.js ship-github-live              # LIVE: real push + PR to your private sandbox repo (evals-live/)
 npm run e2e:hands-off # LIVE: plan → do in auto mode with only the permissions sir's skills grant
 npm run e2e:build    # LIVE: /sir:build from a brief to a green PR in auto mode (local origin, gh stub)
-npm run pr-check     # before opening a PR: everything CI runs + both live cases in parallel (--no-live to skip)
+npm run pr-check     # before opening a PR (there is no CI): lint, tests, validation, eval scaffolds + both live cases in parallel (--no-live to skip)
 npm run bench        # hook latency budgets (gate p95 ≤ 60 ms, post-tool p95 ≤ 50 ms)
 npm run eval         # claude plugin eval (sandboxed; git-dependent cases need Linux)
 node scripts/checklist-audit.js     # the 15-question audit → docs/checklist.md
