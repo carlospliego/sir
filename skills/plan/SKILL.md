@@ -36,10 +36,12 @@ Run `sir plan check <slug>` and fix every error (warnings: tighten or explain). 
 `/sir:review spec --spec <slug>` and `/sir:review plan --spec <slug>` (adversarial document reviews), then `/sir:do next`.
 
 ## initiative <slug>
-`sir plan new initiative <slug>` → `work/initiatives/<slug>/`. Same discipline, four gated phases: **project.md** (why now, measurable outcomes, scope, decision owners) → **architecture.md** (current system cited from code, target design, decisions with alternatives, NFRs with numbers) → **roadmap.md** (phases with exit criteria; each feature becomes a `/sir:plan feature <slug>` later) → **verification.md** (how each outcome is measured, rollout, rollback). Offer `/sir:review spec --paths <files>` at the end.
+`sir plan new initiative <slug>` → `work/initiatives/<slug>/`. Same discipline, four gated phases: **project.md** (why now, measurable outcomes, scope, decision owners) → **architecture.md** (current system cited from code, target design, decisions with alternatives, NFRs with numbers) → **roadmap.md** (phases with exit criteria; the Features column lists each phase's features as lowercase kebab-case slugs, one PR each, and Depends on lists earlier phase numbers) If the repo has no application code yet, propose phase 1 as a single feature `scaffold`: a skeleton following architecture.md with test, lint and build commands that run from the command line, since every later build is checked with them; after it merges, the user runs `/sir:init` again. → **verification.md** (how each outcome is measured, rollout, rollback). When the user names a source spec or design (for example `docs/<app>.md`, `docs/design/`), read it in Phase 0 and pass it as `--source` below.
+
+**Briefs.** After verification.md is approved, run `sir plan briefs <slug> --source <the source paths, comma-separated>` (omit `--source` when there is none). It writes one `work/briefs/<feature>.md` per feature in the roadmap, linking the source, the initiative docs and the features it depends on, and never overwrites a brief that exists. On `ok: false`, fix roadmap.md as its `errors` say (with the user, if it changes the approved roadmap) and run it again. Then report the briefs in `commands` order: each line is the `/sir:build work/briefs/<feature>.md` the user types, one at a time, merging each PR before the next. Offer `/sir:review spec --paths <files>` for the initiative docs; start nothing.
 
 ## Guardrails
-- **Never write code** or run anything that changes the repo beyond `work/specs|initiatives/` and the CLI's imports.
+- **Never write code** or run anything that changes the repo beyond `work/specs|initiatives|briefs/` and the CLI's imports.
 - **One gate at a time**; never skip an approval, and never record one the user did not give.
 - **Never invent numbers or business facts** (thresholds, SLAs, metrics) — ask, or mark them as open questions.
 

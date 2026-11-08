@@ -214,3 +214,77 @@ test('/sir:plan records each gate approval, resumes from plan status, and re-che
   assert.match(body, /recheck_citations/, 'a moved HEAD re-runs the Phase 0 citation check');
   assert.doesNotMatch(body, /resume at the first unapproved phase\)/, 'resume no longer guesses from the files on disk');
 });
+
+// ---------------------------------------------------------------- initiative briefs
+
+const ROADMAP = `# Game — roadmap
+
+| Phase | Goal | Features (→ /sir:plan feature <slug>) | Exit criteria | Depends on |
+|---|---|---|---|---|
+| 1 | Playable skeleton | \`core-loop\` | A level starts and ends | |
+| 2 | Progression | level-select, \`scoring\` | Scores persist across launches | 1 |
+`;
+
+function initiative(roadmap = ROADMAP) {
+  const dir = initRepo({ 'docs/game.md': '# Game\n' });
+  assert.equal(cli(dir, ['plan', 'new', 'initiative', 'game']).code, 0);
+  fs.writeFileSync(path.join(dir, 'work/initiatives/game/roadmap.md'), roadmap);
+  return dir;
+}
+
+test('plan briefs: one brief per roadmap feature, in build order, linking the spec, initiative docs and dependencies', () => {
+  const dir = initiative();
+  const r = cli(dir, ['plan', 'briefs', 'game', '--source', 'docs/game.md']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(r.json.briefs.map((b) => [b.phase, b.slug, b.status]), [['1', 'core-loop', 'created'], ['2', 'level-select', 'created'], ['2', 'scoring', 'created']]);
+  assert.deepEqual(r.json.commands, ['/sir:build work/briefs/core-loop.md', '/sir:build work/briefs/level-select.md', '/sir:build work/briefs/scoring.md']);
+  const b = fs.readFileSync(path.join(dir, 'work/briefs/scoring.md'), 'utf8');
+  assert.match(b, /Phase 2 of work\/initiatives\/game\/roadmap\.md: Progression/);
+  assert.match(b, /Scores persist across launches/);
+  assert.match(b, /docs\/game\.md/);
+  assert.match(b, /work\/initiatives\/game\/architecture\.md/);
+  assert.match(b, /`level-select`/, 'names the other feature in its phase');
+  assert.match(b, /`core-loop`/, 'names the builds it depends on');
+  assert.deepEqual(r.json.briefs[2].depends_on, ['core-loop']);
+});
+
+test('plan briefs: re-running keeps edited briefs', () => {
+  const dir = initiative();
+  cli(dir, ['plan', 'briefs', 'game']);
+  fs.writeFileSync(path.join(dir, 'work/briefs/core-loop.md'), '# edited\n');
+  const r = cli(dir, ['plan', 'briefs', 'game']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(r.json.briefs.map((b) => b.status), ['kept', 'kept', 'kept']);
+  assert.equal(fs.readFileSync(path.join(dir, 'work/briefs/core-loop.md'), 'utf8'), '# edited\n');
+});
+
+test('plan briefs: refuses an unfilled or inconsistent roadmap and writes nothing', () => {
+  const cases = [
+    [null, /phase 1 lists no features/],
+    [ROADMAP.replace('`scoring`', 'Scoring Screen'), /"Scoring Screen" is not a lowercase kebab-case slug/],
+    [ROADMAP.replace('`scoring`', 'core-loop'), /core-loop is listed twice/],
+    [ROADMAP.replace(/\| 1 \|\n$/, '| 3 |\n'), /phase 2 depends on phase 3, which is not an earlier phase/],
+  ];
+  for (const [roadmap, err] of cases) {
+    const dir = roadmap ? initiative(roadmap) : (() => { const d = initRepo(); cli(d, ['plan', 'new', 'initiative', 'game']); return d; })();
+    const r = cli(dir, ['plan', 'briefs', 'game']);
+    assert.equal(r.code, 1, r.stdout);
+    assert.match(r.json.errors.join('\n'), err);
+    assert.equal(fs.existsSync(path.join(dir, 'work/briefs')), false, 'nothing written');
+  }
+  const dir = initiative();
+  const r = cli(dir, ['plan', 'briefs', 'game', '--source', 'docs/missing.md']);
+  assert.equal(r.code, 1);
+  assert.match(r.json.errors.join('\n'), /docs\/missing\.md does not exist/);
+  assert.match(cli(initRepo(), ['plan', 'briefs', 'nope']).json.errors.join('\n'), /work\/initiatives\/nope\/roadmap\.md is missing/);
+});
+
+test('/sir:plan initiative writes the briefs after the roadmap and hands off to /sir:build', () => {
+  const body = fs.readFileSync(path.join(__dirname, '..', 'skills', 'plan', 'SKILL.md'), 'utf8');
+  const sec = body.slice(body.indexOf('## initiative <slug>'), body.indexOf('## Guardrails'));
+  assert.match(sec, /`sir plan briefs <slug>( --source [^`]+)?`/, 'the initiative runs plan briefs');
+  assert.match(sec, /\/sir:build work\/briefs\//, 'it hands off each brief to /sir:build');
+  assert.match(body, /work\/specs\|initiatives\|briefs\//, 'the write guardrail allows work/briefs');
+  const tpl = fs.readFileSync(path.join(__dirname, '..', 'templates', 'initiative-roadmap.md'), 'utf8');
+  assert.match(tpl, /work\/briefs\/<slug>\.md/, 'the roadmap template says what the Features column becomes');
+});
