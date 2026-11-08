@@ -2,7 +2,8 @@
 'use strict';
 // The PR gate for this repo. sir has no CI, so `npm run pr-check` is the only check before a PR; this makes it
 // impossible to skip by accident. A passing pr-check stamps the tree it checked; a Claude Code PreToolUse hook
-// (.claude/settings.json) blocks `gh pr create` unless HEAD holds exactly that tree and the live cases ran.
+// (.claude/settings.json) blocks `gh pr create` unless HEAD holds exactly that tree and the live cases ran, or
+// pr-check found the change could not affect them (see LIVE_PATHS in scripts/pr-check.js).
 // The hook only reads the stamp: it never runs a check, so it costs nothing.
 //
 //   node scripts/pr-gate.js hook              PreToolUse hook: reads the tool call on stdin; exit 2 blocks it
@@ -47,8 +48,9 @@ function headTree(cwd) {
   try { return gitOut(cwd, ['rev-parse', 'HEAD^{tree}']); } catch { return ''; }
 }
 
-function writeStamp(cwd, { live, tree, waived }) {
+function writeStamp(cwd, { live, tree, waived, notNeeded }) {
   const stamp = { tree, live: Boolean(live), at: new Date().toISOString() };
+  if (notNeeded) stamp.live_not_needed = String(notNeeded);
   if (waived) stamp.waived = String(waived);
   fs.writeFileSync(stampPath(cwd), `${JSON.stringify(stamp, null, 2)}\n`);
   return stamp;
@@ -65,7 +67,7 @@ function decide(cwd) {
   if (s.tree !== headTree(cwd)) {
     return { ok: false, reason: 'HEAD has changed since the last passing `npm run pr-check` (or the checked work is not committed yet).' };
   }
-  if (!s.live && !s.waived) {
+  if (!s.live && !s.waived && !s.live_not_needed) {
     return { ok: false, reason: 'the last pr-check ran with --no-live; the live cases must pass too (only the owner can waive them).' };
   }
   return { ok: true, reason: '' };
