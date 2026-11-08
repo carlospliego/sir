@@ -109,3 +109,12 @@ test('/sir:spec: interviews one question at a time, checks and reviews the spec,
   const review = String(fm.split(fs.readFileSync(path.join(ROOT, 'skills/review/SKILL.md'), 'utf8')).data['allowed-tools']).split(/,\s*(?![^()]*\))/).map((t) => t.trim());
   assert.deepEqual(review.filter((t) => !tools.includes(t)), [], 'its allowed-tools cover the review it runs');
 });
+
+test('a new repo gets its scaffold as the roadmap\'s first feature, not a hand-written brief', () => {
+  const spec = fs.readFileSync(path.join(ROOT, 'skills/spec/SKILL.md'), 'utf8');
+  assert.match(spec, /first feature `scaffold`/, '/sir:spec hands a codeless repo to the initiative with a scaffold phase');
+  assert.doesNotMatch(spec, /build a scaffold first \(a brief/i, 'no hand-written scaffold brief');
+  const plan = fs.readFileSync(path.join(ROOT, 'skills/plan/SKILL.md'), 'utf8');
+  const sec = plan.slice(plan.indexOf('## initiative <slug>'), plan.indexOf('## Guardrails'));
+  assert.match(sec, /phase 1 .*`scaffold`/i, 'the initiative proposes the scaffold as phase 1 when the repo has no code');
+});

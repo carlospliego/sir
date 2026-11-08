@@ -56,7 +56,7 @@ End with this shape, and start nothing:
 1. **Commit it yourself.** sir does not commit outside a build, and `/sir:build` will not start while tracked files have uncommitted changes.
 2. **UI with no designs yet:** design it, export the screens to `docs/design/` (a feature: `docs/design/<name>/`), add `Design:` lines to the requirements, then run `/sir:spec <path>` again to re-check.
 3. **Next command:**
-   - New project: `/sir:plan initiative <name>`, with source `<path>` and `docs/design/`. It writes the architecture, the roadmap and one brief per feature. If the repo has no code yet, build a scaffold first (a brief asking for a skeleton with working test, lint and build commands), then run `/sir:init` again so it picks them up.
+   - New project: `/sir:plan initiative <name>`, with source `<path>` and `docs/design/`. It writes the architecture, the roadmap and one brief per feature. If the repo has no code yet, say so: the initiative makes the roadmap's first feature `scaffold` (a skeleton with working test, lint and build commands), and after that build merges, run `/sir:init` again so it picks them up.
    - Feature: `/sir:build docs/features/<name>.md`. For risky code, run `/sir:plan feature <name>` first to approve the plan.
 
 ## Guardrails
