@@ -4,7 +4,7 @@
 
 ## The idea
 
-- **You decide *what* to build:** `/sir:spec` interviews you and writes the spec; 
+- **You decide *what* to build:** `/sir:spec` shapes the idea with you (approaches, a smaller first version), interviews you and writes the spec;
 - **sir decides *how*:** its own feature spec, plan, tasks, tests, verification, review, fixes and the PR.
 - **You hand off with a file and two commands:** `/sir:plan feature {name}` (you approve the plan), then `/sir:build {file}` (hands-off to a PR) ([Step 5](#step-5-build)). Then review and merge the PR ([Step 6](#step-6-after-each-build)).
 
@@ -24,8 +24,8 @@
 
 Adding to an existing project. If sir isn't set up in this repo yet, run `/sir:init` first ([Step 1](#step-1-repo-setup)).
 
-1. **Spec:** `/sir:spec {feature}` writes and reviews `docs/features/{feature}.md` ([Step 2](#step-2-spec)).
-2. **Plan:** `/sir:plan feature {feature}`, then approve the spec, plan and tasks ([Step 5](#step-5-build)).
+1. **Spec:** `/sir:spec {feature}` shapes, writes and reviews `docs/features/{feature}.md`, then offers to plan it ([Step 2](#step-2-spec)).
+2. **Plan:** say yes, and approve the feature spec, plan and tasks in the same session. If you said no, run `/sir:plan feature {feature}` later ([Step 5](#step-5-build)). **Commit.**
 3. **Build:** `/sir:build docs/features/{feature}.md` ([Step 5](#step-5-build)).
 4. **Review and merge** the PR ([Step 6](#step-6-after-each-build)).
 
@@ -71,17 +71,18 @@ Once per repo, for a [New Project](#new-project).
 **What it does:**
 
 1. **Reads first:** the repo, the other specs in `docs/`, `docs/design/`, any draft you pass, and for a feature the code it touches. It doesn't ask what it can read.
-2. **Interviews you, one question at a time** (up to 15, until every section is answered), each with a recommended answer: goal and how you'll know it worked, users and flows, requirements (it drafts them, you correct), edge cases and failure states, data, accounts and privacy, platforms and devices, decisions already made, non-goals, constraints, design, and finally "anything else?". Topics that don't apply get one line, not a question. "Use your recommendation" works; anything you don't know becomes an open question rather than an invented number.
-3. **Writes the spec**: `docs/{name}.md` for a new project, `docs/features/{name}.md` when the repo already has code. The sections:
+2. **Shapes the idea with you** (up to 3 questions, one at a time): restates it, challenges it (the right problem? a smaller first version? what to cut?), then proposes 2–3 approaches with trade-offs and a recommendation. Your pick goes under Decisions already made, the cuts under Non-goals. A draft that already settles the approach is confirmed in one question.
+3. **Interviews you, one question at a time** (up to 15, until every section is answered), each with a recommended answer: goal and how you'll know it worked, users and flows, requirements (it drafts them, you correct), edge cases and failure states, data, accounts and privacy, platforms and devices, decisions already made, non-goals, constraints, design, and finally "anything else?". Topics that don't apply get one line, not a question. "Use your recommendation" works; anything you don't know becomes an open question rather than an invented number.
+4. **Writes the spec**: `docs/{name}.md` for a new project, `docs/features/{name}.md` when the repo already has code. The sections:
    - **Goal**, **Users and main flows**;
    - **Requirements**, one `- R-n:` line each, observable so a test or check could fail without it (✗ "levels load fast", ✓ "a level loads in under 2 s on an iPhone 13"), with `Design: docs/design/{file}` where a screen shows it;
    - **Decisions already made**: the most valuable section; each one is a question the build won't need to ask;
    - **Non-goals**, **Constraints**, **Open questions**.
-4. **Checks it mechanically** with `sir spec check`: every section present, no leftover template text, every requirement numbered once and testable, every `Design:` file real. It also warns when the Goal has no measurable success criterion.
-5. **Gets an independent review** with `/sir:review spec`: separate specialist agents look for gaps, contradictions, untestable requirements, hidden assumptions, feasibility, scope creep and needless complexity, and separate validators confirm each finding. It applies each finding or rejects it with a reason, and asks you only about changes to behaviour, scope or architecture.
-6. **Asks you to approve**, then names the next command. It never commits; commit the spec yourself.
+5. **Checks it mechanically** with `sir spec check`: every section present, no leftover template text, every requirement numbered once and testable, every `Design:` file real. It also warns when the Goal has no measurable success criterion.
+6. **Gets an independent review** with `/sir:review spec`: separate specialist agents look for gaps, contradictions, untestable requirements, hidden assumptions, feasibility, scope creep and needless complexity, and separate validators confirm each finding. It applies each finding or rejects it with a reason, and asks you only about changes to behaviour, scope or architecture.
+7. **Asks you to approve.** For a feature it then offers to run `/sir:plan feature {name}` right away (recommended), so one session ends with an agreed spec *and* plan; a feature never goes to `/sir:build` unplanned. For a new project it names `/sir:plan initiative`. It never commits; commit the spec yourself.
 
-**Have a draft already?** Brainstorm in Claude Desktop if you like, save the draft anywhere in the repo, and run `/sir:spec {path}`. It keeps what the draft answers and asks only about the gaps.
+**Have a draft already?** Save the draft anywhere in the repo, and run `/sir:spec {path}`. It keeps what the draft answers and asks only about the gaps.
 
 ---
 
