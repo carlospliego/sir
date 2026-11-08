@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 0/100** · open 14 · partial 0 · fixed 0 · weighted debt 29 of 29
+**Score: 0/100** · open 14 · partial 0 · fixed 0 · weighted debt 30 of 30
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -16,7 +16,9 @@ Ordered for the goal (a spec in, a working feature out): fix the input, make the
 3. **G7: a verifier that drives the running product** (Playwright, CLI or HTTP), if the measurement shows misses that reading code can't catch.
 4. **G12: refuse a hands-off build without sir's hooks.** Built on `feat/build-hook-check`; it counts as fixed once merged.
 
-Later: G4, G6, G8 (they make sir easier to use, not more likely to ship a working feature); G9–G11, G13, G14 (or record a decision in docs/architecture.md).
+5. **G11: parallel tasks in `/sir:build`, opt-in.** Planned in `work/briefs/parallel-build.md`; next is `/sir:plan feature parallel-build`.
+
+Later: G4, G6, G8 (they make sir easier to use, not more likely to ship a working feature); G9, G10, G13, G14 (or record a decision in docs/architecture.md).
 
 ## Where sir fits
 sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: spec → plan → tasks), methodology plugins (superpowers, Compound Engineering: worktrees, TDD, review, a branch that ends in a PR), and Anthropic's long-running-harness pattern (a contract for "done", a separate skeptical evaluator, state in files, resume). Its real difference is enforcement: deterministic CLIs, a fail-closed policy gate, receipts, and a rule that every prose guardrail has a mechanical check. Most of the field (superpowers, BMAD, GSD, memory banks) is prompts plus a bootstrap hook. On mechanical rigor sir is ahead of nearly everything; the gaps are about whether that machinery is producing signal, and whether anyone has measured that it beats plain Claude Code.
@@ -34,7 +36,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G8 | Specs drift after merge: nothing checks `docs/features/*.md` still matches the code | medium | open | A `sir spec drift` check (or review profile) flags a requirement the code no longer meets, with a test |
 | G9 | All review comes from one model family | low | open | An optional second-model reviewer is supported and documented, with an eval comparing findings |
 | G10 | No threat model for hands-off runs: prompt injection, network egress, sandboxing | medium | open | docs/ has a threat model, `/sir:build` recommends or checks a sandbox, and the gate's limits are stated |
-| G11 | Tasks run one at a time; no parallel worktrees | low | open | Independent tasks in a build run in parallel worktrees with a deterministic merge, or docs/architecture.md records why not |
+| G11 | Tasks run one at a time: no parallel worktrees, and implementation runs on the main session's model | medium | open | With `build.parallel` > 1, independent tasks in a `/sir:build` run at once in their own worktrees on the routed implement model, are verified as today and integrated in dependency order; deterministic tests and a live parallel build case pass |
 | G12 | A hands-off run can start with sir's hooks not loaded | medium | open | `sir build start` refuses (or warns) when this session has no sir hook trace, with a test |
 | G13 | Claude Code only, while others ship to many harnesses and AGENTS.md is a standard | low | open | docs/architecture.md records the decision, or the core CLI and skills run on a second harness |
 | G14 | No skill that diagnoses a failed or expensive run from its traces | low | open | A `/sir:diagnose` (or metrics mode) explains one real failed run from `.sir/runs` |
@@ -115,10 +117,10 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Done when:** the doc exists and a test checks the warning.
 
 ### G11 — Tasks run one at a time
-**Evidence:** 5.0.0 removed multi-task `/sir:do`; `/sir:build` is sequential. The field uses parallel worktrees and agent teams; the open problem is merging.
-**Fix:** decide in docs/architecture.md; if yes, run tasks with no dependency between them in parallel worktrees and integrate in dependency order.
-**Done when:** decided and recorded, or built with an e2e case.
-
+**Severity:** raised from low to medium (2026-11-08). The 5.0.0 removal of multi-task `/sir:do` rested on "adds surface nobody uses" (`work/specs/hands-off-prereqs/spec.md:13`), but the owner's projects ran 3–4 tasks at once and a session offered to keep doing so off the supported path.
+**Evidence:** `/sir:build` is sequential; a one-task build took 19 min in the bench smoke run. The parallel path also put implementation on the routed `implement` tier (a cheaper model); now `/sir:do` implements on the main session's model. Sequential still gives real benefits for dependent tasks: no merge step (`sir build integrate` fast-forwards), one verified path, the session that surveyed also implements.
+**Fix:** `work/briefs/parallel-build.md` (branch `feat/parallel-plan`): opt-in `build.parallel`, batches of ready tasks with no overlapping files, a restored `sir:implementer` confined to its worktree, verification unchanged, cherry-pick integration with a requeue-then-stop fallback on conflict, subagents counted in the budget (with G3).
+**Done when:** with `build.parallel` > 1, independent tasks in a `/sir:build` run at once on the routed implement model, are verified as today and integrated in dependency order; the deterministic tests and a live parallel build case pass.
 ### G12 — A hands-off run can start without sir's hooks
 **Evidence:** `/reload-plugins` reported 0 hooks in a session where sir was expected. `/sir:build` without the gate, done-gate and return validator runs unguarded.
 **Fix:** failing test: `sir build start` refuses or warns when the current session has no `session-start` trace from sir's hook.
@@ -177,4 +179,5 @@ Eval baseline: updated 2026-10-18 (21 days ago), 18 cases, at least 1 run(s) eac
 | Date | Score | Open | Partial | Fixed | Note |
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
+| 2026-11-08 | 0 | 14 | 0 | 0 | G11 raised to medium: the parallel path was in use; plan in work/briefs/parallel-build.md |
 <!-- gaps:history:end -->
