@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- The PR gate (`scripts/pr-gate.js`) judged a PR by where Claude's shell was before the command ran, not by the branch the PR opens. So `cd <checked worktree> && gh pr create` was blocked, and two kinds of PR could get through after a pr-check in a different checkout: `gh pr create --head <unchecked branch>` and `cd <unchecked worktree> && gh pr create`. It now compares the stamp with the PR's head: the `--head` branch (local or origin, `owner:branch` accepted), otherwise HEAD where `gh pr create` runs after any `cd` in the same command. A `cd` into a variable or a missing directory, or an unknown `--head` branch, is blocked. Quoted text such as a PR body is never read as a command. `test/pr-gate.test.js` covers each case.
+
 ## [5.2.0] — 2026-11-08
 
 ### Changed
