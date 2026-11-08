@@ -16,7 +16,9 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     const root = rootOf(flags);
     const answers = readInput(flags) || {};
     const res = init.apply(root, detect.detect(root), answers);
-    out({ root, created: res.created, updated: res.updated, kept: res.kept, config: res.config });
+    const cc = require('../../lib/ccversion');
+    const version = cc.message(cc.check());
+    out({ root, created: res.created, updated: res.updated, kept: res.kept, config: res.config, ...(version ? { warnings: [version] } : {}) });
   });
 
   cmd('init verify', 'On-disk check of every init artifact (exit 1 if any missing)', (args, flags) => {
