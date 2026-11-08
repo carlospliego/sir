@@ -224,6 +224,9 @@ test('the implementer agent is back: tools, return schema, model routing, return
   assert.match(md, /^tools: Read, Grep, Glob, Bash, Edit, Write$/m);
   assert.doesNotMatch(md, /^isolation:/m, 'the orchestrator creates the worktree at the build-branch tip');
   assert.match(md, /absolute path/i);
+  // A live run wrote files with `cd $W; printf … > src/x.js`: the gate cannot resolve the target and denies it.
+  assert.match(md, /with the Write and Edit tools/);
+  assert.match(md, /never put a path in a shell variable/i);
   const models = require('../lib/models');
   assert.equal(models.route({ models: { implement: 'opus', check: 'sonnet' } }).agents['sir:implementer'], 'opus');
   const ok = { id: 'P-001', status: 'implemented', files_changed: ['src/a.js'], summary: 'did it', blocked_reason: null, decisions: [] };
