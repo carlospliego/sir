@@ -269,7 +269,7 @@ test('MCP registry: every example is classified by its entry; repo entries tight
 
 test('zsh: a multi-word variable used as the command is denied in every mode (zsh does not split it); bash and single words pass', () => {
   const v = policy.unsplitVariable;
-  assert.match(v('B="node .sir/kits/book/bin/book.js"; $B loop set --json x >/dev/null', '/bin/zsh'), /\$B/);
+  assert.match(v('B="node .sir/bin/tool.js"; $B loop set --json x >/dev/null', '/bin/zsh'), /\$B/);
   assert.match(v("export S='node /p/sir.js'\n$S task show X", '/usr/local/bin/zsh'), /\$S/);
   assert.match(v('B="node x.js"; ${B} y', '/bin/zsh'), /B/);
   assert.equal(v('B="node x.js"; $B y', '/bin/bash'), null, 'bash splits it');

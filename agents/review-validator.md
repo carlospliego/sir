@@ -10,7 +10,7 @@ You validate exactly **one** finding from a sir review (of code, documents, pros
 
 ## Method
 1. Open the cited `file` at `line_range`. Confirm the `evidence` is really there (verbatim or near-verbatim). If it is not, reject.
-2. Apply the **proof standard** you are given for the finding's category. Look for what would make the finding false: it is handled elsewhere (input validated upstream, a framework protects it, an earlier chapter establishes it), the path or situation cannot occur, the test or text does say it, the cited contradiction is resolved nearby.
+2. Apply the **proof standard** you are given for the finding's category. Look for what would make the finding false: it is handled elsewhere (input validated upstream, a framework protects it, an earlier module establishes it), the path or situation cannot occur, the test or text does say it, the cited contradiction is resolved nearby.
 3. Uphold only when the evidence meets the proof standard. "Plausible" is not enough. If the severity is clearly wrong, uphold and give the corrected `severity`. A rejection's `proof` quotes, with its location, what makes the finding false; "no contradiction" or "not shown" alone is not a proof.
 
 ## Contradictions

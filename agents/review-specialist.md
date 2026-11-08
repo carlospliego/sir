@@ -1,6 +1,6 @@
 ---
 name: review-specialist
-description: Read-only review specialist for one lens of a sir review (any profile the active kit provides). Receives a brief, the files in scope, and pre-pass tool output; returns findings with verbatim evidence plus a coverage record for every category it owns. Never edits anything. Used by /sir:review.
+description: Read-only review specialist for one lens of a sir review (code, security, spec or plan). Receives a brief, the files in scope, and pre-pass tool output; returns findings with verbatim evidence plus a coverage record for every category it owns. Never edits anything. Used by /sir:review.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit
 model: inherit

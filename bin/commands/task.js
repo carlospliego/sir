@@ -151,7 +151,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const ctx = ctxOf(flags);
     const entries = work.list(ctx);
     if (!entries.some((e) => e.id === args[0])) throw new Error(`${args[0]} is not in todo.md`);
-    // A task cannot start before its dependencies are done (e.g. chapter N+1 before chapter N passed its gate).
+    // A task cannot start before its dependencies are done (e.g. an API task before the schema task it builds on).
     const t = work.load(ctx, args[0]);
     const done = new Set(entries.filter((e) => e.done).map((e) => e.id));
     const unmet = t.parsed ? t.parsed.depends_on.filter((d) => !done.has(d)) : [];
