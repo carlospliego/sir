@@ -147,7 +147,9 @@ function repoEvidence(repo) {
     const m = require(path.join(ROOT, 'lib', 'metrics.js')).compute(repo).metrics;
     e.tasks_shipped = m.tasks_shipped;
     e.repeat_incident_rate = m.repeat_incident_rate;
-    e.tokens_per_accepted_change = m.tokens_per_accepted_change;
+    e.usd_per_accepted_change = m.usd_per_accepted_change;
+    e.accepted_changes = m.accepted_changes;
+    e.accepted_changes_priced = m.accepted_changes_priced;
   } catch (err) {
     e.metrics_error = String(err.message || err).split('\n')[0];
   }
@@ -196,13 +198,19 @@ function resolveRepos(f) {
   return [ROOT, ...extra.filter((r) => r !== ROOT)];
 }
 
+// USD per accepted change over the receipts priced per task (5.3.0+), with how many of the accepted ones that is.
+function usdCell(r) {
+  if (!Number.isFinite(r.usd_per_accepted_change)) return r.accepted_changes ? `— (0 of ${r.accepted_changes} priced)` : '—';
+  return `$${r.usd_per_accepted_change.toFixed(2)} (${r.accepted_changes_priced} of ${r.accepted_changes} priced)`;
+}
+
 function evidenceMarkdown(ev, date) {
   const fmt = (v) => (v === null || v === undefined ? '—' : typeof v === 'number' && !Number.isInteger(v) ? v.toFixed(2) : String(v));
   const lines = [`Measured ${date} by \`node scripts/gaps.js evidence\`. Repos: this one plus those the user chose to include.`, '',
-    '| Repo | Tasks with verdicts | Verdicts | Non-PASS | Refuted | Re-verified tasks | Retro runs | Repeat incident rate | Tokens / accepted change |',
+    '| Repo | Tasks with verdicts | Verdicts | Non-PASS | Refuted | Re-verified tasks | Retro runs | Repeat incident rate | USD / accepted change |',
     '|---|---|---|---|---|---|---|---|---|'];
   for (const r of ev.repos) {
-    lines.push(`| ${r.repo} | ${r.tasks} | ${r.verdicts} | ${r.non_pass} | ${r.refuted} | ${r.reverified_tasks} | ${r.retro_runs} | ${fmt(r.repeat_incident_rate)} | ${fmt(r.tokens_per_accepted_change)} |`);
+    lines.push(`| ${r.repo} | ${r.tasks} | ${r.verdicts} | ${r.non_pass} | ${r.refuted} | ${r.reverified_tasks} | ${r.retro_runs} | ${fmt(r.repeat_incident_rate)} | ${usdCell(r)} |`);
   }
   if (ev.evals) {
     const e = ev.evals;

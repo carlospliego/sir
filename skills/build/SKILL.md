@@ -54,7 +54,7 @@ Tasks: <id> ✓ integrated · …
 Review: <review.run_id>, <review.upheld> upheld   Fixed: <fixed.fixed | none>
 Filed: <fixed.filed | none>
 Assumptions: <assumptions.count> in <assumptions.file>
-Budget: <used.tool_calls> tool calls, <used.tokens> tokens (<used.subagent_tokens> in subagents)
+Budget: $<used.usd> · <used.tool_calls> tool calls · <used.tokens> tokens (<used.subagent_tokens> in subagents)
 ```
 On a stop, add what to do about it and that `/sir:build <slug>` resumes. Never report `done` unless `sir build status` said `done`.
 

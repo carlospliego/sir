@@ -27,7 +27,7 @@ test('metrics on a synthetic history with known answers; every speed metric has 
   state('DEMO-002', new Date(now - 6 * 3600e3).toISOString());
   for (const [id, calls] of [['DEMO-001', 10], ['DEMO-002', 30]]) {
     fs.mkdirSync(path.join(runs, 'receipts'), { recursive: true });
-    fs.writeFileSync(path.join(runs, 'receipts', `${id}.json`), JSON.stringify({ task_id: id, created: new Date(now).toISOString(), status: 'verified', retries: 0, cost: { tool_calls: calls, actual_tokens: calls * 1000 } }));
+    fs.writeFileSync(path.join(runs, 'receipts', `${id}.json`), JSON.stringify({ task_id: id, created: new Date(now).toISOString(), status: 'verified', retries: 0, cost: { tool_calls: calls, actual_tokens: calls * 1000, usd: calls / 10 } }));
   }
   // reviews: 3 upheld (2 same category) + 1 rejected
   const rv = (id, up, rej) => { const d = path.join(runs, 'review/security', id); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'upheld.jsonl'), up.map((x) => JSON.stringify(x)).join('\n') + (up.length ? '\n' : '')); fs.writeFileSync(path.join(d, 'rejected-by-validator.jsonl'), rej.map((x) => JSON.stringify(x)).join('\n') + (rej.length ? '\n' : '')); };
@@ -60,6 +60,8 @@ test('metrics on a synthetic history with known answers; every speed metric has 
   assert.equal(m.accepted_changes, 2);
   assert.equal(m.tool_calls_per_accepted_change, 20);
   assert.equal(m.tokens_per_accepted_change, 20000);
+  assert.equal(m.usd_per_accepted_change, 2);
+  assert.equal(m.accepted_changes_priced, 2);
   assert.equal(m.spec_to_plan_hours_median, 3);
   assert.equal(m.review_validation_precision, 0.75);
   assert.equal(m.repeat_incident_rate, 0.5);
