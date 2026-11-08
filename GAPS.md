@@ -16,7 +16,7 @@ Ordered for the goal (a spec in, a working feature out): fix the input, make the
 3. **G12: refuse a hands-off build without sir's hooks.** An hour or two; a `/sir:build` without the gate runs unguarded. First step: a failing test on `sir build start`.
 4. **G2 (with G3): sir vs plain Claude Code.** After 1–3, so it measures the fixes. Reuse G7's hidden acceptance tests as the yardstick, and fix the cost metric (G3) so the comparison has real dollars. First step: pick 3 spec-to-feature cases with hidden tests.
 
-Later: G4, G6, G8 (they make sir easier to use, not more likely to ship a working feature); G9–G11, G13, G14 (or record a decision in SPEC).
+Later: G4, G6, G8 (they make sir easier to use, not more likely to ship a working feature); G9–G11, G13, G14 (or record a decision in docs/architecture.md).
 
 ## Where sir fits
 sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: spec → plan → tasks), methodology plugins (superpowers, Compound Engineering: worktrees, TDD, review, a branch that ends in a PR), and Anthropic's long-running-harness pattern (a contract for "done", a separate skeptical evaluator, state in files, resume). Its real difference is enforcement: deterministic CLIs, a fail-closed policy gate, receipts, and a rule that every prose guardrail has a mechanical check. Most of the field (superpowers, BMAD, GSD, memory banks) is prompts plus a bootstrap hook. On mechanical rigor sir is ahead of nearly everything; the gaps are about whether that machinery is producing signal, and whether anyone has measured that it beats plain Claude Code.
@@ -29,14 +29,14 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | open | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
 | G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | open | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
 | G5 | `/sir:spec` interviews but doesn't brainstorm or end with an agreed plan; its hand-off contradicts PDLC.md | high | open | `/sir:spec` has a shape step (challenge, 2–3 approaches, a pick) and its hand-off always leads to `/sir:plan feature`; a contract test checks both |
-| G6 | Ceremony isn't sized to the change: two specs per feature, no documented quick path | medium | open | PDLC.md documents a small-change path, and the product spec and feature spec are merged or the duplication is justified in SPEC |
+| G6 | Ceremony isn't sized to the change: two specs per feature, no documented quick path | medium | open | PDLC.md documents a small-change path, and the product spec and feature spec are merged or the duplication is justified in docs/architecture.md |
 | G7 | No user-level evaluator: verifiers read code and run unit checks, never use the running product | high | open | A verifier mode runs the app (Playwright, CLI or HTTP) against each requirement, and an eval shows it catching a bug that unit checks miss |
 | G8 | Specs drift after merge: nothing checks `docs/features/*.md` still matches the code | medium | open | A `sir spec drift` check (or review profile) flags a requirement the code no longer meets, with a test |
 | G9 | All review comes from one model family | low | open | An optional second-model reviewer is supported and documented, with an eval comparing findings |
 | G10 | No threat model for hands-off runs: prompt injection, network egress, sandboxing | medium | open | docs/ has a threat model, `/sir:build` recommends or checks a sandbox, and the gate's limits are stated |
-| G11 | Tasks run one at a time; no parallel worktrees | low | open | Independent tasks in a build run in parallel worktrees with a deterministic merge, or SPEC records why not |
+| G11 | Tasks run one at a time; no parallel worktrees | low | open | Independent tasks in a build run in parallel worktrees with a deterministic merge, or docs/architecture.md records why not |
 | G12 | A hands-off run can start with sir's hooks not loaded | medium | open | `sir build start` refuses (or warns) when this session has no sir hook trace, with a test |
-| G13 | Claude Code only, while others ship to many harnesses and AGENTS.md is a standard | low | open | SPEC records the decision, or the core CLI and skills run on a second harness |
+| G13 | Claude Code only, while others ship to many harnesses and AGENTS.md is a standard | low | open | docs/architecture.md records the decision, or the core CLI and skills run on a second harness |
 | G14 | No skill that diagnoses a failed or expensive run from its traces | low | open | A `/sir:diagnose` (or metrics mode) explains one real failed run from `.sir/runs` |
 
 ## Plan
@@ -85,7 +85,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Fix:**
 1. PDLC.md: a "Small change" path (`/sir:task add` → `/sir:do` → `/sir:ship`).
 2. Decide whether `/sir:plan feature` can take the product spec as its spec, skipping the second one.
-**Done when:** the quick path is documented and the two-spec question is decided in SPEC.
+**Done when:** the quick path is documented and the two-spec question is decided in docs/architecture.md.
 
 ### G7 — No user-level evaluator
 **Evidence:** `agents/ac-verifier.md` reads files and runs commands; nothing drives the running product. Anthropic's long-running harness work found unit tests and curl misled the agent, and browser automation (Playwright) fixed much of it; its evaluator used the app against hard thresholds.
@@ -115,7 +115,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 
 ### G11 — Tasks run one at a time
 **Evidence:** 5.0.0 removed multi-task `/sir:do`; `/sir:build` is sequential. The field uses parallel worktrees and agent teams; the open problem is merging.
-**Fix:** decide in SPEC; if yes, run tasks with no dependency between them in parallel worktrees and integrate in dependency order.
+**Fix:** decide in docs/architecture.md; if yes, run tasks with no dependency between them in parallel worktrees and integrate in dependency order.
 **Done when:** decided and recorded, or built with an e2e case.
 
 ### G12 — A hands-off run can start without sir's hooks
@@ -125,7 +125,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 
 ### G13 — Claude Code only
 **Evidence:** superpowers ships to about 16 harnesses; AGENTS.md is now a Linux Foundation standard. sir depends on Claude Code hooks, EnterWorktree and the plugin system.
-**Fix:** record the decision in SPEC (likely: stay Claude-only; the CLI is already portable).
+**Fix:** record the decision in docs/architecture.md (likely: stay Claude-only; the CLI is already portable).
 **Done when:** recorded.
 
 ### G14 — No skill that diagnoses a run
