@@ -19,6 +19,8 @@ Or for one session from a checkout: `claude --plugin-dir /path/to/sir`. Then, in
 
 ## The loop
 
+**New to sir?** [PDLC.md](PDLC.md) walks through a whole project or feature, from spec to merged PR: which command to run at each step, and what you hand off.
+
 | Step | Skill | What it does |
 |---|---|---|
 | Set up | `/sir:init` | Detect the stack, confirm checks, scaffold `.sir/` (config, policy, lessons) and `work/` (todo index, task contracts). Idempotent. |
