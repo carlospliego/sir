@@ -37,7 +37,7 @@ Adding to an existing project. If sir isn't set up in this repo yet, run `/sir:i
 2. **The repo copy is the source of truth.** Change the spec in the repo (or with `/sir:spec {path}`) and commit; don't keep a second version elsewhere.
 3. **Commit before you build.** `/sir:spec` never commits, and `/sir:build` refuses to start while tracked files outside `.sir/` and `work/` have uncommitted changes.
 4. **Names are lowercase-kebab** (`my-game`, `level-select`). The file you build from names the build: its branch (`build/{name}`) and its folder (`work/specs/{name}/`).
-5. **You type `/sir:build` yourself.** Claude can't start it, because it pushes and opens a PR.
+5. **You type `/sir:build` yourself.** Claude can't start it, because it pushes and opens a PR. Turn on the OS sandbox first (`sir policy suggest-settings --write`): nobody is watching a build, and sir's gate is not a boundary on its own ([threat model](docs/threat-model.md)).
 6. **One build = one PR.** Size each [feature spec](#step-2-spec) or roadmap feature to a PR you would actually review.
 
 ---
