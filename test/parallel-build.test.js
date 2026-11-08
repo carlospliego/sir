@@ -1,0 +1,297 @@
+'use strict';
+// Parallel tasks in /sir:build (GAPS.md G11, work/briefs/parallel-build.md): build.parallel, batch selection in
+// `sir build status`, cherry-pick integration with requeue, the implementer agent and its confinement, and the
+// budget counting subagent transcripts.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { initRepo, cli, git, tmpdir } = require('./helpers');
+
+const SPEC = `# Par — spec
+
+## User stories
+### US-1 — Four things
+As a caller, I want four things, so that all work.
+
+Acceptance criteria:
+- AC-1.1: a() returns 1
+- AC-1.2: b() returns 2
+- AC-1.3: c() returns 3
+- AC-1.4: d() returns 4
+`;
+const T = (id, title, inputs, depends_on = []) => ({ id, title, goal: `${title} to the module.`, story_refs: ['US-1'], covers: [`AC-1.${id.slice(-1)}`], acceptance_criteria: [`${title} works: returns ${id.slice(-1)}`], depends_on, complexity: 'S', inputs });
+const TASKS = {
+  feature: 'par', spec: 'spec.md', tasks: [
+    T('T-01', 'Add a', '`src/a.js`'),
+    T('T-02', 'Add b', '`src/b.js`'),
+    T('T-03', 'Add c', 'Edit `src/a.js` next to a()'),
+    T('T-04', 'Add d', '`src/d.js`', ['T-01', 'T-02']),
+  ],
+};
+
+function jsonFile(obj) {
+  const f = path.join(tmpdir('par-input-'), 'in.json');
+  fs.writeFileSync(f, JSON.stringify(obj));
+  return f;
+}
+
+function setup({ parallel = null, checks = null } = {}) {
+  const dir = initRepo({ 'src/a.js': 'exports.a = 1;\n', 'src/b.js': 'exports.b = 2;\n' });
+  const cfg = path.join(dir, '.sir/config.yaml');
+  let extra = '';
+  if (parallel !== null) extra += `build:\n  parallel: ${parallel}\n`;
+  if (checks) fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace('  test: null\n', `  test: ${JSON.stringify(checks.test)}\n`));
+  if (extra || checks) { fs.appendFileSync(cfg, extra); git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'config'); }
+  fs.mkdirSync(path.join(dir, 'work/briefs'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'work/briefs/par.md'), '# Par\n');
+  assert.equal(cli(dir, ['build', 'start', 'par', '--brief', 'work/briefs/par.md']).code, 0);
+  assert.equal(cli(dir, ['plan', 'new', 'feature', 'par']).code, 0);
+  const d = path.join(dir, 'work/specs/par');
+  fs.writeFileSync(path.join(d, 'spec.md'), SPEC);
+  assert.equal(cli(dir, ['plan', 'approve', 'par', 'spec']).code, 0);
+  fs.writeFileSync(path.join(d, 'plan.md'), '# Par — plan\n\nFour functions.\n');
+  assert.equal(cli(dir, ['plan', 'approve', 'par', 'plan']).code, 0);
+  fs.writeFileSync(path.join(d, 'tasks.json'), JSON.stringify(TASKS, null, 2));
+  const imp = cli(dir, ['plan', 'import', 'par']);
+  assert.equal(imp.code, 0, imp.stdout);
+  return dir;
+}
+
+const status = (dir) => cli(dir, ['build', 'status', 'par']).json;
+const readState = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/build/par/state.json'), 'utf8'));
+const ids = (s) => (s.batch || []).map((t) => t.id);
+
+// A task commit on its own worktree branch cut from `from`, recorded the way `sir task commit` does.
+function taskCommit(dir, id, files, { from = 'build/par' } = {}) {
+  const wt = path.join(dir, '.claude/worktrees', id.toLowerCase());
+  git(dir, 'worktree', 'add', '-q', wt, '-b', `worktree-${id.toLowerCase()}`, from);
+  for (const [f, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(wt, f)), { recursive: true });
+    fs.writeFileSync(path.join(wt, f), content);
+    git(wt, 'add', f);
+  }
+  git(wt, 'commit', '-q', '-m', `${id}: change`);
+  const sha = git(wt, 'rev-parse', 'HEAD');
+  cli(dir, ['task', 'state', id, '--json', jsonFile({ step: 'done', worktree: wt, branch: `worktree-${id.toLowerCase()}`, commit: sha, base_commit: git(dir, 'rev-parse', from) })]);
+  return { wt, sha };
+}
+
+// ------------------------------------------------------------------ config
+
+test('config: build.parallel defaults to 1 and accepts 1 to 4', () => {
+  const dir = initRepo({});
+  assert.equal(cli(dir, ['config', 'get', 'build.parallel']).json.value, 1);
+  const cfg = path.join(dir, '.sir/config.yaml');
+  const base = fs.readFileSync(cfg, 'utf8');
+  for (const ok of [1, 4]) { fs.writeFileSync(cfg, `${base}build:\n  parallel: ${ok}\n`); assert.equal(cli(dir, ['config', 'validate']).code, 0, String(ok)); }
+  for (const bad of ['0', '5', 'two', '1.5']) { fs.writeFileSync(cfg, `${base}build:\n  parallel: ${bad}\n`); assert.notEqual(cli(dir, ['config', 'validate']).code, 0, bad); }
+});
+
+// ------------------------------------------------------------------ batch selection
+
+test('batch: build.parallel 1 gives exactly today\'s order, one task at a time', () => {
+  const dir = setup();
+  const s = status(dir);
+  assert.equal(s.next, 'do');
+  assert.equal(s.parallel, 1);
+  assert.deepEqual(ids(s), [s.detail]);
+  assert.equal(s.detail, s.tasks[0].id, 'the first task in dependency order');
+});
+
+test('batch: only ready tasks, never two that touch the same file, at most build.parallel', () => {
+  const dir = setup({ parallel: 3 });
+  const s = status(dir);
+  const [a, b, c, d] = s.tasks.map((t) => t.id);
+  assert.deepEqual(ids(s), [a, b], 'c shares src/a.js with a; d waits on a and b');
+  assert.equal(s.detail, a, 'detail is the first of the batch');
+  assert.deepEqual(s.batch[0].files, ['src/a.js'], 'files come from the contract Inputs, without the spec and plan under work/');
+  // The survey's files join the contract's: b's survey names src/a.js too, so it now waits.
+  cli(dir, ['task', 'state', b, '--json', jsonFile({ files: ['src/b.js', 'src/a.js'] })]);
+  assert.deepEqual(ids(status(dir)), [a]);
+  cli(dir, ['task', 'state', b, '--json', jsonFile({ files: ['src/b.js'] })]);
+  // Once a and b are integrated, c and d run together.
+  for (const [id, f] of [[a, 'src/a.js'], [b, 'src/b.js']]) {
+    taskCommit(dir, id, { [f]: `// ${id}\n` });
+    assert.equal(cli(dir, ['build', 'integrate', 'par', id]).code, 0);
+  }
+  assert.deepEqual(ids(status(dir)), [c, d]);
+});
+
+test('selectBatch: the cap, dependencies, directory overlap, unknown files, and a requeued task alone', () => {
+  const { selectBatch } = require('../lib/build');
+  const t = (id, files, depends_on = []) => ({ id, files, depends_on, integrated: false });
+  const five = ['a', 'b', 'c', 'd', 'e'].map((x) => t(x, [`src/${x}.js`]));
+  assert.deepEqual(selectBatch(five, { parallel: 4 }).map((x) => x.id), ['a', 'b', 'c', 'd']);
+  assert.deepEqual(selectBatch(five, { parallel: 1 }).map((x) => x.id), ['a']);
+  assert.deepEqual(selectBatch([t('a', ['src/lib/']), t('b', ['src/lib/x.js']), t('c', ['src/libx.js'])], { parallel: 4 }).map((x) => x.id), ['a', 'c'], 'a directory overlaps the files under it, not a sibling with the same prefix');
+  assert.deepEqual(selectBatch([t('a', []), t('b', [])], { parallel: 4 }).map((x) => x.id), ['a', 'b'], 'no known files: integration catches a clash');
+  assert.deepEqual(selectBatch([t('a', ['x']), t('b', ['y'], ['a'])], { parallel: 4 }).map((x) => x.id), ['a'], 'a dependent waits');
+  assert.deepEqual(selectBatch([t('a', ['x']), t('b', ['y'])], { parallel: 4, requeue: { b: 1 } }).map((x) => x.id), ['b'], 'a requeued task runs alone, first');
+  assert.deepEqual(selectBatch([], { parallel: 4 }), []);
+});
+
+// ------------------------------------------------------------------ integration
+
+test('integrate: a commit that cannot fast-forward is cherry-picked, then the checks run on the build branch', () => {
+  const dir = setup({ parallel: 2, checks: { test: 'test -f src/a.js && test -f src/b.js' } });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  const tb = taskCommit(dir, b, { 'src/b.js': 'exports.b = 20;\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).json.mode, 'fast-forward');
+  const r = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.mode, 'cherry-pick');
+  assert.notEqual(r.json.head, tb.sha);
+  assert.equal(git(dir, 'log', '-1', '--format=%s'), `${b}: change`, 'the task message is kept');
+  assert.equal(git(dir, 'rev-list', '--merges', '--count', 'HEAD'), '0', 'never a merge commit');
+  assert.equal(fs.readFileSync(path.join(dir, 'src/a.js'), 'utf8'), 'exports.a = 10;\n');
+  const s = status(dir);
+  assert.ok(s.tasks.find((t) => t.id === b).integrated, 'a cherry-picked task counts as integrated');
+  assert.deepEqual(readState(dir).integrated, [a, b]);
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.already, true, 'idempotent after a pick');
+});
+
+test('integrate: a conflicting pick is aborted and requeued; the task then runs alone; a second failure stops the build', () => {
+  const dir = setup({ parallel: 2 });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  const tb = taskCommit(dir, b, { 'src/a.js': 'exports.a = 99;\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).code, 0);
+  const head = git(dir, 'rev-parse', 'HEAD');
+  const r = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.equal(r.json.requeued, true);
+  assert.match(r.json.reason, /conflict/i);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head, 'the branch is restored');
+  assert.ok(!fs.existsSync(path.join(dir, '.git/CHERRY_PICK_HEAD')), 'no pick left in progress');
+  assert.equal(git(dir, 'diff', '--name-only', 'HEAD', '--', 'src'), '', 'no half-applied change');
+  assert.ok(!fs.existsSync(tb.wt), 'the old worktree is removed so the rerun starts from the new tip');
+  assert.match(git(dir, 'branch', '--list', `worktree-${b.toLowerCase()}-*`), /requeue-1/, 'its commit is kept on a renamed branch');
+  const rs = cli(dir, ['task', 'state', b]).json;
+  assert.equal(rs.commit, null);
+  assert.equal(rs.worktree, null);
+  const s = status(dir);
+  assert.equal(s.next, 'do');
+  assert.equal(s.detail, b, 'the requeued task comes first');
+  assert.deepEqual(ids(s), [b], 'and runs alone');
+  // Its rerun conflicts again (simulated): the build stops with the reason.
+  taskCommit(dir, b, { 'src/a.js': 'exports.a = 98;\n' }, { from: tb.sha });
+  const again = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(again.code, 1);
+  assert.equal(again.json.requeued, false);
+  const st = status(dir);
+  assert.equal(st.next, 'stopped');
+  assert.match(st.detail, new RegExp(`${b}.*twice`));
+});
+
+test('integrate: checks failing after a pick restore the branch and requeue the task', () => {
+  const dir = setup({ parallel: 2, checks: { test: 'test ! -f src/bad.js' } });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  taskCommit(dir, b, { 'src/bad.js': 'x\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).code, 0);
+  const head = git(dir, 'rev-parse', 'HEAD');
+  const r = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.equal(r.json.requeued, true);
+  assert.match(r.json.reason, /checks failed.*test/);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+  assert.ok(!fs.existsSync(path.join(dir, 'src/bad.js')));
+});
+
+test('integrate: sir state in the main checkout survives a requeue', () => {
+  const dir = setup({ parallel: 2 });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  taskCommit(dir, b, { 'src/a.js': 'exports.a = 99;\n' });
+  cli(dir, ['task', 'done', a]);
+  cli(dir, ['task', 'done', b]);
+  const todoBefore = fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8');
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).code, 0);
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.requeued, true);
+  const todo = fs.readFileSync(path.join(dir, 'work/todo.md'), 'utf8');
+  assert.match(todo, new RegExp(`\\[ \\][^\\n]*${b}`), 'the requeued task is reopened');
+  assert.match(todo, new RegExp(`\\[x\\][^\\n]*${a}`), 'other edits to the todo stay');
+  assert.notEqual(todo, todoBefore);
+});
+
+// ------------------------------------------------------------------ the implementer agent
+
+test('the implementer agent is back: tools, return schema, model routing, return validation', () => {
+  const root = path.join(__dirname, '..');
+  const md = fs.readFileSync(path.join(root, 'agents/implementer.md'), 'utf8');
+  assert.match(md, /^tools: Read, Grep, Glob, Bash, Edit, Write$/m);
+  assert.doesNotMatch(md, /^isolation:/m, 'the orchestrator creates the worktree at the build-branch tip');
+  assert.match(md, /absolute path/i);
+  const models = require('../lib/models');
+  assert.equal(models.route({ models: { implement: 'opus', check: 'sonnet' } }).agents['sir:implementer'], 'opus');
+  const ok = { id: 'P-001', status: 'implemented', files_changed: ['src/a.js'], summary: 'did it', blocked_reason: null, decisions: [] };
+  const dir = initRepo({});
+  assert.equal(cli(dir, ['return', 'check', 'implementer', '--json', JSON.stringify(ok)]).code, 0);
+  assert.notEqual(cli(dir, ['return', 'check', 'implementer', '--json', JSON.stringify({ ...ok, status: 'done' })]).code, 0);
+});
+
+test('the gate confines the implementer to a task worktree and denies commits, pushes, stashes and sir state', () => {
+  const policy = require('../lib/policy');
+  const dir = initRepo({ 'src/a.js': '' });
+  const wt = path.join(dir, '.claude/worktrees/p-001');
+  git(dir, 'worktree', 'add', '-q', wt, '-b', 'worktree-p-001');
+  const ev = (toolName, toolInput) => policy.evaluate({ toolName, toolInput, cwd: dir, sessionId: 's', agentType: 'sir:implementer' }).decision;
+  assert.equal(ev('Write', { file_path: path.join(wt, 'src/a.js'), content: 'x' }), 'none', 'its worktree');
+  assert.equal(ev('Edit', { file_path: path.join(wt, 'src/a.js'), old_string: 'a', new_string: 'b' }), 'none');
+  assert.equal(ev('Write', { file_path: path.join(dir, 'src/a.js'), content: 'x' }), 'deny', 'the main checkout');
+  assert.equal(ev('Write', { file_path: path.join(wt, '.sir/runs/x.json'), content: 'x' }), 'deny', 'sir state in the worktree');
+  assert.equal(ev('Write', { file_path: path.join(wt, 'work/todo.md'), content: 'x' }), 'deny', 'the work dir in the worktree');
+  assert.equal(ev('Write', { file_path: path.join(dir, '.claude/worktrees/x.js'), content: 'x' }), 'deny', 'the worktrees folder itself');
+  for (const c of ['commit -m x', 'push', 'stash', 'add -A']) assert.equal(ev('Bash', { command: `git -C ${wt} ${c}` }), 'deny', `git ${c}`);
+  assert.equal(ev('Bash', { command: `cd ${wt} && npm test > /tmp/sir-impl-out.txt` }), 'none', 'scratch output in the OS temp dir');
+  assert.equal(ev('Bash', { command: `git -C ${wt} diff` }), 'none', 'reads are fine');
+});
+
+// ------------------------------------------------------------------ budget
+
+test('budget: subagent transcripts are counted, the last total per agent', () => {
+  const dir = setup();
+  const started = readState(dir).started;
+  const at = (s) => new Date(Date.parse(started) + s * 1000).toISOString();
+  const rows = [
+    { ts: at(1), session: 's1', event: 'subagent_stop', agent_id: 'ag1', tokens: { total: 300 } },
+    { ts: at(2), session: 's1', event: 'subagent_stop', agent_id: 'ag2', tokens: { total: 400 } },
+    { ts: at(3), session: 's1', event: 'subagent_stop', agent_id: 'ag1', tokens: { total: 350 } },
+    { ts: at(4), session: 's1', event: 'stop', tokens: { total: 1000 } },
+  ];
+  fs.writeFileSync(path.join(dir, '.sir/runs/traces.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  const b = cli(dir, ['build', 'budget', 'par']).json;
+  assert.equal(b.used.tokens, 1750);
+  assert.equal(b.used.subagent_tokens, 750);
+});
+
+test('trace: a SubagentStop row carries the subagent transcript\'s tokens', () => {
+  const trace = require('../lib/trace');
+  const dir = initRepo({});
+  const tr = path.join(tmpdir('par-tr-'), 'agent.jsonl');
+  fs.writeFileSync(tr, [
+    { message: { id: 'm1', usage: { input_tokens: 10, output_tokens: 5 } } },
+    { message: { id: 'm1', usage: { input_tokens: 10, output_tokens: 5 } } },
+    { message: { id: 'm2', usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 3 } } },
+  ].map((r) => JSON.stringify(r)).join('\n'));
+  const rec = trace.span({ cwd: dir, session_id: 's', hook_event_name: 'SubagentStop', agent_id: 'ag', agent_type: 'sir:implementer', agent_transcript_path: tr });
+  assert.equal(rec.tokens.total, 20);
+});
+
+// ------------------------------------------------------------------ the skills
+
+test('/sir:do build mode has the batch steps; /sir:build hands it the batch', () => {
+  const root = path.join(__dirname, '..');
+  const doSkill = fs.readFileSync(path.join(root, 'skills/do/SKILL.md'), 'utf8');
+  const batch = doSkill.slice(doSkill.indexOf('### A batch'));
+  assert.ok(doSkill.includes('### A batch'), 'a batch section in build mode');
+  for (const re of [/sir task claim/, /sir:surveyor[^\n]*one message/i, /git worktree add[^\n]*build-branch tip|tip of `build\/<slug>`/i, /sir:implementer[^\n]*one message/i,
+    /sir checks run all --task <ID> --cwd <worktree>/, /verifiers[^\n]*one message[^\n]*refuters|refuters[^\n]*one message/i, /repair_cap/, /sir task commit/, /sir build integrate/, /dependency order/i, /requeued/]) {
+    assert.match(batch, re, String(re));
+  }
+  const buildSkill = fs.readFileSync(path.join(root, 'skills/build/SKILL.md'), 'utf8');
+  assert.match(buildSkill, /`batch`/);
+  assert.doesNotMatch(buildSkill, /subagents not counted/);
+});

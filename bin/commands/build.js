@@ -18,7 +18,7 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     return done(build.start(cwdOf(flags), args[0], { brief: flags.brief || null, session: typeof flags.session === 'string' ? flags.session : null }));
   });
 
-  cmd('build status', `Next stage of a build (read-only): build status <slug> → {next: ${build.NEXT.join('|')}, detail, plan, tasks[{id, step, commit, integrated, depends_on}], review, budget, stopped, assumptions, fixed, shipped}`, (args, flags) => {
+  cmd('build status', `Next stage of a build (read-only): build status <slug> → {next: ${build.NEXT.join('|')}, detail, plan, parallel, batch[{id, files, depends_on}] (next: do; up to build.parallel ready tasks with no shared files; detail is its first), tasks[{id, step, commit, integrated, depends_on, files}], review, budget, stopped, assumptions, fixed, shipped}`, (args, flags) => {
     if (!args[0]) return usage('build status <slug>');
     return done(build.status(cwdOf(flags), args[0]));
   });
@@ -43,14 +43,14 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     return done(build.resume(cwdOf(flags), args[0]));
   });
 
-  cmd('build budget', 'Budget used since the build started: build budget <slug> → {used: {tool_calls, tokens}, limits: {max_tool_calls, max_tokens}, exceeded, over[]}; counts .sir/runs/traces.jsonl (tool calls; per session the last Stop token total); subagent transcripts are not counted', (args, flags) => {
+  cmd('build budget', 'Budget used since the build started: build budget <slug> → {used: {tool_calls, tokens, subagent_tokens}, limits: {max_tool_calls, max_tokens}, exceeded, over[]}; counts .sir/runs/traces.jsonl (tool calls; per session the last Stop token total; per subagent the last SubagentStop total, subagent transcripts included)', (args, flags) => {
     if (!args[0]) return usage('build budget <slug>');
     const r = build.budget(cwdOf(flags), args[0]);
     out(r);
     return r.ok === false ? 1 : 0; // exceeded is reported, not an error
   });
 
-  cmd('build integrate', 'Fast-forward the build branch to a committed task: build integrate <slug> <ID> (main checkout on build/<slug>; the task run state has a commit from sir task commit; idempotent; refuses with the git error when it cannot fast-forward)', (args, flags) => {
+  cmd('build integrate', 'Put a committed task on the build branch: build integrate <slug> <ID> (main checkout on build/<slug>; the task run state has a commit from sir task commit; idempotent). Fast-forwards when it can, otherwise cherry-picks and runs the checks there (mode); a conflict or failing checks restore the branch and requeue the task (requeued: true, exit 1) to run again alone; a second failure stops the build', (args, flags) => {
     if (!args[0] || !args[1]) return usage('build integrate <slug> <ID>');
     return done(build.integrate(cwdOf(flags), args[0], args[1]));
   });
