@@ -1,0 +1,2 @@
+{"at":"2026-11-08T07:08:56.824Z","case":"duration","arm":"plain","run":1,"model":"sonnet","score":1,"passed":20,"total":20,"committed":true,"cost_usd":0.07879830000000002,"seconds":17,"interrupted":null}
+{"at":"2026-11-08T07:27:30.071Z","case":"duration","arm":"sir","run":1,"model":"sonnet","score":1,"passed":20,"total":20,"committed":true,"cost_usd":2.1981472000000006,"seconds":1130,"interrupted":null}
