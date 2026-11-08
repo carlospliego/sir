@@ -11,6 +11,8 @@
 
 ## Install
 
+Needs **Claude Code 2.1.319 or later**: it fixes a sandbox escape when creating a worktree, which every sir task uses. `sir build start` refuses older versions and `sir init` warns about them.
+
 ```
 /plugin marketplace add carlospliego/sir
 /plugin install sir@sir
