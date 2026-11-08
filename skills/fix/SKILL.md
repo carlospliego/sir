@@ -3,7 +3,7 @@ name: fix
 description: Turn validated review findings into fix branches with regression tests and pull requests. For each chosen critical/high finding from a /sir:review run, a fix-author agent proposes a minimal patch plus a test; the CLI proves the test fails before and passes after, runs the suite, and commits on a fix branch; then sir pushes and opens a GitHub PR after you approve. With --here it commits each fix on the current feature branch instead (findings on an unshipped branch, whose own PR carries them). Use when the user asks to fix review findings or "fix the high findings".
 argument-hint: "[code|security] [run_id] [--finding ID] [--min high] [--here] [--dry-run]"
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(gh auth status*), Bash(gh pr view*)
+allowed-tools: Read, Glob, Grep, Write, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(gh auth status*), Bash(gh pr view*)
 ---
 
 # /sir:fix — validated findings → tested fix PRs

@@ -11,6 +11,8 @@
 
 ## Install
 
+Needs **Claude Code 2.1.319 or later**: it fixes a sandbox escape when creating a worktree, which every sir task uses. `sir build start` refuses older versions and `sir init` warns about them.
+
 ```
 /plugin marketplace add carlospliego/sir
 /plugin install sir@sir
@@ -163,7 +165,7 @@ npm run bench        # hook latency budgets (gate p95 ≤ 60 ms, post-tool p95 �
 npm run eval         # claude plugin eval (sandboxed; git-dependent cases need Linux)
 node scripts/checklist-audit.js     # the 15-question audit → docs/checklist.md
 ```
-See [SPEC.md](https://github.com/carlospliego/sir/blob/main/SPEC.md) for the design, [.claude/CLAUDE.md](https://github.com/carlospliego/sir/blob/main/.claude/CLAUDE.md) for contributor rules, and [CHANGELOG.md](CHANGELOG.md).
+See [docs/architecture.md](docs/architecture.md) for the design, [.claude/CLAUDE.md](https://github.com/carlospliego/sir/blob/main/.claude/CLAUDE.md) for contributor rules, and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

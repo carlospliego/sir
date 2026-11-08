@@ -111,7 +111,7 @@ function judge(criteria, content) {
   // once on another model, then report a judge error instead of counting it as FAIL.
   // The verdict comes last, after the reasoning (a verdict-first judge flips its own first word).
   // The prompt goes on stdin (a large file is past Linux's per-argument limit).
-  const ask = (m) => { const r = spawnSync('claude', ['-p', '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 900000, input: prompt }); const v = [...(r.stdout || '').matchAll(/VERDICT:\s*\**\s*(PASS|FAIL)\b/gi)].pop(); return v ? v[1].toUpperCase() : null; };
+  const ask = (m) => { const r = spawnSync('claude', ['-p', '--setting-sources', 'project,local', '--model', m, '--max-turns', '1', '--tools', ''], { encoding: 'utf8', timeout: 900000, input: prompt }); const v = [...(r.stdout || '').matchAll(/VERDICT:\s*\**\s*(PASS|FAIL)\b/gi)].pop(); return v ? v[1].toUpperCase() : null; };
   for (let i = 0; i < 3; i++) {
     const v = ask(JUDGE) || ask(JUDGE === 'opus' ? 'sonnet' : 'opus');
     if (!v) return { passed: false, judge_error: true, explanation: `judge error: no PASS/FAIL verdict (refusal or API error) after retry; votes so far: ${votes.join(' ') || 'none'}` };
@@ -206,7 +206,7 @@ function runCase(name) {
   let interrupted = null;
   if (!REGRADE) {
     const claudeArgs = [
-      '-p', prompt.body.trim(), '--plugin-dir', ROOT, '--model', model, ...(effort ? ['--effort', effort] : []),
+      '-p', prompt.body.trim(), '--setting-sources', 'project,local', '--plugin-dir', ROOT, '--model', model, ...(effort ? ['--effort', effort] : []),
       '--max-turns', String(prompt.data.max_turns || 30), ...permArgs, '--output-format', 'stream-json', '--verbose',
     ];
     const r = spawnSync('claude', claudeArgs, { cwd, env: runEnv, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });

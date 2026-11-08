@@ -5,7 +5,7 @@ tags: [m1, task]
 runs: 1
 max_turns: 30
 timeout_seconds: 600
-allowed_tools: [Read, Glob, Grep, Skill, Bash]
+allowed_tools: [Read, Glob, Grep, Write, Skill, Bash]
 ---
 
 /sir:task add Add a subtract function

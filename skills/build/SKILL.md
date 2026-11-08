@@ -14,7 +14,7 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 
 ## Step 0 — Start or resume
 - The argument (its first word) is a brief path (a file, usually `work/briefs/<slug>.md`) or a slug. A brief's slug is its basename without `.md`.
-- Brief path: `sir build start <slug> --brief <path>`. Slug: `sir build start <slug>`. It moves the main checkout to `build/<slug>` (cut from its HEAD) or switches back to it. A refusal (`ok: false`): report its `reason` and stop.
+- Brief path: `sir build start <slug> --brief <path> --session ${CLAUDE_SESSION_ID}`. Slug: `sir build start <slug> --session ${CLAUDE_SESSION_ID}`. It refuses when sir's hooks are not running in this session (its policy gate would be off). It moves the main checkout to `build/<slug>` (cut from its HEAD) or switches back to it. A refusal (`ok: false`): report its `reason` and stop (it refuses a Claude Code older than sir's minimum, too). Report any `warnings` once, then go on.
 - `resumed: true` with `state.stopped` set: the user running `/sir:build <slug>` again means the cause is addressed. Run `sir build resume <slug>` and say which stop it clears.
 
 ## Step 1 — Read the stages
