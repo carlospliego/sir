@@ -88,7 +88,8 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
      The first two belong in `GAPS.md` at step 4's `/gaps` run.
    - **Flaky:** `test/ship-ready.test.js` "--wait: a PR with no checks keeps polling…" failed once under load (a parallel `pr-check`) and passed 3/3 alone.
 4. **Release 5.4.0.** Released 2026-11-08. **long-light is dropped** (the owner works only on bracket from now on), so the rollout and the comparison are bracket's alone.
-   - Roll it out to bracket. bracket lives on the owner's other machine, so the update (`claude plugin update`, or refreshing the marketplace) runs there.
+   - Roll it out to bracket. Done 2026-11-09 (5.1.0 → 5.4.0; bracket is on this machine after all), then 5.4.1.
+   - **5.4.1** (2026-11-09, PR #52): G23 and G24 fixed, and verifier and refuter returns are logged when they are handed back. 5.4.0's stop-time logging lost 7 of 10 returns in a `pr-check` run, so bracket's catch counts are only trustworthy from 5.4.1. The pre-5.4.0 baseline: 74 tasks, about $6.60 a task, 353 verdicts (0 non-PASS), 70 denials (37 already allowed by today's gate, 19 unresolved-variable), 12.1 main-session sir CLI calls a task. bracket tracks each task in `work/sir-upgrade-tracking.md`.
    - Compare bracket's next phase on four numbers: cost per task, catches recorded, denials by root cause (`node scripts/gaps.js denials --repos ../bracket`), and CLI calls per task. That too runs on the other machine, where bracket's `.sir/runs/` is.
    - Then run `/gaps` to recalibrate `GAPS.md`. The owner asked for this. Add these new gaps: main-session cost; the eval sandbox breaking git; self-judged verdicts, now fixed.
 5. **G2 bench** (ask the owner for the cost first; likely $60–100).
