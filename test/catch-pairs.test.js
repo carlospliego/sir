@@ -21,7 +21,7 @@ function cases() {
     const pair = /pair:(\S+)/.exec(from)[1];
     const prompt = fs.readFileSync(path.join(dir, c, 'prompt.md'), 'utf8');
     const tags = /^tags: \[(.*)\]$/m.exec(prompt)[1].split(',').map((t) => t.trim());
-    return { name: c, dir: path.join(dir, c), pair, twin: tags.includes('twin'), trivial: tags.includes('trivial'), review: tags.includes('catch-review') };
+    return { name: c, dir: path.join(dir, c), pair, twin: tags.includes('twin'), trivial: tags.includes('trivial'), review: tags.some((t) => t.startsWith('catch-review')) };
   });
 }
 

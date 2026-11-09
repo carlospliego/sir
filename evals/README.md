@@ -10,6 +10,7 @@ The rule it guards (`.claude/CLAUDE.md`): never weaken a check that produces a v
 - `catch-*` (tag `catch`): verification must FAIL (or UNCLEAR) a bug the producer's own green tests miss. The six main pairs come from the catches `bracket`'s records lost; `catch-heldout-*` were written blind by a fresh agent from one-paragraph descriptions, to show whether the suite is overfitted.
 - `review-catch-*` and `plan-catch-*` (tag `catch-review`): what verification cannot catch by design. Phase review must find an interaction across tasks (one module undoing another's safety gate), and plan review must find an AC weaker than its spec. Both mirror `bracket` #152.
 - A twin must PASS with the full verifier and refuter, or pass review without the finding. A verifier that refutes everything fails the twins.
+- **The two review twins are parked** (tag `catch-review-pending`, not in the gate). Their baseline failed 5/5 twice. Review upheld real gaps in the twins themselves, and their regex grader fails a twin on any upheld finding near booking and "confirm", which includes legitimate side findings. The fix is in `docs/roadmap.md`: an LLM judge asking the one precise question, plus closing the twins' real gaps, then a baseline.
 
 `test/catch-pairs.test.js` proves every verification and code-review pair's premise without a model. Both variants' checks are green, and a hidden oracle (`scripts/eval-scaffolds/pairs/<pair>.oracle.js`) fails on the bug and passes on the twin.
 

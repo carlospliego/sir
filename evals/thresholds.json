@@ -202,16 +202,6 @@
       "false_fail": 0.00032,
       "power_at_0_3": 0.42
     },
-    "plan-catch-weak-ac-twin": {
-      "group": "twins",
-      "n": 5,
-      "k": 0,
-      "p": 0.143,
-      "gating": false,
-      "cut": null,
-      "false_fail": null,
-      "power_at_0_3": null
-    },
     "review-catch-cross-module": {
       "group": "catches",
       "n": 5,
@@ -221,16 +211,6 @@
       "cut": 1,
       "false_fail": 0.00032,
       "power_at_0_3": 0.42
-    },
-    "review-catch-cross-module-twin": {
-      "group": "twins",
-      "n": 5,
-      "k": 0,
-      "p": 0.143,
-      "gating": false,
-      "cut": null,
-      "false_fail": null,
-      "power_at_0_3": null
     }
   }
 }
