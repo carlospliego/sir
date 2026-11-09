@@ -48,6 +48,10 @@ for (const EVALS of EVAL_DIRS) for (const c of fs.readdirSync(EVALS)) {
     }
     script += `${commit} add -A\n${commit} commit -q -m "pack ${id}"\n`;
   }
+  // A catch case and its bug-fixed twin share one source: scripts/eval-scaffolds/pairs/<name>.sh writes the
+  // task contract and the files both variants hold; each case's scaffold.extra.sh writes only what differs.
+  const pair = opts.find((o) => o.startsWith('pair:'));
+  if (pair) script += `\n# --- pair ${pair.slice(5)} (shared with its twin) ---\n${fs.readFileSync(path.join(SRC, 'pairs', `${pair.slice(5)}.sh`), 'utf8').replace(/^#!.*\n/, '')}`;
   const br = opts.find((o) => o.startsWith('branch:'));
   if (br) script += `git checkout -q -b ${br.slice(7)}\n`;
   const extra = path.join(EVALS, c, 'scaffold.extra.sh');
