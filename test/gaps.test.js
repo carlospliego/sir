@@ -146,3 +146,21 @@ test('the /gaps skill states it writes GAPS.md and asks before reading any repo 
   assert.match(s, /will write to `GAPS\.md`/);
   assert.match(s, /--repos/);
 });
+
+test('gaps denials: logged denials are replayed against today\'s gate and counted by root cause, not rule label', () => {
+  const { initRepo } = require('./helpers');
+  const dir = initRepo({ 'src/a.js': '' });
+  const row = (input, agent_type = null) => JSON.stringify({ tool: 'Bash', input, agent_type, decision: 'deny', class: 'destructive', rule: 'rm-recursive' });
+  fs.mkdirSync(path.join(dir, '.sir/runs'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.sir/runs/policy-decisions.jsonl'), [
+    row('S=/private/tmp/x/s; rm -rf $S; mkdir -p $S'), // filed as rm-recursive; the cause is the variable
+    row("sed -i 's/a/b/' src/a.js", 'sir:ac-refuter'), // a read-only agent editing the repo
+    row('git reset --hard main'), // a real destructive action
+    row('npm test > /tmp/out.txt', 'sir:ac-verifier'), // temp scratch: allowed today
+    JSON.stringify({ tool: 'Bash', input: 'ls', decision: 'allow' }),
+  ].join('\n') + '\n');
+  const r = gaps.denials(dir);
+  assert.equal(r.decisions, 5);
+  assert.equal(r.denied, 4);
+  assert.deepEqual(r.by_cause, { 'unresolved-variable': 1, 'mutation-in-repo': 1, 'destructive:git-discard': 1, 'passes-now': 1 });
+});
