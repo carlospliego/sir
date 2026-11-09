@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { initRepo, cli, git, hook } = require('./helpers');
+const { initRepo, cli, git, hook, logReturns } = require('./helpers');
 const schema = require('../lib/schema');
 
 const contract = (title) => ({
@@ -33,7 +33,12 @@ const allPass = { results: [
   { index: 1, verdict: 'PASS', method: 'verifier+refuter', refuter: 'confirmed', evidence: 'returns 2 (test/m.test.js:3)' },
   { index: 2, verdict: 'PASS', method: 'verifier+refuter', refuter: 'confirmed', evidence: 'returns -2 (test/m.test.js:4)' },
 ] };
-const record = (dir, id, body) => cli(dir, ['verify', 'record', id, '--json', JSON.stringify(body)]);
+// Records as a session would after its agents returned: the backing returns are logged first, unless a test
+// checks what happens without them.
+const record = (dir, id, body, { backed = true } = {}) => {
+  if (backed) logReturns(dir, id, body.results);
+  return cli(dir, ['verify', 'record', id, '--json', JSON.stringify(body)]);
+};
 const runs = (dir, id) => JSON.parse(fs.readFileSync(path.join(dir, `work/tasks/${id}.acs.json`), 'utf8')).runs;
 
 test('rounds: a verifier and refuter return without task_id is malformed', () => {
@@ -130,4 +135,44 @@ test('rounds: metrics count a folded catch as a run that was not first-pass', ()
   // DEMO-001 is the only verified task; its first recorded round is the folded catch.
   assert.equal(m.metrics.first_pass_verification_rate, 0, JSON.stringify(m.metrics));
   assert.equal(m.metrics.repair_runs_per_task, 1);
+});
+
+// The guardrail "never verify without spawning the independent agents" was prose only. The catch suite's
+// baseline found the orchestrator recording an AC verdict itself, with no verifier, in 9 of 10 runs
+// (catch-stale-ac). A verdict from an agent method must now be backed by a logged return.
+test('rounds: a verdict no logged verifier return backs is refused', () => {
+  const dir = setup();
+  const r = record(dir, 'DEMO-001', { results: [
+    { index: 1, verdict: 'UNCLEAR', method: 'verifier+refuter', refuter: null, evidence: 'the AC contradicts the decision' },
+    { index: 2, verdict: 'FAIL', method: 'verifier', refuter: null, evidence: 'x' },
+  ] }, { backed: false });
+  assert.notEqual(r.code, 0);
+  assert.match(r.json.error, /AC1: no logged sir:ac-verifier return/);
+});
+
+test('rounds: a PASS on the full path also needs a logged refuter return', () => {
+  const dir = setup();
+  for (const ac of [1, 2]) agentReturns(dir, 'sir:ac-verifier', { task_id: 'DEMO-001', ac_index: ac, verdict: 'PASS', evidence: 'ok', confidence: 'high' });
+  agentReturns(dir, 'sir:ac-refuter', { task_id: 'DEMO-001', ac_index: 1, result: 'CONFIRMED', evidence: 'ok' });
+  const r = record(dir, 'DEMO-001', allPass, { backed: false });
+  assert.notEqual(r.code, 0);
+  assert.match(r.json.error, /AC2: no logged sir:ac-refuter return/);
+  agentReturns(dir, 'sir:ac-refuter', { task_id: 'DEMO-001', ac_index: 2, result: 'CONFIRMED', evidence: 'ok' });
+  assert.equal(record(dir, 'DEMO-001', allPass, { backed: false }).code, 0);
+});
+
+test('rounds: a malformed return recorded as UNCLEAR, and an enumerate gate, need no logged return', () => {
+  const dir = setup();
+  const r = record(dir, 'DEMO-001', { results: [
+    { index: 1, verdict: 'UNCLEAR', method: 'verifier+refuter', refuter: null, malformed: true, evidence: 'the verifier return did not parse twice' },
+    { index: 2, verdict: 'PASS', method: 'enumerate', refuter: null, evidence: 'exit 0' },
+  ] }, { backed: false });
+  assert.equal(r.code, 3, r.stdout + r.stderr);
+});
+
+test('rounds: a returned verdict backs one record; recording the same verdicts again needs fresh agents', () => {
+  const dir = setup();
+  assert.equal(record(dir, 'DEMO-001', allPass).code, 0);
+  const again = record(dir, 'DEMO-001', allPass, { backed: false });
+  assert.notEqual(again.code, 0, 'no new returns since the last record');
 });

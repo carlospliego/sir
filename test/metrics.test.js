@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { initRepo, cli, git } = require('./helpers');
+const { initRepo, cli, git, logReturns } = require('./helpers');
 const metrics = require('../lib/metrics');
 
 test('median/mean helpers', () => {
@@ -17,7 +17,11 @@ test('metrics on a synthetic history with known answers; every speed metric has 
   const dir = initRepo();
   const c = (t) => ({ title: t, goal: 'A goal that is long enough.', acceptance_criteria: ['returns 2 for subtract(5, 3)'] });
   for (const t of ['First', 'Second', 'Third']) cli(dir, ['task', 'add', '--json', JSON.stringify(c(t))]);
-  const rec = (id, v) => cli(dir, ['verify', 'record', id, '--json', JSON.stringify({ results: [{ index: 1, verdict: v, method: 'verifier+refuter', refuter: v === 'PASS' ? 'confirmed' : 'refuted', evidence: 'e' }] })]);
+  const rec = (id, v) => {
+    const body = { results: [{ index: 1, verdict: v, method: 'verifier+refuter', refuter: v === 'PASS' ? 'confirmed' : 'refuted', evidence: 'e' }] };
+    logReturns(dir, id, body.results);
+    return cli(dir, ['verify', 'record', id, '--json', JSON.stringify(body)]);
+  };
   rec('DEMO-001', 'PASS');                                   // first pass
   rec('DEMO-002', 'FAIL'); rec('DEMO-002', 'FAIL'); rec('DEMO-002', 'PASS'); // 2 repairs
   const runs = path.join(dir, '.sir/runs');

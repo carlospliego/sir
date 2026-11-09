@@ -73,4 +73,18 @@ function changelogSection(name) {
   return s.slice(s.indexOf('\n') + 1);
 }
 
-module.exports = { ROOT, CLI, tmpdir, mkRepo, git, gitEnv, cli, hook, initRepo, changelogSection };
+// What the stop hook logs when sir's verifier and refuter agents return: one verifier return per agent-method
+// verdict, plus a refuter return where a refuter outcome is recorded. Tests that record verdicts directly call
+// this first, because `sir verify record` refuses a verdict no logged return backs (GAPS.md G1).
+function logReturns(dir, id, results) {
+  const runs = path.join(dir, '.sir', 'runs');
+  const verdicts = require('../lib/verdicts');
+  for (const r of results) {
+    if (r.method === 'enumerate' || r.malformed) continue;
+    verdicts.append(runs, { session: 'test', agent_type: 'sir:ac-verifier', ret: { task_id: id, ac_index: r.index, verdict: r.refuter === 'refuted' ? 'PASS' : r.verdict, // a refuted FAIL was a verifier PASS the refuter overturned
+      evidence: r.evidence || 'x' } });
+    if (['confirmed', 'refuted', 'rejected'].includes(r.refuter)) verdicts.append(runs, { session: 'test', agent_type: 'sir:ac-refuter', ret: { task_id: id, ac_index: r.index, result: r.refuter === 'confirmed' ? 'CONFIRMED' : 'REFUTED', evidence: r.evidence || 'x' } });
+  }
+}
+
+module.exports = { logReturns, ROOT, CLI, tmpdir, mkRepo, git, gitEnv, cli, hook, initRepo, changelogSection };

@@ -19,7 +19,7 @@ Spawn one `sir:ac-verifier` agent per non-enumerate AC, **all in a single messag
 - the working directory (`cwd`) and the changed-file list;
 - "Return only the JSON block your instructions specify."
 
-Validate each return: `sir return check ac-verifier --json '<agent output>'`. A malformed return counts as UNCLEAR. Do not repair it yourself.
+Validate each return: `sir return check ac-verifier --json '<agent output>'`. A malformed return counts as UNCLEAR: record it with `"malformed": true`. Do not repair it yourself. `sir verify record` refuses any other agent-method verdict that no logged verifier return backs, and a full-path PASS that no logged refuter return backs: every verdict comes from an agent, never from you.
 
 ## 3. Refute every PASS — one agent per PASS, all in ONE message
 For each PASS (except `trivial`), spawn one `sir:ac-refuter` with only the task id, the AC text, index, `cwd`, and the verifier's cited `file:line` and `quote`. Not the verifier's reasoning.

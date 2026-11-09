@@ -126,6 +126,7 @@ test('e2e: one feature from spec to shipped PR through the CLI and hooks', () =>
   assert.equal(vp.acs[0].method, 'verifier+refuter');
   const verifierReturn = '```json\n{"task_id":"DEMO-001","ac_index":1,"verdict":"PASS","evidence":"node -e \\"require(\'./src/math\').subtract(5,3)\\" prints 2","file":"src/math.js","line":2,"confidence":"high"}\n```';
   assert.equal(cli(dir, ['return', 'check', 'ac-verifier', '--json', verifierReturn]).code, 0);
+  assert.equal(fire('SubagentStop', dir, { agent_type: 'sir:ac-verifier', last_assistant_message: verifierReturn }).json, null, 'a valid verifier return ends the agent');
   const sub = fire('SubagentStop', dir, { agent_type: 'sir:ac-refuter', last_assistant_message: 'Looks fine to me.' });
   assert.equal(sub.json && sub.json.decision, 'block', 'malformed agent return is sent back');
   assert.equal(fire('SubagentStop', dir, { agent_type: 'sir:ac-refuter', last_assistant_message: '```json\n{"task_id":"DEMO-001","ac_index":1,"result":"CONFIRMED","evidence":"subtract(5,3) === 2","file":"src/math.js","line":2}\n```' }).stdout, '');

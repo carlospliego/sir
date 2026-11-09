@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { initRepo, cli, git, hook, tmpdir } = require('./helpers');
+const { initRepo, cli, git, hook, tmpdir, logReturns } = require('./helpers');
 const checks = require('../lib/checks');
 const doneGate = require('../hooks/bin/done-gate');
 const returnValidator = require('../hooks/bin/return-validator');
@@ -75,7 +75,7 @@ test('verify plan: methods, changed files from base, trivial predicate', () => {
 
 test('verify record: enforces evidence + refuter rules, merges partial runs, stamps only on all PASS', () => {
   const dir = setup();
-  const rec = (body) => cli(dir, ['verify', 'record', 'DEMO-001', '--json', JSON.stringify(body)]);
+  const rec = (body) => { logReturns(dir, 'DEMO-001', body.results); return cli(dir, ['verify', 'record', 'DEMO-001', '--json', JSON.stringify(body)]); };
   assert.match(rec({ results: [{ index: 1, verdict: 'PASS', method: 'verifier+refuter', evidence: 'x' }] }).json.error, /no verdict for AC2/);
   assert.match(rec({ results: [{ index: 1, verdict: 'PASS', method: 'verifier+refuter', evidence: 'x' }, { index: 2, verdict: 'PASS', method: 'enumerate', evidence: 'exit 0' }] }).json.error, /refuter outcome/);
   assert.match(rec({ results: [{ index: 1, verdict: 'PASS', method: 'verifier+refuter', refuter: 'refuted', evidence: 'x' }, { index: 2, verdict: 'PASS', method: 'enumerate', evidence: 'e' }] }).json.error, /refutation was upheld/);
@@ -107,9 +107,11 @@ test('receipt: built from run state + verdicts, schema-valid, evidence block ren
   const base = git(dir, 'rev-parse', 'HEAD');
   cli(dir, ['task', 'state', 'DEMO-001', '--json', JSON.stringify({ step: 'verifying', base_commit: base, attempts: 1 })]);
   fs.writeFileSync(path.join(dir, 'src/math.js'), 'module.exports = { subtract: (a,b)=>a-b };\n');
-  cli(dir, ['verify', 'record', 'DEMO-001', '--json', JSON.stringify({ results: [
+  const verified = { results: [
     { index: 1, verdict: 'PASS', method: 'verifier+refuter', refuter: 'confirmed', evidence: 'e1' },
-    { index: 2, verdict: 'PASS', method: 'enumerate', evidence: 'e2' }] })]);
+    { index: 2, verdict: 'PASS', method: 'enumerate', evidence: 'e2' }] };
+  logReturns(dir, 'DEMO-001', verified.results);
+  cli(dir, ['verify', 'record', 'DEMO-001', '--json', JSON.stringify(verified)]);
   const w = cli(dir, ['receipt', 'write', 'DEMO-001', '--json', JSON.stringify({ decisions: ['kept add() untouched'] })]);
   assert.equal(w.code, 0, w.stdout);
   assert.equal(w.json.receipt.status, 'verified');

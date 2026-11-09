@@ -14,6 +14,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - `sir verify record` folds any logged FAIL, UNCLEAR or refutation that the new run does not already show into `acs.json` as an earlier run (`source: "agent-returns"`). A refutation the orchestrator rejected on the record counts as shown. Each record notes the newest return it took into account (`returns_through`), so nothing is folded twice. Records only gain entries; the rule that a PASS cannot follow an upheld refutation still applies within a run.
   - A `partial` re-verify now merges onto the last run the session recorded, never onto a folded one.
   - `sir metrics` needs no change: its first-pass rate and repair runs now count the folded rounds. Records written before this change still parse.
+  - **A verdict now needs the agents that produce it.** The guardrail "never verify without spawning the independent agents" was prose only, and the new catch suite's baseline found the orchestrator recording an AC's verdict itself, with no verifier, in 9 of 10 runs of `catch-stale-ac`. `sir verify record` now refuses an agent-method verdict that no `sir:ac-verifier` return logged since the last record backs, and a full-path PASS that no logged `sir:ac-refuter` return backs. The one exception is an UNCLEAR marked `"malformed": true`, for a return that would not parse.
   - `test/record-rounds.test.js` covers all of it.
 
 ## [5.3.0] — 2026-11-08

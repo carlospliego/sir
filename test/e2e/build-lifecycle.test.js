@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { initRepo, cli, git, hook, tmpdir } = require('../helpers');
+const { initRepo, cli, git, hook, tmpdir, logReturns } = require('../helpers');
 
 const GH = path.join(__dirname, '..', 'fixtures', 'gh-stub');
 const GH_READY = path.join(__dirname, '..', 'fixtures', 'gh-ready-stub');
@@ -84,6 +84,7 @@ function doTask(dir, id, files, ac) {
   assert.equal(checks.code, 0, checks.stdout);
   cli(dir, ['task', 'state', id, '--json', input(dir, { step: 'verifying' })]);
   assert.equal(cli(dir, ['verify', 'plan', id]).code, 0);
+  logReturns(dir, id, [{ index: 1, verdict: 'PASS', method: 'verifier+refuter', refuter: 'confirmed', evidence: ac }]);
   const rec = cli(dir, ['verify', 'record', id, '--json', input(dir, { results: [{ index: 1, verdict: 'PASS', method: 'verifier+refuter', refuter: 'confirmed', evidence: ac }] })]);
   assert.equal(rec.code, 0, rec.stdout);
   const rcpt = cli(dir, ['receipt', 'write', id, '--json', input(dir, {})]);
