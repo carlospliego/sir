@@ -4,18 +4,18 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 55/100** · open 9 · partial 2 · fixed 8 · weighted debt 18 of 40
+**Score: 55/100** · open 11 · partial 4 · fixed 10 · weighted debt 25 of 55
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
 
 ## Top actions
 Ranked by severity × how cheap the fix is.
-1. **G17: schedule the evals and live cases.** Medium and cheap; the parallel path and the cost pricing are now only checked by hand or by pr-check's two live cases. First step: a scheduled routine that runs the eval suite and `hands-off-build-parallel`, and reports regressions against `evals/baseline.json`.
-2. **G2 with G1: a case plain Claude fails, then the ablation.** Now measurable in USD per accepted change (G3). High; the most important open question is whether sir's cost buys anything. First step: build one case and run only the plain arm 3 times until it fails some runs (several interacting features with a trap, or a constrained context); then run sir against it, and sir with one independent critic instead of the per-AC fan-out.
-3. **G6: size the ceremony to the change.** Medium, and the bench says it is where most of sir's cost and time go. First step: document the small-change path in PDLC.md and add a failing test that `/sir:build` on a one-task plan skips nothing mechanical but uses one verifier per task, not one per AC plus refuters.
+1. **G23: judge a command word taken from a variable.** High and cheap; the gate's destructive denials can be sidestepped today with `E=rm; $E -rf …`. First step: failing tests for `E=rm; $E -rf /x` and `E=git; $E push --force` in every policy mode, then `/security-review` and an adversarial pass, as for B1.
+2. **G2 with G1: the G2 bench.** High; it decides whether sir's ceremony buys quality (docs/roadmap.md step 5, outcomes decided in advance). First step: the owner approves its cost (about $60–100), then turn the catch pairs into implementation briefs with a held-out split.
+3. **G17: schedule `npm run catch:weekly`.** Medium and cheap; model drift and changes to the suite's shared code are caught only by the weekly run. First step: a scheduled routine that runs it and reports a failing gate.
 
-Then: G7 (a verifier that drives the product). Later: G4, G8, G9, G13, G14, G18.
+Then: G24 (a failed `cd`), G20 and G6 after the bench, G7 (a verifier that drives the product), G21. Later: G4, G8, G9, G13, G14, G18.
 
 ## Where sir fits
 sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: spec → plan → tasks), methodology plugins (superpowers, Compound Engineering: worktrees, TDD, review, a branch that ends in a PR), and Anthropic's long-running-harness pattern (a contract for "done", a separate skeptical evaluator, state in files, resume). Its real difference is enforcement: deterministic CLIs, a fail-closed policy gate, receipts, and a rule that every prose guardrail has a mechanical check. Most of the field (superpowers, BMAD, GSD, memory banks) is prompts plus a bootstrap hook. On mechanical rigor sir is ahead of nearly everything; the gaps are about whether that machinery is producing signal. The first measurement (2026-11-08: 18 runs, both arms 100% on hidden tests, sir about 25× the cost) says that on single features of modest size it does not yet pay for itself. Outside studies find the same shape across harnesses (equal pass rates, up to 40× token spread), and that an independent critic helps at about 1.1–1.25× cost, so sir's case has to be made on harder work, at a lower cost per check.
@@ -39,9 +39,15 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G14 | No skill that diagnoses a failed or expensive run from its traces | low | open | A `/sir:diagnose` (or metrics mode) explains one real failed run from `.sir/runs` |
 | G15 | No minimum Claude Code version, though recent releases fixed a worktree sandbox escape and auto-mode `-p` exiting 0 on refusals | medium | fixed | `sir init` and `sir build start` refuse (or warn) below a pinned minimum version, the README states it, and a test pins the check |
 | G16 | Live cases and evals load the user's own plugins and hooks, so results depend on whose machine runs them | medium | fixed | `scripts/e2e.js` runs sessions with `--setting-sources project,local` (or equivalent), a test checks the flag, and the live cases still pass |
-| G17 | Evals and live cases run only by hand, so they rot unnoticed | medium | open | The eval suite and live cases run on a schedule (a routine or cron), regressions against `evals/baseline.json` are reported, and the baseline is never older than 7 days |
+| G17 | Evals and live cases run only by hand, so they rot unnoticed | medium | partial | The eval suite and live cases run on a schedule (a routine or cron), regressions against `evals/baseline.json` are reported, and the baseline is never older than 7 days |
 | G18 | No way to see what sir will do before it does it, so adopting it means trusting a large skill library blind | low | open | A command or doc lists, for a given skill, the steps, agents, commands and permissions it will use, generated from the skill files and checked by a test |
 | G19 | Two parallel-build guardrails are prose only: the done-gate across a batch, and an implementer writing only its own worktree | medium | fixed | Tests show the done-gate blocks a Stop while any task of the batch is mid-run, and the gate denies an implementer a write to another task's worktree |
+| G20 | The main session's orchestration is 40–50% of a task's cost | medium | open | bracket's cost per task falls from about $6.60 to about $4.50 (and a small change to about $1) with the catch suite green and no drop on the G2 bench |
+| G21 | `claude plugin eval` cannot run git on macOS, so sir's evals there see an empty repo | medium | partial | sir's evals and catch suite run only through `scripts/e2e.js` and a check refuses `claude plugin eval` for them on macOS, or an upstream fix is verified with a git-dependent case |
+| G22 | A verdict could be recorded without the independent agents that produce it | high | fixed | `sir verify record` refuses an agent-method verdict no logged verifier return backs (and a full-path PASS no logged refuter return backs), a test pins it, and `catch-stale-ac` passes at its floor |
+| G23 | The gate never judges a command word taken from a variable (`E=rm; $E -rf /x` is allowed) | high | open | A test shows `E=rm; $E -rf /x` and its variants denied in every policy mode, with no new denial of a literal command |
+| G24 | The gate assumes every `cd` succeeds (`cd /nope; rm -rf src` is judged in `/nope`) | medium | open | A test shows a segment after a `cd` the gate cannot be sure of judged from both directories (or denied), and the live cases still pass |
+| G25 | A Claude Code change silently disabled return validation and the verdict log | high | fixed | Returns handed back through `SubagentHandback` are validated and logged, a test replays the 2.1.319 payloads, and a live case fails when no verdict is logged |
 
 ## Plan
 
@@ -57,6 +63,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 3. Each miss found becomes an eval case first; only then change the verifier.
 **Status (2026-11-08): partial.** Step 2 is done: an independent agent audited 10 `bracket` tasks (BRAC-003, -008 … -048) against the requirements they cite, with its own probes: 8 MEET, 0 MISS, 2 UNCLEAR. Both unclear ones trace to the spec, not to verification: "bounded" retry never defined (BRAC-013; the code retries a fast 5xx in a tight loop, 56 GETs in one probe) and a self-contradictory `legs_split` clause (BRAC-023). On this sample the PASS verdicts held. Step 1 (hidden acceptance tests, with G2) is not done, so the table's signal is not met yet.
 **Done when:** a sample is checked against acceptance tests the build never saw (with G2), and either the PASS verdicts hold or every miss found has an eval case.
+**Update (2026-11-08, 5.4.0):** the "0 FAILs" were partly a records artifact. bracket's transcripts held 6 verifier and refuter catches on 5 tasks that its records lost, because sessions repaired the work and recorded only the final round. 5.4.0 keeps every round (`.sir/runs/verdicts.jsonl`, folded into `acs.json`), so bracket's next phase will show its real catch count. The catch suite (9 verification pairs, 6 from those catches and 3 written blind, each proven by a hidden oracle) shows today's verifiers catching every one: 18/18 cases at 3/3 in the last three gates. It stays partial: the catch pairs are known misses, not a sample of real tasks against hidden acceptance tests (that is the G2 bench).
 ### G2 — No evidence sir beats plain Claude Code
 **Evidence:** `evals/baseline.json` cases are all at 100% with 1 run each; the baseline is weeks old. `claude plugin eval` supports with/without-plugin arms and 3 runs by default, and reports the delta; its docs name delta ≈ 0 (skills not firing) as the most common first finding. Anthropic removed scaffolding as models improved and kept only what measured well.
 **Fix:**
@@ -67,6 +74,8 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Status (2026-11-08): partial.** The first delta with 3 runs per arm is on record (`npm run bench:features`, `bench/results.jsonl`). On `lru` (new module) and the brownfield cases `inventory` (reservations added to an existing store and CLI, with regression tests) and `invoice` (float-money bugs plus discounts across three files), **both arms passed every hidden test in all 18 runs: delta 0.** `/sir:build` averaged $3.01 and 596 s per case (lru $2.27 / 725 s, inventory $3.62 / 557 s, invoice $3.14 / 506 s); plain Claude Code (sonnet) averaged $0.12 and 31 s, about 25× cheaper and 19× faster. So on single-feature cases of this size, sir adds cost without a measured quality gain: the ceiling is plain Claude's, not the cases'. sir's review did find and file real issues the hidden tests don't measure (G11's live run filed two). Still missing for **fixed**: one ablation, and cases hard enough that plain Claude fails some runs (several interacting features from one spec, a spec with traps, longer horizons), which is the regime sir is built for.
 **Update (2026-11-08, second run):** outside work matches the result and sharpens the next step. *The Scaffold Effect* (arXiv 2607.22585): across harnesses on the same models, pass rates differ 0–8 pp while tokens per solved task differ up to 40×, so it recommends ranking harnesses by pass rate under a token and latency budget; sir's 25× at equal pass rate is that pattern. *Rethinking Verification in Agent Harnesses* (arXiv 2610.34577): an independent critic adds +4 to +9.5 pp at 1.0–1.25× cost, extra critics or rounds up to 3.5 pp more. That makes the ablation concrete: sir's per-AC verifier + refuter fan-out against a single independent critic, on cases plain Claude fails. *Same Model, Different Harness* (arXiv 2608.26218): context management raised SWE-bench Verified fail-to-pass from 28% to 49% under a 20k window, so a constrained-context or long-horizon case is one way to get off the ceiling.
 **Earlier status (2026-11-08):** `scripts/bench.js` and `bench/{duration,lru,csv}` (briefs, hidden tests, reference solutions) exist on the uncommitted `feat/bench` branch, not on `main`. One smoke run on `duration`: plain Claude Code 20/20 for $0.08 in 17 s; `/sir:build` 20/20 for $2.20 in 19 min (its review also fixed a backtracking regex the hidden tests don't measure). The cases are too easy to separate the arms (a ceiling), so they need to be harder (existing code across several files, a regression trap, interacting requirements) before the 3-run comparison. Found while building it: live sessions load the user's plugins (G16), and the evals had silently stopped recording results (G17).
+
+**Update (2026-11-08, 5.4.0):** the next step is the G2 bench in docs/roadmap.md step 5: the catch pairs become implementation briefs, plain Claude and sir build each feature, and the hidden oracles score them; fresh runs, a held-out split, and outcomes decided in advance. It runs through `scripts/e2e.js`, not `claude plugin eval` (G21). It waits on the owner's approval of its cost (about $60–100).
 
 ### G3 — The cost metric is wrong and budgets don't bite
 **Evidence:** `lib/trace.js` adds `cache_read` into `total` at full weight, so `tokens_per_accepted_change` reads 3.9M (sir) and 323M (`bracket`). `long-light` reports 160M per accepted change with 0 tasks shipped, which looks like a separate bug. `sir build budget` excludes subagents; enforced budgets are deferred in IDEAS.md. Full harnesses typically cost 10–20× a solo run (Anthropic: $9 vs $200).
@@ -106,6 +115,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Done when:** the quick path is documented and the two-spec question is decided in docs/architecture.md.
 **Update (2026-11-08):** superpowers v7.0.0 sizes the work after understanding it; Compound Engineering's ce-plan now defaults to one PR and splits only for a concrete gate. The bench smoke run shows the cost of no sizing: a one-function library took 19 minutes through `/sir:build`.
 **Update (2026-11-08, second run):** the full bench makes this concrete: on three single-feature cases `/sir:build` averaged $3.01 and 596 s against plain Claude's $0.12 and 31 s, with equal results. A routing rule (small, well-specified changes skip the fan-out, or use one independent critic) is the cheapest place to recover most of that cost.
+**Update (2026-11-08, 5.4.0):** planned as docs/roadmap.md step 6 (`task add → do → ship`, no feature spec, no plan doc, no surveyor for a local change, but full verification), after the G2 bench. See G20.
 
 ### G7 — No user-level evaluator
 **Evidence:** `agents/ac-verifier.md` reads files and runs commands; nothing drives the running product. Anthropic's long-running harness work found unit tests and curl misled the agent, and browser automation (Playwright) fixed much of it; its evaluator used the app against hard thresholds.
@@ -185,6 +195,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 1. A scheduled routine (or cron) that runs `node scripts/e2e.js` over `evals/` and `scripts/eval-report.js --from-e2e` against the baseline, and reports regressions.
 2. Update the baseline from those runs, with ≥ 3 runs per case.
 **Done when:** the suite runs on a schedule, regressions are reported, and the baseline is never older than 7 days.
+**Update (2026-11-08, 5.4.0): partial.** The catch suite runs on every PR that touches what it guards (`pr-check` → `scripts/catch-suite.js gate`), and `npm run catch:weekly` runs every case of both tags, whatever changed, judged by `evals/thresholds.json` (calibrated from `evals/baselines/`). Nothing schedules the weekly run, and `evals/baseline.json` (the older suite) is now 22 days old.
 **Update (2026-11-08, second run):** the baseline is now 21 days old. Two more live cases run only by hand: `hands-off-build-parallel` (the only end-to-end check of the 5.2.0 parallel path) and `spec-draft`; pr-check runs neither, and since PR #39 it runs its two live cases only when shipped paths change.
 
 ### G18 — No way to see what sir will do before it does it
@@ -202,6 +213,45 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Done when:** both tests pass and the live case still passes.
 **Status (2026-11-08): fixed.** `hooks/bin/done-gate.js` checks every task the session holds a live lease on. `lib/policy.js` binds each `sir:implementer` (by `agent_id`, per session) to the first task worktree it writes and denies any other, and `hooks/bin/agent-end.js` releases the lane when it stops. `test/batch-guardrails.test.js` (7 tests) covers the batch stop, other sessions, expired leases, waiting on agents, cross-worktree writes, a held worktree, and the lane release. Live `hands-off-build-parallel` passed 6/6 with no denials ($2.74, 399 s). Not directly observed: whether the lanes bound in that run, because e2e removes a passing workspace. The hook tests use the subagent input shape (`agent_id`, `agent_type`).
 
+### G20 — The main session's orchestration is 40–50% of a task's cost
+**Evidence:** across 74 `bracket` tasks (about $490 of sir spend), orchestration (main-session context, CLI calls, subagent traffic) was 40–50%, implementers about 18%, phase and plan review about 15%, verifier and refuter about 10%. Main-session context averaged 236–273k tokens per call, 28–35% of it subagent traffic; there were about 13 sir CLI calls per task (docs/roadmap.md). 5.4.0 ships the first cut: `sir task begin`/`finish` replace six of those calls.
+**Fix:**
+1. Measure 5.4.0 on bracket's next phase (cost per task, CLI calls per task), on the machine where bracket lives.
+2. docs/roadmap.md step 6, each gated by the catch suite, the live cases and the G2 bench: a small-change path (G6), a fresh context per task (simulated −21%), leaner subagent traffic (−8%).
+**Done when:** bracket's cost per task falls to about $4.50 (a small change about $1) with the catch suite green and no drop on the G2 bench.
+
+### G21 — `claude plugin eval` cannot run git on macOS
+**Evidence:** its sandbox's `/usr/bin/git` is the xcrun shim, which cannot write its cache there, so sir's review and change sizing see an empty repository (evals/README.md). The catch suite runs cases through `scripts/e2e.js` from a plugin copy instead (`scripts/catch-suite.js`), and the roadmap forbids `claude plugin eval` on macOS, but nothing mechanical stops a session using it. G2's **Done when** names `claude plugin eval`; the same with/without comparison through `scripts/e2e.js` meets its intent.
+**Fix:**
+1. A failing test: a sir eval script (or the e2e harness) refuses `claude plugin eval` on darwin with the reason and the `scripts/e2e.js` command.
+2. Re-check after Claude Code updates with a case that needs git, and close this if the sandbox can run it.
+**Done when:** the refusal is pinned by a test, or an upstream fix is verified with a git-dependent case.
+
+### G22 — A verdict could be recorded without the independent agents that produce it
+**Evidence:** the catch suite's baseline found the orchestrator recording `catch-stale-ac`'s verdict itself, with no verifier, in 3 of 10 runs; "never verify without spawning the independent agents" was prose only.
+**Status (2026-11-08, 5.4.0): fixed.** `sir verify record` refuses an agent-method verdict that no logged `sir:ac-verifier` return since the last record backs, and a full-path PASS that no logged `sir:ac-refuter` return backs (`test/record-rounds.test.js`). `catch-stale-ac` went from 7/10 (baseline) and 1/3 (Phase 0 gate) to 3/3 in every gate since (PRs #47–#49).
+**Done when:** as the table says; met.
+
+### G23 — The gate never judges a command word taken from a variable
+**Evidence:** found by the adversarial review of B1 (PR #48), and allowed on `main` before B1: `E=rm; $E -rf /Users/x` gets no denial. The `opaque-shell` rule flags a variable as command, but not in every policy mode, and B1 deliberately never resolves the command word.
+**Fix:**
+1. Failing tests: `E=rm; $E -rf /x`, `E=git; $E push --force`, and a command word from `$(…)`, denied in every mode.
+2. Either judge the resolved command word too (when B1 resolves it) or deny an exec whose command word holds an unresolved `$` in every mode.
+3. `/security-review` and an adversarial pass before merge, as for B1.
+**Done when:** the tests pass and no literal command gains a denial.
+
+### G24 — The gate assumes every `cd` succeeds
+**Evidence:** found by the B1 adversarial review, and on `main` before B1: in `cd /tmp/nope; rm -rf src` the gate judges `rm -rf /tmp/nope/src` (scratch) while the real shell, its `cd` failed, removes `./src` in the repository.
+**Fix:**
+1. Failing test: that command denied.
+2. After a `cd` joined by `;` (not `&&`), judge the later segments from both the old and the new directory, and take the stricter decision.
+**Done when:** the test passes and the live cases still pass.
+
+### G25 — A Claude Code change silently disabled return validation
+**Evidence:** in Claude Code 2.1.319 subagents return through a `SubagentHandback` tool and SubagentStop carries an empty `last_assistant_message`. The return validator blocked a stop the agent could no longer act on, so `agent-end` recorded no end and nothing validated any return; it went unnoticed on `main` because nothing depended on it, until Phase 1's verdict rule made both live cases stop (found by `pr-check`, PR #47).
+**Status (2026-11-08, 5.4.0): fixed.** Returns are checked at the handback (PreToolUse, `hooks/bin/handback-check.js`) and read from the agent's transcript at SubagentStop; `test/handback-returns.test.js` replays the payloads. `hands-off-auto`'s `verified` grader fails when no verdict is logged, because `sir verify record` now needs logged returns.
+**Done when:** as the table says; met.
+
 ## Evidence
 <!-- gaps:evidence:start -->
 Measured 2026-11-08 by `node scripts/gaps.js evidence`. Repos: this one plus those the user chose to include.
@@ -213,6 +263,8 @@ Measured 2026-11-08 by `node scripts/gaps.js evidence`. Repos: this one plus tho
 
 Eval baseline: updated 2026-10-18 (21 days ago), 18 cases, at least 1 run(s) each, 18/18 at 100% pass.
 <!-- gaps:evidence:end -->
+
+Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full history of sir's own runs are on the owner's other machine, so the block above is the second run's. long-light is no longer used. Re-run `node scripts/gaps.js evidence --write --repos ../bracket` there after bracket's next phase on 5.4.0.
 
 ## Sources
 - Anthropic, *Effective harnesses for long-running agents* (Nov 2025): progress files, JSON feature lists, browser verification — https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents
@@ -256,5 +308,5 @@ Eval baseline: updated 2026-10-18 (21 days ago), 18 cases, at least 1 run(s) eac
 | Date | Score | Open | Partial | Fixed | Note |
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
-| 2026-11-08 | 55 | 9 | 2 | 8 | G19 fixed: done-gate over the batch, one worktree per implementer; live parallel case 6/6 |
+| 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
 <!-- gaps:history:end -->
