@@ -62,6 +62,13 @@ Recursive delete outside sir's scratch areas.
 - Matches: `rm -rf build`, `rm -r src`, `rm -Rf /`, `sudo rm -rf ~/x`, `find . -name '*.js' -delete`, `find src -exec rm {} \;`
 - Does not match: `rm -rf .sir/runs/logs`, `rm -rf /tmp/x`, `rm a.txt`, `git rm -r --cached x`
 
+#### `hidden-command`
+
+The command word comes from an expansion this command sets or chooses, so the gate cannot see what it runs. Write the command literally.
+
+- Matches: `E=sudo; $E ls`, `C=x; C=y; $C`, `${E:-ls} x`, `$(echo ls) x`, `* x`, `for E in ls; do $E; done`
+- Does not match: `E=ls; $E -la`, `$TOOL --version`, `$(which python3) x.py`, `./scripts/*.sh`, `ls`
+
 #### `mv-out-of-repo`
 
 Moves files out of the repository, which removes them from it like a delete.

@@ -116,6 +116,13 @@ rules:
     examples:
       match: ["rm -rf build", "rm -r src", "rm -Rf /", "sudo rm -rf ~/x", "find . -name '*.js' -delete", "find src -exec rm {} \\;"]
       no_match: ["rm -rf .sir/runs/logs", "rm -rf /tmp/x", "rm a.txt", "git rm -r --cached x"]
+  - id: hidden-command
+    class: destructive
+    detector: hidden-command
+    reason: The command word comes from an expansion this command sets or chooses, so the gate cannot see what it runs. Write the command literally.
+    examples:
+      match: ["E=sudo; $E ls", "C=x; C=y; $C", "${E:-ls} x", "$(echo ls) x", "* x", "for E in ls; do $E; done"]
+      no_match: ["E=ls; $E -la", "$TOOL --version", "$(which python3) x.py", "./scripts/*.sh", "ls"]
   - id: mv-out-of-repo
     class: destructive
     detector: mv-out-of-repo
