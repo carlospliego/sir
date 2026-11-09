@@ -4,7 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.6.0] — 2026-11-09
+
+### Added
+- **A code graph** (GAPS.md G28, v1): `sir graph find <name>` (where a symbol is defined, which files and tests reference it), `sir graph file <path>` (a file's symbols, imports, importers and tests), `sir graph hot` (the files tasks change and read most, from receipts and the gate log) and `sir graph build` (saves the cache). It covers JS/TS, Python and Go with regexes, so it says where to look, never what is true. A cache per checkout re-parses only changed files, and a query never writes, so read-only agents can run it. The surveyor and the implementer are told to start from it, and `sir task begin` returns `graph.hot` for the surveyor. `graph.enabled: false` turns it off, so bracket can compare tasks with and without it. Why: in bracket, 44% of a task's tool calls were exploration, 82% of the surveyor's. `test/graph.test.js`.
+- **`sir verify mutant`**: one mutated copy of the work directory and one configured check run in it, as one literal command. It copies tracked and untracked files under `$TMPDIR`, links dependency directories, applies one exact edit (refusing text that occurs zero or several times) and reports `killed`. The source is never touched. Verifiers and refuters are told to prefer it to copies and loops of their own; what to mutate and what the result means stay theirs. Why: in bracket, refuters' shell-variable mutant loops were 3 of the 4 gate denials, and the orchestrator built mutants by hand for every task. `test/mutant.test.js`.
+
 ### Fixed
+- **The catch suite** now compares with `origin/main` when local `main` is behind it, as `pr-check` does (`scripts/base-ref.js`). It also keeps its pass record in the main checkout, so a pass from one worktree counts in every other. Before, the 5.5.0 release reran a suite that had already passed ($9.01).
 - **`pr-check` compared a branch with a stale local `main`.** On 2026-11-09 the 5.5.0 release ran after PR #56 merged but before local `main` was pulled, so the merged G6 files counted as the release's own changes and the catch suite reran ($9.01). The base is now `origin/main` whenever local `main` is behind it (`scripts/base-ref.js`). The catch suite's own selection and its pass record, which also lives in each worktree, move to the same helper with 5.6.0, since a change to `scripts/catch-suite.js` runs the catch suite. `test/base-ref.test.js`.
 - **`gaps.js denials` ignored the rotated log** (`policy-decisions.jsonl.1`), so in bracket it saw 1,546 of 13,538 decisions. It reads both now. `test/gaps.test.js`.
 

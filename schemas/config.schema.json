@@ -134,6 +134,16 @@
         }
       }
     },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "The code graph: `sir graph find|file|hot` for the surveyor and implementer, and the frequently changed files in `sir task begin`. false turns it off (to compare tasks with and without it)."
+        }
+      }
+    },
     "models": {
       "type": "object",
       "description": "Model alias per role (sonnet | opus | haiku | fable | inherit). Never a dated model id.",

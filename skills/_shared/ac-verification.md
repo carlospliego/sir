@@ -24,6 +24,7 @@ Validate each return: `sir return check ac-verifier --json '<agent output>'`. A 
 ## 3. Refute every PASS — one agent per PASS, all in ONE message
 For each PASS (except `trivial`), spawn one `sir:ac-refuter` with only the task id, the AC text, index, `cwd`, and the verifier's cited `file:line` and `quote`. Not the verifier's reasoning.
 Validate: `sir return check ac-refuter --json '<output>'`.
+Verifiers and refuters build their own mutants, one command each, with `sir verify mutant` (see their instructions); you need not build mutated copies for them.
 
 ## 4. Adjudicate refutations yourself (orchestrator)
 For each REFUTED, read the cited `file:line` and check the claim:

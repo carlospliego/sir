@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 59/100** · open 11 · partial 4 · fixed 13 · weighted debt 26 of 63
+**Score: 61/100** · open 10 · partial 5 · fixed 13 · weighted debt 24.5 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -50,7 +50,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G25 | A Claude Code change silently disabled return validation and the verdict log | high | fixed | Returns handed back through `SubagentHandback` are validated and logged, a test replays the 2.1.319 payloads, and a live case fails when no verdict is logged |
 | G26 | The gate can still misjudge where a command runs: errexit in a condition or turned off by `setopt`/`eval`, an `or exit` guard in a pipe or background, a redefined or disabled `cd`, `env -C` | medium | open | A test per class shows the later segment judged in every directory it may run in (or denied), and bracket's replay gains no denial of a literal command that is safe wherever it runs |
 | G27 | The gate can still miss a command's real arguments or input: arguments passed through a shell function, a script fed to a shell or `source` on its input, flags carried by word splitting, `$_`, and a few zsh and bash precommands | high | open | A test per class shows the disguised form denied in every policy mode wherever the literal is, with no new denial of a literal command |
-| G28 | No map of the codebase: on a large repo sir finds code by reading files, which costs main-session context and misses distant callers and conventions | high | open | A code graph (symbols, callers, modules) that the surveyor, implementer and reviewers query instead of reading, and a bracket replay (past tasks rerun from their base commit, scored by acceptance tests written blind from the spec) shows sir with the graph at least matching plain Claude Code on quality at a lower cost per task than today |
+| G28 | No map of the codebase: on a large repo sir finds code by reading files, which costs main-session context and misses distant callers and conventions | high | partial | A code graph (symbols, callers, modules) that the surveyor, implementer and reviewers query instead of reading, and a bracket replay (past tasks rerun from their base commit, scored by acceptance tests written blind from the spec) shows sir with the graph at least matching plain Claude Code on quality at a lower cost per task than today |
 
 ## Plan
 
@@ -282,6 +282,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 - Priced runs: surveyor $0.64 each (11), implementer $1.39 (8), verifier and refuter $0.055 each (55 and 57).
 - The same files recur: 72% of task-level file reads hit one of 43 files that 3 or more tasks read; 6 files were read by 10 or more tasks.
 - **So:** a graph can save at most about $0.6–1.2 of a $4.50 full-path task (the surveyor and the exploring part of implementer and review runs), realistically 7–13% a task. That is a smaller lever than a fresh context per task, and G6 already drops the surveyor on small tasks. The replay (step 3) waits until 5.5.0's numbers from bracket are in. A cheap first step: give the surveyor and implementer a list of the frequently read files.
+**Status (2026-11-09, 5.6.0): partial.** v1 shipped: `lib/graph.js` and `sir graph find|file|hot|build` (definitions, references, imports and tests for JS/TS, Python and Go). The surveyor and implementer start from it, `sir task begin` returns the most-changed files, and `graph.enabled: false` turns it off for an on/off comparison in bracket (`test/graph.test.js`). Still open: review specialists (their agent file runs the catch-review cases), call edges finer than "references the name", and the bracket replay that the Done-when column requires.
 
 ### G25 — A Claude Code change silently disabled return validation
 **Evidence:** in Claude Code 2.1.319 subagents return through a `SubagentHandback` tool and SubagentStop carries an empty `last_assistant_message`. The return validator blocked a stop the agent could no longer act on, so `agent-end` recorded no end and nothing validated any return; it went unnoticed on `main` because nothing depended on it, until Phase 1's verdict rule made both live cases stop (found by `pr-check`, PR #47).
@@ -345,5 +346,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 59 | 11 | 4 | 13 | G6 fixed: small-change path and fresh-session advisory |
+| 2026-11-09 | 61 | 10 | 5 | 13 | G28 partial: code graph v1 |
 <!-- gaps:history:end -->

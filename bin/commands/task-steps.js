@@ -37,7 +37,9 @@ module.exports = ({ cmd, out, cwdOf }) => {
       ['active', ['task', 'active', id, '--session', flags.session]],
       ['checkpoint', ['task', 'state', id, '--json', JSON.stringify({ step: 'surveying', quick: q.eligible })]],
     ]);
-    out({ id, ...r, quick: q });
+    // GAPS.md G28: the files this repo's tasks change and read most, for the surveyor or the session to start from.
+    const g = ctx.config.graph && ctx.config.graph.enabled !== false ? { enabled: true, hot: require('../../lib/graph').hot(ctx.runs, ctx.root, { limit: 10 }).map((h) => h.file) } : { enabled: false };
+    out({ id, ...r, quick: q, graph: g });
     return r.ok ? 0 : 1;
   });
 
