@@ -99,6 +99,8 @@ test('B1: anything the gate cannot be sure of stays unresolved and denied', () =
     `D=${T} </nonexistent; rm -rf $D/`, `D=${T} >/nonexistent/dir/f; rm -rf $D/`, `D=${T} 2>/nonexistent/f; rm -rf $D/`,
     `D=${T}; command -p source /dev/stdin <<< 'D=/Users'; rm -rf $D/`, `D=${T}; time -p source ./x.sh; rm -rf $D/`, `D=${T}; command -p . ./x.sh; rm -rf $D/`,
     `D=${T}; compgen -VD x; rm -rf $D`, `D=${T}; cat <<< D=src; rm -rf $D`,
+    // second adversarial pass: zsh's nocorrect and - precommand modifiers hid eval
+    `D=${T}; N=D=/Users; nocorrect eval "$N"; rm -rf $D/`, `D=${T}; N=D=/Users; - eval "$N"; rm -rf $D/`, `D=${T}; N=D=; nocorrect eval "$N"; rm -rf $D/`,
   ]) assert.equal(rmHit(c), true, c);
 });
 
@@ -127,7 +129,7 @@ test('shell keywords no longer hide the command after them', () => {
   for (const c of [
     'for x in a; do rm -rf src; done', 'if true; then rm -rf src; fi', 'if false; then :; else rm -rf src; fi',
     'if false; then :; elif true; then rm -rf src; fi', 'while true; do rm -rf src; done', 'until false; do rm -rf src; done',
-    '! rm -rf src', 'if rm -rf src; then :; fi', 'while rm -rf src; do :; done', 'time rm -rf src',
+    '! rm -rf src', 'if rm -rf src; then :; fi', 'while rm -rf src; do :; done', 'time rm -rf src', 'nocorrect rm -rf src', '- rm -rf src',
   ]) assert.equal(rmHit(c), true, c);
   assert.equal(evaluate('while true; do git push --force; done').decision, 'deny');
   assert.deepEqual(shell.parse('if true; then rm -rf src; fi').map((s) => s.cmd), ['true', 'rm', 'fi']);
