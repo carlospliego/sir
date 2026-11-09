@@ -15,7 +15,8 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 ## Step 0 — Resolve the task
 Tasks run one at a time: `/sir:do <ID>` works that task, `/sir:do next` works the next ready one.
 - `next`: run `sir task next --session ${CLAUDE_SESSION_ID}` and take the first `pick` (tasks leased by other sessions are excluded). If nothing is ready, show `needs_plan`/`blocked` and stop.
-- `sir task show <ID>`. If `run_state.step` exists and is not `done`, say where it stopped and ask once: **resume from `<step>`** (recommended) or restart.
+- `sir task show <ID> --session ${CLAUDE_SESSION_ID}`. If `run_state.step` exists and is not `done`, say where it stopped and ask once: **resume from `<step>`** (recommended) or restart.
+- If `session.fresh_advised` is true, say in one line that this session already holds `session.context_tokens` tokens, which every turn of the task re-reads, and that `/clear` then `/sir:do <ID>` runs it cheaper. Then go on; it is not a question.
 
 ## Step 1 — Contract gate (plan mode)
 Run `sir task validate <ID>`.
@@ -25,8 +26,8 @@ Run `sir task validate <ID>`.
 > Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
 
 ## Step 2 — Survey (read-only)
-**Begin the task first:** `sir task begin <ID> --session ${CLAUDE_SESSION_ID}` claims it, makes it the active task and checkpoints `surveying`, in that order. If it returns `ok: false`, stop and report why from the step it `stopped_at`: on `claim`, `blocked_by` = dependencies not done yet (do them first — never work around it), `held_by`/`expires` = another live session holds it (do not work the task in parallel). Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
-Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbered list** — checkpoint `awaiting-user` first. Record the answers in the contract (`sir task write <ID> --replace --json .sir/runs/input/<ID>.json` (the revised contract, written with the Write tool) with the updated Constraints/Plan) so they survive compaction.
+**Begin the task first:** `sir task begin <ID> --session ${CLAUDE_SESSION_ID}` claims it, makes it the active task and checkpoints `surveying`, in that order. If it returns `ok: false`, stop and report why from the step it `stopped_at`: on `claim`, `blocked_by` = dependencies not done yet (do them first — never work around it), `held_by`/`expires` = another live session holds it (do not work the task in parallel). If its `quick.eligible` is true (a local, short task: `quick.files` are the files its Inputs name), skip the surveyor and Step 3: read `quick.files` yourself, ask your own blocking questions as below, and go on to Step 4. Otherwise spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
+Ask **all** blocking `questions` (yours and any surveyor's) **once, as one numbered list** — checkpoint `awaiting-user` first. Record the answers in the contract (`sir task write <ID> --replace --json .sir/runs/input/<ID>.json` (the revised contract, written with the Write tool) with the updated Constraints/Plan) so they survive compaction.
 
 ## Step 3 — Size check
 `sir estimate <ID> --json '{"files": <survey file count>}'`. If `recommend_split` is true, propose 2–5 sequential sub-tasks (each with its own ACs) and ask once: split (recommended) or proceed. Splitting = `sir task add` per sub-task with `depends_on` chaining, then do the first.
@@ -70,6 +71,7 @@ Changed: <files>   Where: <worktree path>
 Checks: <name> ✓ …   Receipt: .sir/runs/receipts/<ID>.json
 Next: /sir:review (optional) → /sir:ship
 ```
+Before the next task, recommend `/clear`: a task run in a fresh session re-reads less context on every turn.
 Then **wait**.
 
 ## Guardrails
@@ -81,7 +83,7 @@ Then **wait**.
 
 ## Build mode
 When [/sir:build](../build/SKILL.md) runs this stage, the task id is given (`detail` from `sir build status`). Never ask the user anything and never wait. These override the named steps; the rest runs as written.
-- **Every step runs, however small the task.** Build mode changes how questions are answered, never which steps run: the Step 2 survey spawns its `sir:surveyor` agent, and Step 4 enters the worktree with the **EnterWorktree** tool (`path`). Working in it with `cd` or `--cwd` is only for when EnterWorktree does not exist in this session; choosing it to save time is skipping a step.
+- **Every step runs, however small the task, and build mode never takes the quick path** (Step 2 surveys even when `quick.eligible` is true). Build mode changes how questions are answered, never which steps run: the Step 2 survey spawns its `sir:surveyor` agent, and Step 4 enters the worktree with the **EnterWorktree** tool (`path`). Working in it with `cd` or `--cwd` is only for when EnterWorktree does not exist in this session; choosing it to save time is skipping a step.
 - **Recommendations are answers.** Wherever a step would ask (Step 0 resume → resume; Step 1 warnings → proceed; Step 2 questions; Step 3 size check → proceed), take the recommended answer and record it: write `{"stage": "do", "question", "answer", "why"}` to `.sir/runs/input/assume-<n>.json` (inside the current worktree in a worktree session) and run `sir build assume <slug> --json .sir/runs/input/assume-<n>.json`. Still record Step 2 answers in the contract.
 - **Stopping the build** from this stage: checkpoint `blocked` with the reason as `note`, `sir task release <ID> --session ${CLAUDE_SESSION_ID}`, leave a worktree session with **ExitWorktree** with `keep`, then `sir build stop <slug> --reason "<ID>: <reason>" --stage do` and return to the build loop.
 - **No recommendation → stop the build.** A question with no sensible recommendation (reason: the question); a contract that fails `sir task validate` (Step 1) or turns out wrong or impossible (Step 5; reason: `contract wrong: <why>`).

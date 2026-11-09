@@ -125,10 +125,18 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     return t.lint.errors.length ? 1 : 0;
   });
 
-  cmd('task show', 'Parsed contract + run state as JSON', (args, flags) => {
+  cmd('task show', 'Parsed contract + run state as JSON; with --session S also the context that session holds and whether a fresh session is advised (context.fresh_session_tokens)', (args, flags) => {
     const ctx = ctxOf(flags);
     const t = work.load(ctx, args[0]);
-    out({ ...t, file: t.file && path.relative(ctx.root, t.file), run_state: work.getRunState(ctx, args[0]) });
+    const res = { ...t, file: t.file && path.relative(ctx.root, t.file), run_state: work.getRunState(ctx, args[0]) };
+    if (flags.session && flags.session !== true) {
+      // Every turn of a task re-reads the whole session context, so a task started late in a long session costs
+      // several times what it costs in a fresh one (GAPS.md G6).
+      const threshold = ctx.config.context.fresh_session_tokens;
+      const used = require('../../lib/trace').contextTokens(ctx, String(flags.session));
+      res.session = { context_tokens: used, fresh_advised: !!(threshold && used !== null && used > threshold), threshold };
+    }
+    out(res);
   });
 
   cmd('task list', 'List todo entries (--open for open only)', (args, flags) => {
