@@ -16,6 +16,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   - `sir metrics` needs no change: its first-pass rate and repair runs now count the folded rounds. Records written before this change still parse.
   - **A verdict now needs the agents that produce it.** The guardrail "never verify without spawning the independent agents" was prose only, and the new catch suite's baseline found the orchestrator recording an AC's verdict itself, with no verifier, in 9 of 10 runs of `catch-stale-ac`. `sir verify record` now refuses an agent-method verdict that no `sir:ac-verifier` return logged since the last record backs, and a full-path PASS that no logged `sir:ac-refuter` return backs. The one exception is an UNCLEAR marked `"malformed": true`, for a return that would not parse.
   - `test/record-rounds.test.js` covers all of it.
+- **A verifier that corrected itself mid-answer turned correct work into UNCLEAR.** It wrote a FAIL block, then a PASS block; the stop hook took the last one, and the orchestrator, seeing two verdicts, recorded neither. A sir agent's final message must now hold exactly one JSON block: a second one is sent back for the bounded retry. The catch suite found it (`catch-assert-after-wrong-step-twin`, 8/10); `test/return-one-block.test.js` covers it.
 
 ## [5.3.0] — 2026-11-08
 

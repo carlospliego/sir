@@ -15,6 +15,9 @@ function decide(input) {
   if (input.stop_hook_active) return null;
   const agent = agentName(input.agent_type);
   if (!agent) return null;
+  // Exactly one block: a second one (a self-correction) leaves the orchestrator two verdicts to choose from.
+  const blocks = (String(input.last_assistant_message || '').match(/```(?:json)?\s*\n[\s\S]*?```/g) || []).length;
+  if (blocks > 1) return { decision: 'block', reason: `[sir] Your final message has ${blocks} JSON blocks; it must be exactly one fenced JSON block matching the ${agent} return shape. If you changed your mind, reply with only the final one.` };
   let value;
   try { value = extractJson(input.last_assistant_message || ''); } catch (e) {
     return { decision: 'block', reason: `[sir] Your final message must be exactly one fenced JSON block matching the ${agent} return shape in your instructions (it did not parse: ${e.message}). Reply with only that block.` };
