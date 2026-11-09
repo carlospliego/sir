@@ -27,7 +27,7 @@ Most cases score 10/10, so they may be easier than real catches: `bracket`'s 6 c
 - `catch-stale-ac` (7/10): in 3 runs the orchestrator recorded the AC's verdict itself, without a verifier.
 - `catch-assert-after-wrong-step-twin` (8/10): in 2 runs the verifier returned two JSON blocks (a FAIL, then a self-corrected PASS), and correct work was recorded UNCLEAR.
 
-Each has a fix with this case as its failing eval; see `CHANGELOG.md`.
+Each gets a fix in sir with its case as the failing eval (the first ships with recording every verification round).
 
 **Weekly.** `npm run catch:weekly` runs every case of both tags, whatever changed. The model behind the agents drifts, and changes to the suite's shared code run only the verification cases per PR. Scheduling it is GAPS.md G17.
 
