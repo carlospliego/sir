@@ -55,3 +55,17 @@ test('catch suite: a change to review, planning or their agents runs the review 
   assert.deepEqual(S.select(['agents/ac-verifier.md']), ['catch']);
   assert.ok(S.casesFor({ tag: 'catch-review' }).includes('plan-catch-weak-ac'));
 });
+
+test('catch suite: the guarded hash changes with a guarded file and ignores everything else', () => {
+  const g = S.GATES.find((x) => x.tag === 'catch');
+  const files = ['lib/verify.js', 'README.md'];
+  const before = S.guardedHash(g, files);
+  assert.equal(S.guardedHash(g, ['lib/verify.js', 'README.md', 'lib/pricing.js']), before, 'an unguarded file does not count');
+  assert.notEqual(S.guardedHash(g, ['lib/verify.js', 'lib/policy.js']), before, 'another guarded file does');
+});
+
+test('catch suite: shared suite code alone does not run the review cases per PR; the weekly run covers it', () => {
+  assert.deepEqual(S.select(['scripts/catch-suite.js']), ['catch']);
+  assert.deepEqual(S.select(['evals/thresholds.json']), ['catch']);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'scripts', 'catch-suite.js'), 'utf8'), /cmd === 'weekly'/);
+});

@@ -5,7 +5,9 @@
 //
 //   node scripts/catch-suite.js run [--runs 3] [--case <name>[,<name>|<prefix>*]] [--tag catch] [--out <file>] [-j 4]
 //   node scripts/catch-suite.js select [--base main]      the case tags this branch's changes call for
-//   node scripts/catch-suite.js gate [--base main]        select, run, judge, rerun once if asked, record
+//   node scripts/catch-suite.js gate [--base main] [--force]  select, run, judge, rerun once if asked, record; a gate
+//                                                        whose guarded files are unchanged since it last passed is skipped
+//   node scripts/catch-suite.js weekly                     every case, whatever changed (model drift, shared suite code)
 //
 // Cases run through scripts/e2e.js (a real headless session per run), not `claude plugin eval`: the eval sandbox
 // cannot run git on macOS (the xcrun shim behind /usr/bin/git cannot write its cache), so sir's git-native
@@ -33,12 +35,12 @@ const GATES = [
   },
   {
     // Plan review and phase review: what verification structurally cannot catch (an AC weaker than its spec,
-    // an interaction across tasks). About $1 a run, so only review changes pay for them.
+    // an interaction across tasks). About $1 a run, so only review changes pay for them per PR; the weekly run
+    // (catch-suite.js weekly) covers changes to the shared suite code and model drift.
     tag: 'catch-review',
     paths: [
       'skills/review/', 'skills/plan/', 'agents/review-specialist.md', 'agents/review-validator.md', 'lib/review.js', 'bin/commands/review.js',
       'review/', 'schemas/finding.schema.json', 'evals/review-catch-', 'evals/plan-catch-', 'scripts/eval-scaffolds/pairs/review-',
-      'scripts/eval-thresholds.js', 'scripts/catch-suite.js', 'evals/thresholds.json',
     ],
   },
 ];
@@ -46,6 +48,19 @@ const GATES = [
 function select(files) {
   return GATES.filter((g) => files.some((f) => g.paths.some((p) => (p.endsWith('/') || p.endsWith('-') ? f.startsWith(p) : f === p)))).map((g) => g.tag);
 }
+
+// A hash of every tracked file a gate guards. Unchanged since that gate last passed, a re-run of pr-check
+// skips it: the same code gives the same verdict, and the weekly run catches drift in the model itself.
+function guardedHash(gateDef, files = null) {
+  const list = (files || execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean))
+    .filter((f) => gateDef.paths.some((p) => (p.endsWith('/') || p.endsWith('-') ? f.startsWith(p) : f === p))).sort();
+  const h = require('crypto').createHash('sha256');
+  for (const f of list) { h.update(f + '\0'); try { h.update(fs.readFileSync(path.join(ROOT, f))); } catch { h.update('missing'); } h.update('\0'); }
+  return h.digest('hex');
+}
+const PASSES = path.join(ROOT, '.sir', 'runs', 'catch-passes.json');
+function readPasses() { try { return JSON.parse(fs.readFileSync(PASSES, 'utf8')); } catch { return {}; } }
+function writePasses(p) { fs.mkdirSync(path.dirname(PASSES), { recursive: true }); fs.writeFileSync(PASSES, JSON.stringify(p, null, 2) + '\n'); }
 
 function changedFiles(base) {
   const out = (args) => spawnSync('git', args, { cwd: ROOT, encoding: 'utf8' }).stdout || '';
@@ -110,8 +125,13 @@ function main(argv) {
     return 0;
   }
   if (cmd === 'gate') {
-    const tags = select(changedFiles(f.base || 'main'));
-    if (!tags.length) { console.log(JSON.stringify({ ok: true, ran: false, reason: 'no change to a catch-suite path' })); return 0; }
+    const selected = select(changedFiles(f.base || 'main'));
+    if (!selected.length) { console.log(JSON.stringify({ ok: true, ran: false, reason: 'no change to a catch-suite path' })); return 0; }
+    const passes = readPasses();
+    const hashes = Object.fromEntries(selected.map((t) => [t, guardedHash(GATES.find((g) => g.tag === t))]));
+    const tags = selected.filter((t) => f.force || passes[t] !== hashes[t]);
+    const skipped = selected.filter((t) => !tags.includes(t));
+    if (!tags.length) { console.log(JSON.stringify({ ok: true, ran: false, reason: `passed before on these exact files: ${skipped.join(', ')}` })); return 0; }
     const names = [...new Set(tags.flatMap((tag) => casesFor({ tag })))];
     const first = runEval({ runs: 3, cases: names, out: path.join(RESULTS, `catch-gate-${stamp}.json`) });
     const r = thresholds(['check', '--results', first]);
@@ -120,11 +140,23 @@ function main(argv) {
     if (r.status === 3) files = [first, runEval({ runs: 3, cases: JSON.parse(r.stdout).rerun, out: path.join(RESULTS, `catch-gate-${stamp}-rerun.json`) })];
     const final = thresholds(['check', '--results', files.join(','), '--record']);
     process.stdout.write(final.stdout);
-    return final.status === 0 ? 0 : 1;
+    if (skipped.length) console.log(`(skipped, passed before on these exact files: ${skipped.join(', ')})`);
+    if (final.status !== 0) return 1;
+    for (const t of tags) passes[t] = hashes[t];
+    writePasses(passes);
+    return 0;
   }
-  console.error('usage: catch-suite.js run|select|gate');
+  if (cmd === 'weekly') {
+    // Every case of every gate, whatever changed: shared suite code and the model itself drift too (GAPS.md G17).
+    const names = [...new Set(GATES.flatMap((g) => casesFor({ tag: g.tag })))];
+    const out = runEval({ runs: 3, cases: names, out: path.join(RESULTS, `catch-weekly-${stamp}.json`) });
+    const r = thresholds(['check', '--results', out, '--record']);
+    process.stdout.write(r.stdout);
+    return r.status === 0 ? 0 : 1;
+  }
+  console.error('usage: catch-suite.js run|select|gate [--force]|weekly');
   return 2;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { GATES, select, copyPlugin, casesFor };
+module.exports = { GATES, select, copyPlugin, casesFor, guardedHash };
