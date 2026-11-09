@@ -1,6 +1,6 @@
 # PDLC
 
-**Contents:** [The idea](#the-idea) · [Pick your path](#pick-your-path) ([New Project](#new-project), [New Feature](#new-feature)) · [Rules for every handoff](#rules-for-every-handoff) · [1 Repo setup](#step-1-repo-setup) · [2 Spec](#step-2-spec) · [3 Plan](#step-3-plan) · [4 Briefs](#step-4-briefs) · [5 Build](#step-5-build) · [6 After each build](#step-6-after-each-build)
+**Contents:** [The idea](#the-idea) · [Pick your path](#pick-your-path) ([New Project](#new-project), [New Feature](#new-feature), [Small Change](#small-change)) · [Rules for every handoff](#rules-for-every-handoff) · [1 Repo setup](#step-1-repo-setup) · [2 Spec](#step-2-spec) · [3 Plan](#step-3-plan) · [4 Briefs](#step-4-briefs) · [5 Build](#step-5-build) · [6 After each build](#step-6-after-each-build)
 
 ## The idea
 
@@ -28,6 +28,15 @@ Adding to an existing project. If sir isn't set up in this repo yet, run `/sir:i
 2. **Plan:** say yes, and approve the feature spec, plan and tasks in the same session. If you said no, run `/sir:plan feature {feature}` later ([Step 5](#step-5-build)). **Commit.**
 3. **Build:** `/sir:build docs/features/{feature}.md` ([Step 5](#step-5-build)).
 4. **Review and merge** the PR ([Step 6](#step-6-after-each-build)).
+
+### Small Change
+
+A bug fix or a change to a few files you can describe in a sentence. No product spec, feature spec or plan; verification is the same as in a build.
+
+1. **Start fresh:** `/clear` first. Every turn of a task re-reads the whole session, so a task started late in a long session costs several times more. `/sir:do` notes it when the session is large (over `context.fresh_session_tokens`, 100,000 by default).
+2. **Contract:** `/sir:task add {title}`. Name the files in Inputs and keep the ACs to what the change must do.
+3. **Do:** `/sir:do <ID>`. A task whose Inputs name 1–3 files that exist, with at most 3 plan steps and 4 ACs, takes the quick path: no surveyor and no size check, because the session reads those files itself. Every AC is still verified and refuted by separate agents. `sir task begin` decides this (`quick.reasons` says why a task is not quick), never the model; `do.quick: false` turns it off. `/sir:build` never takes it.
+4. **Ship:** `/sir:ship` opens the PR. Review and merge it ([Step 6](#step-6-after-each-build)).
 
 ---
 

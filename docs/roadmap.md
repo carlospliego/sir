@@ -101,7 +101,7 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
      - no difference: sir's claim narrows to records, safety and hands-off throughput, small supervised changes go to plain Claude Code, and the ceremony cuts become urgent;
      - plain better: stop and investigate.
 6. **Ceremony cuts**, each gated by the catch suite, the live cases and the G2 bench:
-   - **a small-change path** (G6): `task add → do → ship`, with no feature spec, no plan doc, and no surveyor when the change is local, but **full verification**;
+   - **a small-change path** (G6): `task add → do → ship`, with no feature spec, no plan doc, and no surveyor when the change is local, but **full verification**; done 2026-11-09 for interactive `/sir:do` (`lib/quick.js`), with a fresh-session advisory; build mode still surveys;
    - **a fresh context per task** (simulated −21%), with phase review kept as the backstop for bugs that span tasks;
    - **leaner subagent traffic** (−8%).
 7. **G7, a behavioural verifier** that drives the running app against each requirement. This is the lever toward near-perfect.

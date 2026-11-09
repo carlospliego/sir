@@ -5,6 +5,7 @@
 const path = require('path');
 const { spawnSync } = require('child_process');
 const work = require('../../lib/work');
+const quick = require('../../lib/quick');
 
 const SIR = path.join(__dirname, '..', 'sir.js');
 
@@ -23,16 +24,20 @@ function sequence(cwd, steps) {
 }
 
 module.exports = ({ cmd, out, cwdOf }) => {
-  cmd('task begin', 'Start a task: task begin <ID> --session S [--ttl SEC] = task claim, task active, task state {"step":"surveying"}; stops at the first failure; safe to re-run', (args, flags) => {
+  cmd('task begin', 'Start a task: task begin <ID> --session S [--ttl SEC] = task claim, task active, task state {"step":"surveying","quick":<eligible>}; reports quick {eligible, files, reasons} (the small-change path); stops at the first failure; safe to re-run', (args, flags) => {
     const id = args[0];
     if (!id || !flags.session || flags.session === true) { out({ error: 'usage: task begin <ID> --session S [--ttl SEC]' }); return 2; }
     const ttl = flags.ttl ? ['--ttl', String(flags.ttl)] : [];
+    // GAPS.md G6: whether this task takes the small-change path, recorded in run state with the checkpoint.
+    const ctx = work.context(cwdOf(flags));
+    const t = work.load(ctx, id);
+    const q = t.parsed ? quick.check(ctx, t.parsed) : { eligible: false, files: [], reasons: ['no contract'] };
     const r = sequence(cwdOf(flags), [
       ['claim', ['task', 'claim', id, '--session', flags.session, ...ttl]],
       ['active', ['task', 'active', id, '--session', flags.session]],
-      ['checkpoint', ['task', 'state', id, '--json', JSON.stringify({ step: 'surveying' })]],
+      ['checkpoint', ['task', 'state', id, '--json', JSON.stringify({ step: 'surveying', quick: q.eligible })]],
     ]);
-    out({ id, ...r });
+    out({ id, ...r, quick: q });
     return r.ok ? 0 : 1;
   });
 

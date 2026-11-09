@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 56/100** · open 12 · partial 4 · fixed 12 · weighted debt 28 of 63
+**Score: 59/100** · open 11 · partial 4 · fixed 13 · weighted debt 26 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -28,7 +28,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | fixed | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
 | G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | open | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
 | G5 | `/sir:spec` interviews but doesn't brainstorm or end with an agreed plan; its hand-off contradicts PDLC.md | high | fixed | `/sir:spec` has a shape step (challenge, 2–3 approaches, a pick) and its hand-off always leads to `/sir:plan feature`; a contract test checks both |
-| G6 | Ceremony isn't sized to the change: two specs per feature, no documented quick path | medium | open | PDLC.md documents a small-change path, and the product spec and feature spec are merged or the duplication is justified in docs/architecture.md |
+| G6 | Ceremony isn't sized to the change: two specs per feature, no documented quick path | medium | fixed | PDLC.md documents a small-change path, and the product spec and feature spec are merged or the duplication is justified in docs/architecture.md |
 | G7 | No user-level evaluator: verifiers read code and run unit checks, never use the running product | high | open | A verifier mode runs the app (Playwright, CLI or HTTP) against each requirement, and an eval shows it catching a bug that unit checks miss |
 | G8 | Specs drift after merge: nothing checks `docs/features/*.md` still matches the code | medium | open | A `sir spec drift` check (or review profile) flags a requirement the code no longer meets, with a test |
 | G9 | All review comes from one model family | low | open | An optional second-model reviewer is supported and documented, with an eval comparing findings |
@@ -120,6 +120,11 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Done when:** the quick path is documented and the two-spec question is decided in docs/architecture.md.
 **Update (2026-11-08):** superpowers v7.0.0 sizes the work after understanding it; Compound Engineering's ce-plan now defaults to one PR and splits only for a concrete gate. The bench smoke run shows the cost of no sizing: a one-function library took 19 minutes through `/sir:build`.
 **Update (2026-11-08, second run):** the full bench makes this concrete: on three single-feature cases `/sir:build` averaged $3.01 and 596 s against plain Claude's $0.12 and 31 s, with equal results. A routing rule (small, well-specified changes skip the fan-out, or use one independent critic) is the cheapest place to recover most of that cost.
+**Status (2026-11-09): fixed.** PDLC.md has a Small Change path (`/sir:task add` → `/sir:do` → `/sir:ship`), and docs/architecture.md keeps the two specs with distinct jobs. Where a small task's cost went in bracket (5 tasks on 5.4.1, aggregate numbers only): the main session was 63–72% of each task. It runs tasks back to back in one session, so a task started with 129K–371K tokens already in context and re-read them on every turn (BRAC-077, one AC: 291K at its start, main session $1.03 of $1.43). The surveyor cost $0.23–0.60 a task, and verifier plus refuter $0.24–0.81. So the path cuts two things and keeps verification:
+- **Quick path** (`lib/quick.js`): `sir task begin` reports `quick`, eligible when the contract's Inputs name 1–3 files that exist, with at most 3 plan steps and 4 ACs. An interactive `/sir:do` then skips the surveyor and the size check. The CLI decides, not the model; `do.quick: false` turns it off.
+- **Fresh session:** `sir task show <ID> --session S` reports the context the session holds; above `context.fresh_session_tokens` (100,000) `/sir:do` notes that `/clear` first would cost less (a notice, not a question, so a headless run never stalls), and every hand-off recommends it.
+- Tests: `test/quick-path.test.js`. Expected on a BRAC-077-sized task, about $1.43 → $0.40–0.60; to be measured on bracket's next small tasks, not yet measured.
+**Still open:** build mode never takes the quick path, because the hands-off-build grader requires the surveyor and only the owner changes a grader. And `/sir:plan feature`'s spec.md should link the product spec for Problem and Goals instead of restating them, a change to `skills/plan/` (it runs the catch-review cases).
 **Update (2026-11-08, 5.4.0):** planned as docs/roadmap.md step 6 (`task add → do → ship`, no feature spec, no plan doc, no surveyor for a local change, but full verification), after the G2 bench. See G20.
 
 ### G7 — No user-level evaluator
@@ -334,5 +339,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 56 | 12 | 4 | 12 | G28 added: a code graph for large repos, validated by a bracket replay |
+| 2026-11-09 | 59 | 11 | 4 | 13 | G6 fixed: small-change path and fresh-session advisory |
 <!-- gaps:history:end -->
