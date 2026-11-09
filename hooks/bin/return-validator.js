@@ -68,6 +68,13 @@ function accepted(input) {
   return extractJson(text);
 }
 
+function handedBackHere(input) {
+  try {
+    const runs = require('../../lib/work').context(input.cwd || process.cwd()).runs;
+    return require('../../lib/agent-runs').handedBack(runs, input.session_id, input.agent_id);
+  } catch { return false; }
+}
+
 function decide(input) {
   if (input.stop_hook_active) return null;
   const agent = agentName(input.agent_type);
@@ -75,6 +82,8 @@ function decide(input) {
   const r = returnText(input);
   // A handed-back return was checked at the handback; the agent has delivered it, so a block here cannot reach it.
   if (r.via === 'handback') return null;
+  // The transcript may not hold the handback yet (or be where the stop says): its record at the handback counts.
+  if (!r.text.trim() && handedBackHere(input)) return null;
   const reason = problem(agent, r.text);
   return reason ? { decision: 'block', reason } : null;
 }

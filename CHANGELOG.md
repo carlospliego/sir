@@ -5,6 +5,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Fixed
+- **Verifier and refuter returns could go unlogged** (found by this PR's `pr-check`). A SubagentStop can fire before Claude Code writes the handback to the agent's transcript. After the session enters a worktree, the transcript path it gives can also point where nothing is. The stop then saw no return. It blocked a surveyor that had already handed back, and it logged no end and no verdict for 7 of 10 verifier and refuter returns. So `sir verify record` refused the task, correctly. A valid handback is now recorded as it completes (`hooks/bin/handback-done.js`, PostToolUse): its end, and for a verifier or refuter its verdict. The stop uses that record instead of blocking, and logs nothing twice. `test/handback-returns.test.js` covers it.
 - **The gate judges a command word it cannot read literally** (GAPS.md G23). `E=rm; $E -rf /x` was only "unparseable", so warn mode allowed it, and a quoted `"$E"` escaped even that.
   - A command word that the same command sets once to literal words now resolves, and gets exactly the literal command's decision. That covers `$W/.venv/bin/python` when `W` is set to a literal path.
   - A `$NAME` the command never sets, a path glob, or a `$(which x)`-style lookup is judged as every command a rule names, and is denied when any of them would be.

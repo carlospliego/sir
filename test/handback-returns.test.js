@@ -48,6 +48,43 @@ test('SubagentStop after a handback: agent-end logs the verdict and the end', ()
   assert.equal(ends.length, 1);
 });
 
+// pr-check, 2026-11-09: SubagentStop can fire before Claude Code has written the handback to the agent's
+// transcript, and after the session enters a worktree the transcript path it gives can point where nothing is.
+// The stop then saw no return: it blocked a surveyor that had already handed back, and logged no end and no
+// verdict for most verifiers and refuters. A valid handback is now recorded as it completes (PostToolUse).
+const handedBack = (dir, message, agentId = 'ag1', type = 'sir:ac-verifier') => ({ ...handback(dir, message, agentId, type), hook_event_name: 'PostToolUse', tool_response: { success: true } });
+const runsOf = (dir) => path.join(dir, '.sir', 'runs');
+const verdictRows = (dir) => { try { return fs.readFileSync(path.join(runsOf(dir), 'verdicts.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
+const endRows = (dir) => { try { return fs.readdirSync(path.join(runsOf(dir), 'agents')).flatMap((f) => fs.readFileSync(path.join(runsOf(dir), 'agents', f), 'utf8').trim().split('\n')).filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.ev === 'end'); } catch { return []; } };
+
+test('a valid handback is logged when it completes, so a stop that cannot read the transcript loses nothing', () => {
+  const dir = initRepo({});
+  hook('sir-hook.js', handedBack(dir, block(fail)));
+  assert.deepEqual(verdictRows(dir).map((x) => [x.agent, x.agent_id, x.ac_index, x.outcome]), [['ac-verifier', 'ag1', 1, 'FAIL']]);
+  assert.equal(endRows(dir).length, 1, 'the end is on record');
+  // The stop then finds no transcript: no block, and nothing logged twice.
+  const r = hook('sir-hook.js', stop(dir, { agent_transcript_path: path.join(os.tmpdir(), 'sir-missing', 'agent.jsonl') }));
+  assert.equal(r.json, null, `no block: ${r.stdout}`);
+  assert.equal(verdictRows(dir).length, 1);
+  // A stop that can read it does not log it again either.
+  hook('sir-hook.js', stop(dir, { agent_transcript_path: transcript(block(fail)) }));
+  assert.equal(verdictRows(dir).length, 1);
+});
+
+test('a surveyor that handed back is not blocked at a stop whose transcript is missing', () => {
+  const dir = initRepo({});
+  const ret = block({ files: [], conventions: [], overlapping_tasks: [], questions: [] });
+  hook('sir-hook.js', handedBack(dir, ret, 'sv1', 'sir:surveyor'));
+  const r = hook('sir-hook.js', stop(dir, { agent_type: 'sir:surveyor', agent_id: 'sv1', agent_transcript_path: '/nonexistent/agent.jsonl' }));
+  assert.equal(r.json, null, `no block: ${r.stdout}`);
+});
+
+test('an invalid handback that went through after its one denial is not logged as a verdict', () => {
+  const dir = initRepo({});
+  hook('sir-hook.js', handedBack(dir, 'not json'));
+  assert.equal(verdictRows(dir).length, 0);
+});
+
 test('SubagentStop with neither a message nor a handback still blocks as malformed', () => {
   const dir = initRepo({});
   const r = hook('sir-hook.js', stop(dir, {}));
