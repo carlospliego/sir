@@ -7,6 +7,7 @@
 //   - skill names match their directory; descriptions are present and within limits
 //   - skills that write files with Claude's tools list Write and Edit in allowed-tools; CLI-only skills do not
 //   - agents declare an explicit tools allowlist
+//   - verifiers, refuters and review specialists keep the rule that they mutate code only in a $TMPDIR copy (B2)
 //   - hooks/hooks.json references scripts that exist
 //   - schemas/*.json parse and only use keywords lib/schema.js implements
 //   - policy/*.yaml validates against schemas/policy.schema.json
@@ -128,6 +129,10 @@ function lintSkills() {
   }
 }
 
+// B2: agents that judge work may try a change only in a temp copy of the repository, never in it.
+const COPY_ONLY_AGENTS = ['ac-verifier', 'ac-refuter', 'review-specialist'];
+const COPY_RULE = 'Mutate code only in a copy under `$TMPDIR`.';
+
 function lintAgents() {
   for (const file of walk(path.join(ROOT, 'agents'), (p) => p.endsWith('.md'))) {
     const { data } = parseFrontmatter(file);
@@ -139,6 +144,7 @@ function lintAgents() {
     if (!data.description) report(file, 'missing description');
     if (!data.tools) report(file, 'agents must declare an explicit tools allowlist');
     if (data.model && !MODEL_ALIASES.has(data.model)) report(file, `model must be an alias (${[...MODEL_ALIASES].join('|')})`);
+    if (COPY_ONLY_AGENTS.includes(base) && !fs.readFileSync(file, 'utf8').includes(COPY_RULE)) report(file, `must keep the rule "${COPY_RULE}" (docs/roadmap.md B2)`);
   }
 }
 
