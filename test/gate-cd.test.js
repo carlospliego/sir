@@ -83,3 +83,27 @@ for (const mode of Object.keys(REPOS)) {
     }
   });
 }
+
+// Adversarial round 2 (a regression in this branch): paths were resolved textually, so `..` after a symlink in a
+// scratch area that points at the repository looked like scratch. The kernel resolves `..` after following the link.
+for (const mode of Object.keys(REPOS)) {
+  test(`round 2 (${mode}): a path through a symlink is judged where it really leads`, () => {
+    const repoDir = REPOS[mode];
+    const base = path.basename(repoDir);
+    const L = path.join(fs.realpathSync(os.tmpdir()), `sir-g24-link-${process.pid}-${mode}`);
+    try { fs.unlinkSync(L); } catch { /* none yet */ }
+    fs.symlinkSync(path.join(repoDir, 'src'), L); // L/.. is the repository
+    try {
+      for (const c of [
+        `cd -P ${L}/.. && rm -rf src`,
+        `cd ${L} && rm -rf ../src`,
+        `rm -rf ${L}/../src`,
+        `cd ${L}/.. && rm -rf ${base}/src`,
+      ]) assert.equal(decide(mode, c), 'deny', c);
+      assert.equal(decide(mode, `cd -P ${L}/.. && touch src/a.js`, { agentType: 'sir:ac-refuter' }), 'deny');
+      assert.equal(decide(mode, `touch ${L}/../src/a.js`, { agentType: 'sir:ac-refuter' }), 'deny');
+      // a plain scratch path with `..` stays scratch
+      assert.notEqual(decide(mode, `rm -rf ${T}/a/../b`), 'deny');
+    } finally { fs.unlinkSync(L); }
+  });
+}
