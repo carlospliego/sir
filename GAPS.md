@@ -13,7 +13,6 @@ How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medi
 Ranked by severity × how cheap the fix is.
 1. **G17: schedule the evals and live cases.** Medium and cheap; the parallel path and the cost pricing are now only checked by hand or by pr-check's two live cases. First step: a scheduled routine that runs the eval suite and `hands-off-build-parallel`, and reports regressions against `evals/baseline.json`.
 2. **G2 with G1: a case plain Claude fails, then the ablation.** Now measurable in USD per accepted change (G3). High; the most important open question is whether sir's cost buys anything. First step: build one case and run only the plain arm 3 times until it fails some runs (several interacting features with a trap, or a constrained context); then run sir against it, and sir with one independent critic instead of the per-AC fan-out.
-
 3. **G6: size the ceremony to the change.** Medium, and the bench says it is where most of sir's cost and time go. First step: document the small-change path in PDLC.md and add a failing test that `/sir:build` on a one-task plan skips nothing mechanical but uses one verifier per task, not one per AC plus refuters.
 
 Then: G7 (a verifier that drives the product). Later: G4, G8, G9, G13, G14, G18.
