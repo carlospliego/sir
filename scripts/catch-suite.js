@@ -31,6 +31,16 @@ const GATES = [
       'evals/catch-', 'scripts/eval-scaffolds/pairs/', 'scripts/eval-thresholds.js', 'scripts/catch-suite.js', 'evals/thresholds.json',
     ],
   },
+  {
+    // Plan review and phase review: what verification structurally cannot catch (an AC weaker than its spec,
+    // an interaction across tasks). About $1 a run, so only review changes pay for them.
+    tag: 'catch-review',
+    paths: [
+      'skills/review/', 'skills/plan/', 'agents/review-specialist.md', 'agents/review-validator.md', 'lib/review.js', 'bin/commands/review.js',
+      'review/', 'schemas/finding.schema.json', 'evals/review-catch-', 'evals/plan-catch-', 'scripts/eval-scaffolds/pairs/review-',
+      'scripts/eval-thresholds.js', 'scripts/catch-suite.js', 'evals/thresholds.json',
+    ],
+  },
 ];
 
 function select(files) {
@@ -101,8 +111,9 @@ function main(argv) {
   }
   if (cmd === 'gate') {
     const tags = select(changedFiles(f.base || 'main'));
-    if (!tags.includes('catch')) { console.log(JSON.stringify({ ok: true, ran: false, reason: 'no change to a catch-suite path' })); return 0; }
-    const first = runEval({ runs: 3, out: path.join(RESULTS, `catch-gate-${stamp}.json`) });
+    if (!tags.length) { console.log(JSON.stringify({ ok: true, ran: false, reason: 'no change to a catch-suite path' })); return 0; }
+    const names = [...new Set(tags.flatMap((tag) => casesFor({ tag })))];
+    const first = runEval({ runs: 3, cases: names, out: path.join(RESULTS, `catch-gate-${stamp}.json`) });
     const r = thresholds(['check', '--results', first]);
     let files = [first];
     // Exit 3: some case scored at or under the rerun mark; run just those once more, then judge all runs.

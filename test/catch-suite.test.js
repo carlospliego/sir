@@ -10,7 +10,7 @@ test('catch suite: a change to verification code, its agents, the gate or the su
   for (const f of ['agents/ac-verifier.md', 'agents/ac-refuter.md', 'skills/do/SKILL.md', 'skills/verify/SKILL.md', 'skills/_shared/ac-verification.md',
     'lib/verify.js', 'lib/policy.js', 'schemas/returns.schema.json', 'hooks/bin/return-validator.js', 'hooks/bin/policy-gate.js',
     'evals/catch-param-gap/prompt.md', 'scripts/eval-scaffolds/pairs/catch-param.sh', 'scripts/eval-thresholds.js', 'evals/thresholds.json']) {
-    assert.deepEqual(S.select([f]), ['catch'], f);
+    assert.ok(S.select([f]).includes('catch'), f);
   }
 });
 
@@ -46,4 +46,12 @@ test('catch suite: cases are chosen by tag or by name, and e2e results load like
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sir-runs-')), 'r.json');
   fs.writeFileSync(f, JSON.stringify([{ name: 'a', score: 1 }, { name: 'a', score: 0.5 }, { name: 'a', score: null, interrupted: 'usage limit' }]));
   assert.deepEqual(T.loadRuns([f]), { a: [true, false] }, 'an interrupted run is not a result');
+});
+
+test('catch suite: a change to review, planning or their agents runs the review cases; verification changes do not pay for them', () => {
+  for (const f of ['skills/review/SKILL.md', 'skills/plan/SKILL.md', 'agents/review-specialist.md', 'agents/review-validator.md', 'lib/review.js', 'review/profiles/code.yaml', 'evals/review-catch-cross-module/prompt.md']) {
+    assert.ok(S.select([f]).includes('catch-review'), f);
+  }
+  assert.deepEqual(S.select(['agents/ac-verifier.md']), ['catch']);
+  assert.ok(S.casesFor({ tag: 'catch-review' }).includes('plan-catch-weak-ac'));
 });
