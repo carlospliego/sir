@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.5.0] — 2026-11-09
+
 ### Added
 - **A small-change path** (GAPS.md G6). PDLC.md's Small Change is `/sir:task add` → `/sir:do` → `/sir:ship`, with no product spec, feature spec or plan. `sir task begin` now reports `quick`. A task whose Inputs name 1–3 files that exist, with at most 3 plan steps and 4 ACs, skips the surveyor and the size check in an interactive `/sir:do`, and the session reads those files itself. Verification is unchanged: every AC is still verified and refuted by separate agents. The CLI decides (`lib/quick.js`), so the model never chooses to skip the survey. `do.quick: false` turns it off. Build mode never takes it, so the hands-off-build grader that requires the surveyor still holds. Why: in bracket, a small task's surveyor cost $0.23–0.60.
 - **A fresh-session advisory.** `sir task show <ID> --session S` reports the context the session already holds. Above `context.fresh_session_tokens` (default 100,000; 0 = off), `/sir:do` says so in one line and goes on (it never stops a headless run), and every hand-off recommends `/clear` before the next task. Why: bracket runs tasks back to back in one session, so its small tasks started with 129K–371K tokens of context and re-read them on every turn. The main session was 63–72% of each task's cost.
