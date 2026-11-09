@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **Two parallel-build guardrails were prose only; both are now enforced.** (GAPS.md G19.)
+  - **The done-gate covers a whole batch.** A `/sir:build` batch keeps `sir task active` on its first task, and the gate checked only that one. Once the first task was `done`, a Stop got through while the others were mid-run. The gate now checks every task the session holds a live lease on, and still lets a session through while it waits on its own sir agents.
+  - **Each implementer writes only its own task worktree.** The gate allowed a `sir:implementer` to write into any `.claude/worktrees/<name>/`. Now its first write binds it to that worktree (in `.sir/runs/agent-lanes.json`, per session). After that, a write into another worktree, or into one a different implementer holds, is denied. An implementer that stops gives its lane back, so a fresh one can repair the task.
+  - `test/batch-guardrails.test.js` covers both.
+
 ## [5.3.0] — 2026-11-08
 
 ### Fixed

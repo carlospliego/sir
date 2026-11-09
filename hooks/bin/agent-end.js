@@ -19,9 +19,11 @@ function decide(input) {
     if (require('./return-validator').decide(input)) return null;
     rec = { session: input.session_id, type: input.agent_type, agent_id: input.agent_id || null };
   }
-  let runs;
-  try { runs = require('../../lib/work').context(input.cwd || process.cwd()).runs; } catch { return null; }
-  agentRuns.recordEnd(runs, rec);
+  let ctx;
+  try { ctx = require('../../lib/work').context(input.cwd || process.cwd()); } catch { return null; }
+  agentRuns.recordEnd(ctx.runs, rec);
+  // An implementer that stopped gives up its worktree lane, so a fresh implementer can repair that task (G19).
+  if (rec.type === 'sir:implementer' && rec.agent_id) { try { require('../../lib/policy').releaseLane(ctx.root, { session: rec.session, agent: rec.agent_id }); } catch { /* no lanes */ } }
   return null;
 }
 
