@@ -14,7 +14,7 @@ const gateLog = require('./_gate-log');
 
 const HANDLERS = {
   'session-start': ['./state-spine', './trace'],
-  'pre-tool': ['./policy-gate', './model-route', './agent-start'],
+  'pre-tool': ['./policy-gate', './handback-check', './model-route', './agent-start'],
   'post-tool': ['./context-monitor', './trace'],
   'post-tool-failure': ['./agent-end', './trace'],
   stop: ['./done-gate', './trace'],

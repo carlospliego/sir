@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { initRepo, cli } = require('./helpers');
+const { initRepo, cli, logReturns } = require('./helpers');
 
 test('retro signals: blocked tasks, repeated AC failures, UNCLEAR verdicts, repeated review categories', () => {
   const dir = initRepo();
@@ -11,7 +11,11 @@ test('retro signals: blocked tasks, repeated AC failures, UNCLEAR verdicts, repe
   cli(dir, ['task', 'add', '--json', JSON.stringify(c('Blocked one'))]);
   cli(dir, ['task', 'add', '--json', JSON.stringify(c('Flaky one'))]);
   cli(dir, ['task', 'state', 'DEMO-001', '--json', '{"step":"blocked","note":"AC1 exhausted"}']);
-  const rec = (v) => cli(dir, ['verify', 'record', 'DEMO-002', '--json', JSON.stringify({ results: [{ index: 1, verdict: v, method: 'verifier+refuter', refuter: v === 'PASS' ? 'confirmed' : 'refuted', evidence: 'e' }] })]);
+  const rec = (v) => {
+    const body = { results: [{ index: 1, verdict: v, method: 'verifier+refuter', refuter: v === 'PASS' ? 'confirmed' : 'refuted', evidence: 'e' }] };
+    logReturns(dir, 'DEMO-002', body.results);
+    return cli(dir, ['verify', 'record', 'DEMO-002', '--json', JSON.stringify(body)]);
+  };
   rec('FAIL'); rec('UNCLEAR'); rec('PASS');
   for (const id of ['20260101-000000', '20260102-000000']) {
     const d = path.join(dir, '.sir/runs/review/security', id);

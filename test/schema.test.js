@@ -63,7 +63,7 @@ test('representative documents validate against the shipped schemas', () => {
     line_range: [10, 12], evidence: 'query("SELECT * FROM u WHERE n=" + req.q)', cwe: 'CWE-89',
   }), []);
   assert.deepEqual(schema.checkDef('returns', 'ac-verifier', {
-    ac_index: 1, verdict: 'PASS', evidence: 'test passes', file: null, line: null, confidence: 'high',
+    task_id: 'DEMO-001', ac_index: 1, verdict: 'PASS', evidence: 'test passes', file: null, line: null, confidence: 'high',
   }), []);
   assert.ok(schema.checkDef('returns', 'ac-verifier', { ac_index: 1, verdict: 'MAYBE' }).length > 0);
   assert.ok(schema.check('config', { version: 1, project: { name: 'x', prefix: 'lower' } }).length > 0);

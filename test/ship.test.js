@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { initRepo, cli, git, tmpdir, gitEnv } = require('./helpers');
+const { initRepo, cli, git, tmpdir, gitEnv, logReturns } = require('./helpers');
 const ship = require('../lib/ship');
 
 const STUB = path.join(__dirname, 'fixtures', 'gh-stub');
@@ -26,7 +26,9 @@ function doneTask(answers) {
   git(dir, 'worktree', 'add', '-q', wt, '-b', 'sir/demo-001');
   fs.writeFileSync(path.join(wt, 'src/math.js'), 'exports.add = (a, b) => a + b;\nexports.subtract = (a, b) => a - b;\n');
   cli(dir, ['task', 'state', 'DEMO-001', '--json', JSON.stringify({ step: 'done', worktree: wt, branch: 'sir/demo-001', base_commit: base })]);
-  cli(dir, ['verify', 'record', 'DEMO-001', '--json', JSON.stringify({ results: [{ index: 1, verdict: 'PASS', method: 'verifier+refuter', refuter: 'confirmed', evidence: 'node -e check' }] })]);
+  const shipped = { results: [{ index: 1, verdict: 'PASS', method: 'verifier+refuter', refuter: 'confirmed', evidence: 'node -e check' }] };
+  logReturns(dir, 'DEMO-001', shipped.results);
+  cli(dir, ['verify', 'record', 'DEMO-001', '--json', JSON.stringify(shipped)]);
   cli(dir, ['receipt', 'write', 'DEMO-001']);
   cli(dir, ['task', 'done', 'DEMO-001']);
   return { dir, wt, remote };

@@ -23,7 +23,7 @@ You receive the AC text and the cited location (and quote) only, not the verifie
    - **CONFIRMED** — you tried to break it and direct evidence shows it holds.
 
 ## Return
-Return **only** one fenced JSON block (quote the passage that decides it, verbatim):
+Return **only** one fenced JSON block (quote the passage that decides it, verbatim). `task_id` is the task id from your prompt; sir uses it to keep this result on the task's record:
 ```json
-{"ac_index": 2, "result": "REFUTED", "evidence": "returns 204 when the DB is down; the AC requires 200", "file": "src/health.js", "line": 14, "quote": "if (!db.ok) return res.sendStatus(204);"}
+{"task_id": "PFX-012", "ac_index": 2, "result": "REFUTED", "evidence": "returns 204 when the DB is down; the AC requires 200", "file": "src/health.js", "line": 14, "quote": "if (!db.ok) return res.sendStatus(204);"}
 ```
