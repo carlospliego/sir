@@ -22,6 +22,14 @@ function decide(input) {
   let ctx;
   try { ctx = require('../../lib/work').context(input.cwd || process.cwd()); } catch { return null; }
   agentRuns.recordEnd(ctx.runs, rec);
+  // A verifier or refuter return that passed the validator goes on record now, so a catch the session repairs
+  // before `sir verify record` still reaches acs.json (GAPS.md G1).
+  if (rec.type === 'sir:ac-verifier' || rec.type === 'sir:ac-refuter') {
+    try {
+      const ret = require('../../bin/commands/verify').extractJson(input.last_assistant_message || '');
+      require('../../lib/verdicts').append(ctx.runs, { session: rec.session, agent_type: rec.type, agent_id: rec.agent_id, ret });
+    } catch { /* never fails the stop */ }
+  }
   // An implementer that stopped gives up its worktree lane, so a fresh implementer can repair that task (G19).
   if (rec.type === 'sir:implementer' && rec.agent_id) { try { require('../../lib/policy').releaseLane(ctx.root, { session: rec.session, agent: rec.agent_id }); } catch { /* no lanes */ } }
   return null;

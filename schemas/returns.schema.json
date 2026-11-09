@@ -104,6 +104,7 @@
     "ac-verifier": {
       "type": "object",
       "required": [
+        "task_id",
         "ac_index",
         "verdict",
         "evidence",
@@ -111,6 +112,11 @@
       ],
       "additionalProperties": false,
       "properties": {
+        "task_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*-\\d+$",
+          "description": "The task this AC belongs to, from the prompt. Lets the stop hook credit the verdict to the right task in a parallel batch."
+        },
         "ac_index": {
           "type": "integer",
           "minimum": 1
@@ -157,12 +163,18 @@
     "ac-refuter": {
       "type": "object",
       "required": [
+        "task_id",
         "ac_index",
         "result",
         "evidence"
       ],
       "additionalProperties": false,
       "properties": {
+        "task_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*-\\d+$",
+          "description": "The task this AC belongs to, from the prompt. Lets the stop hook credit the verdict to the right task in a parallel batch."
+        },
         "ac_index": {
           "type": "integer",
           "minimum": 1

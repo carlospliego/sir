@@ -9,7 +9,7 @@ const { initRepo, cli, hook } = require('./helpers');
 const doneGate = require('../hooks/bin/done-gate');
 
 const MIN = 60 * 1000;
-const VERIFIER_RETURN = '```json\n{"ac_index":1,"verdict":"PASS","evidence":"t","file":null,"line":null,"confidence":"high"}\n```';
+const VERIFIER_RETURN = '```json\n{"task_id":"DEMO-001","ac_index":1,"verdict":"PASS","evidence":"t","file":null,"line":null,"confidence":"high"}\n```';
 
 function setup(step = 'verifying') {
   const dir = initRepo();
@@ -50,7 +50,7 @@ test('done-gate: once every sir agent reached SubagentStop, the Stop is blocked 
   assert.equal(stop(dir).stdout, '');
   end(dir, 's1', 'sir:ac-verifier', 'agent_v1');
   assert.equal(stop(dir).stdout, '', 'two agents still running');
-  end(dir, 's1', 'sir:ac-refuter', 'agent_r1', '```json\n{"ac_index":1,"result":"CONFIRMED","evidence":"x","file":null,"line":null}\n```');
+  end(dir, 's1', 'sir:ac-refuter', 'agent_r1', '```json\n{"task_id":"DEMO-001","ac_index":1,"result":"CONFIRMED","evidence":"x","file":null,"line":null}\n```');
   assert.equal(stop(dir).stdout, '', 'one verifier still running');
   end(dir, 's1', 'sir:ac-verifier', 'agent_v2');
   assert.deepEqual(stop(dir).json, before, 'blocked exactly as before');

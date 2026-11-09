@@ -297,7 +297,7 @@ test('contract: every CLI command that takes --json reads it from a file', () =>
   const r = cli(dir, ['task', 'add', '--json', f]);
   assert.equal(r.code, 0, r.stdout);
   const ret = path.join(dir, '.sir', 'runs', 'input', 'ret.json');
-  fs.writeFileSync(ret, '{"ac_index":1,"verdict":"PASS","evidence":"t","file":null,"line":null,"confidence":"high"}');
+  fs.writeFileSync(ret, '{"task_id":"DEMO-001","ac_index":1,"verdict":"PASS","evidence":"t","file":null,"line":null,"confidence":"high"}');
   assert.equal(cli(dir, ['return', 'check', 'ac-verifier', '--json', ret]).code, 0, 'return check reads a file');
 });
 

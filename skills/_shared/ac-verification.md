@@ -14,7 +14,7 @@ It also returns `cwd` (the work directory) and `changed.files`.
 
 ## 2. Verify — one agent per AC, all in ONE message
 Spawn one `sir:ac-verifier` agent per non-enumerate AC, **all in a single message** so they run in parallel and none sees another's result. Each prompt contains only:
-- the single AC text and its index (never the sibling ACs);
+- the task id, and the single AC text and its index (never the sibling ACs);
 - the task Goal (one paragraph);
 - the working directory (`cwd`) and the changed-file list;
 - "Return only the JSON block your instructions specify."
@@ -22,7 +22,7 @@ Spawn one `sir:ac-verifier` agent per non-enumerate AC, **all in a single messag
 Validate each return: `sir return check ac-verifier --json '<agent output>'`. A malformed return counts as UNCLEAR. Do not repair it yourself.
 
 ## 3. Refute every PASS — one agent per PASS, all in ONE message
-For each PASS (except `trivial`), spawn one `sir:ac-refuter` with only the AC text, index, `cwd`, and the verifier's cited `file:line` and `quote`. Not the verifier's reasoning.
+For each PASS (except `trivial`), spawn one `sir:ac-refuter` with only the task id, the AC text, index, `cwd`, and the verifier's cited `file:line` and `quote`. Not the verifier's reasoning.
 Validate: `sir return check ac-refuter --json '<output>'`.
 
 ## 4. Adjudicate refutations yourself (orchestrator)

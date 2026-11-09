@@ -122,7 +122,7 @@ test('receipt: built from run state + verdicts, schema-valid, evidence block ren
 
 test('return check validates agent JSON (fenced or bare)', () => {
   const dir = setup();
-  const ok = cli(dir, ['return', 'check', 'ac-verifier', '--json', 'Here:\n```json\n{"ac_index":1,"verdict":"PASS","evidence":"t","file":null,"line":null,"confidence":"high"}\n```']);
+  const ok = cli(dir, ['return', 'check', 'ac-verifier', '--json', 'Here:\n```json\n{"task_id":"DEMO-001","ac_index":1,"verdict":"PASS","evidence":"t","file":null,"line":null,"confidence":"high"}\n```']);
   assert.equal(ok.code, 0, ok.stdout);
   const bad = cli(dir, ['return', 'check', 'ac-verifier', '--json', '{"ac_index":1,"verdict":"YES"}']);
   assert.equal(bad.code, 1);
@@ -149,7 +149,7 @@ test('done-gate: blocks only mid-run, for this session, once', () => {
 });
 
 test('return-validator: blocks malformed sir agent returns once, ignores other agents', () => {
-  const good = '```json\n{"ac_index":1,"result":"CONFIRMED","evidence":"x","file":null,"line":null}\n```';
+  const good = '```json\n{"task_id":"DEMO-001","ac_index":1,"result":"CONFIRMED","evidence":"x","file":null,"line":null}\n```';
   assert.equal(returnValidator.decide({ agent_type: 'sir:ac-refuter', last_assistant_message: good }), null);
   const bad = returnValidator.decide({ agent_type: 'sir:ac-refuter', last_assistant_message: 'I think it passes.' });
   assert.equal(bad.decision, 'block');

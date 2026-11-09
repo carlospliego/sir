@@ -22,8 +22,8 @@ You verify exactly **one** acceptance criterion (AC). You did not produce the wo
 Put the exact passage your verdict rests on in `quote`, copied **verbatim** from `file` starting at `line` (code, prose, or config — whatever the AC is about). The refuter reads it to check your verdict.
 
 ## Return
-Return **only** one fenced JSON block:
+Return **only** one fenced JSON block. `task_id` is the task id from your prompt; sir uses it to keep this verdict on the task's record:
 ```json
-{"ac_index": 1, "verdict": "PASS", "evidence": "the handler returns 200 with {ok: true}; the health test passed (3/3)",
+{"task_id": "PFX-012", "ac_index": 1, "verdict": "PASS", "evidence": "the handler returns 200 with {ok: true}; the health test passed (3/3)",
  "file": "src/health.js", "line": 8, "quote": "return res.status(200).json({ ok: true });", "confidence": "high"}
 ```
