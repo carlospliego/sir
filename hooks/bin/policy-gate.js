@@ -20,9 +20,10 @@ function decide(input) {
   }
   const r = policy.evaluate({
     toolName: input.tool_name, toolInput: input.tool_input || {}, cwd: input.cwd || process.cwd(),
-    sessionId: input.session_id, agentType: input.agent_type,
+    sessionId: input.session_id, agentType: input.agent_type, agentId: input.agent_id || null,
   });
   gateLog.logDecision(r.sir_root, input, r);
+  if (r.lane_bind && r.decision !== 'deny' && r.sir_root) { try { policy.bindLane(r.sir_root, r.lane_bind); } catch { /* the next write re-binds */ } }
   if (r.decision === 'none') return null;
   const prefix = r.decision === 'deny' ? 'Blocked by sir policy' : 'sir policy asks for confirmation';
   const tail = r.decision === 'deny' ? ' If this is genuinely needed, explain why and ask the user to run it themselves or adjust .sir/policy.yaml.' : '';

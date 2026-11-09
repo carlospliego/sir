@@ -4,18 +4,18 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 50/100** · open 10 · partial 2 · fixed 7 · weighted debt 20 of 40
+**Score: 55/100** · open 9 · partial 2 · fixed 8 · weighted debt 18 of 40
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
 
 ## Top actions
 Ranked by severity × how cheap the fix is.
-1. **G19: mechanical checks for the parallel-build guardrails.** Medium and cheap, and it hardens what 5.2.0 just shipped. First step: a failing test that the done-gate blocks a Stop with a batch's second task mid-run after the first is `done`.
-2. **G17: schedule the evals and live cases.** Medium and cheap; the parallel path and the cost pricing are now only checked by hand or by pr-check's two live cases. First step: a scheduled routine that runs the eval suite and `hands-off-build-parallel`, and reports regressions against `evals/baseline.json`.
-3. **G2 with G1: a case plain Claude fails, then the ablation.** Now measurable in USD per accepted change (G3). High; the most important open question is whether sir's cost buys anything. First step: build one case and run only the plain arm 3 times until it fails some runs (several interacting features with a trap, or a constrained context); then run sir against it, and sir with one independent critic instead of the per-AC fan-out.
+1. **G17: schedule the evals and live cases.** Medium and cheap; the parallel path and the cost pricing are now only checked by hand or by pr-check's two live cases. First step: a scheduled routine that runs the eval suite and `hands-off-build-parallel`, and reports regressions against `evals/baseline.json`.
+2. **G2 with G1: a case plain Claude fails, then the ablation.** Now measurable in USD per accepted change (G3). High; the most important open question is whether sir's cost buys anything. First step: build one case and run only the plain arm 3 times until it fails some runs (several interacting features with a trap, or a constrained context); then run sir against it, and sir with one independent critic instead of the per-AC fan-out.
+3. **G6: size the ceremony to the change.** Medium, and the bench says it is where most of sir's cost and time go. First step: document the small-change path in PDLC.md and add a failing test that `/sir:build` on a one-task plan skips nothing mechanical but uses one verifier per task, not one per AC plus refuters.
 
-Then: G7 (a verifier that drives the product), G6 (size the ceremony). Later: G4, G8, G9, G13, G14, G18.
+Then: G7 (a verifier that drives the product). Later: G4, G8, G9, G13, G14, G18.
 
 ## Where sir fits
 sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: spec → plan → tasks), methodology plugins (superpowers, Compound Engineering: worktrees, TDD, review, a branch that ends in a PR), and Anthropic's long-running-harness pattern (a contract for "done", a separate skeptical evaluator, state in files, resume). Its real difference is enforcement: deterministic CLIs, a fail-closed policy gate, receipts, and a rule that every prose guardrail has a mechanical check. Most of the field (superpowers, BMAD, GSD, memory banks) is prompts plus a bootstrap hook. On mechanical rigor sir is ahead of nearly everything; the gaps are about whether that machinery is producing signal. The first measurement (2026-11-08: 18 runs, both arms 100% on hidden tests, sir about 25× the cost) says that on single features of modest size it does not yet pay for itself. Outside studies find the same shape across harnesses (equal pass rates, up to 40× token spread), and that an independent critic helps at about 1.1–1.25× cost, so sir's case has to be made on harder work, at a lower cost per check.
@@ -41,7 +41,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G16 | Live cases and evals load the user's own plugins and hooks, so results depend on whose machine runs them | medium | fixed | `scripts/e2e.js` runs sessions with `--setting-sources project,local` (or equivalent), a test checks the flag, and the live cases still pass |
 | G17 | Evals and live cases run only by hand, so they rot unnoticed | medium | open | The eval suite and live cases run on a schedule (a routine or cron), regressions against `evals/baseline.json` are reported, and the baseline is never older than 7 days |
 | G18 | No way to see what sir will do before it does it, so adopting it means trusting a large skill library blind | low | open | A command or doc lists, for a given skill, the steps, agents, commands and permissions it will use, generated from the skill files and checked by a test |
-| G19 | Two parallel-build guardrails are prose only: the done-gate across a batch, and an implementer writing only its own worktree | medium | open | Tests show the done-gate blocks a Stop while any task of the batch is mid-run, and the gate denies an implementer a write to another task's worktree |
+| G19 | Two parallel-build guardrails are prose only: the done-gate across a batch, and an implementer writing only its own worktree | medium | fixed | Tests show the done-gate blocks a Stop while any task of the batch is mid-run, and the gate denies an implementer a write to another task's worktree |
 
 ## Plan
 
@@ -200,6 +200,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 2. Failing test: an implementer spawned for task A is denied a write in task B's worktree (e.g. record each implementer's worktree at spawn in `agent-runs`, keyed by tool_use_id, and confine to it).
 3. Run `hands-off-build-parallel` again after both.
 **Done when:** both tests pass and the live case still passes.
+**Status (2026-11-08): fixed.** `hooks/bin/done-gate.js` checks every task the session holds a live lease on. `lib/policy.js` binds each `sir:implementer` (by `agent_id`, per session) to the first task worktree it writes and denies any other, and `hooks/bin/agent-end.js` releases the lane when it stops. `test/batch-guardrails.test.js` (7 tests) covers the batch stop, other sessions, expired leases, waiting on agents, cross-worktree writes, a held worktree, and the lane release. Live `hands-off-build-parallel` passed 6/6 with no denials ($2.74, 399 s). Not directly observed: whether the lanes bound in that run, because e2e removes a passing workspace. The hook tests use the subagent input shape (`agent_id`, `agent_type`).
 
 ## Evidence
 <!-- gaps:evidence:start -->
@@ -255,5 +256,5 @@ Eval baseline: updated 2026-10-18 (21 days ago), 18 cases, at least 1 run(s) eac
 | Date | Score | Open | Partial | Fixed | Note |
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
-| 2026-11-08 | 50 | 10 | 2 | 7 | G3 fixed: per-message USD pricing, per-task cost windows, USD in metrics, budget and evidence |
+| 2026-11-08 | 55 | 9 | 2 | 8 | G19 fixed: done-gate over the batch, one worktree per implementer; live parallel case 6/6 |
 <!-- gaps:history:end -->
