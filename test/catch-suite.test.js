@@ -35,3 +35,15 @@ test('catch suite: the plugin copy holds the plugin and no local results', () =>
     assert.ok(!path.resolve(dir).startsWith(path.resolve(__dirname, '..')), 'outside the repository');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('catch suite: cases are chosen by tag or by name, and e2e results load like plugin-eval ones', () => {
+  const catches = S.casesFor({ tag: 'catch' });
+  assert.ok(catches.includes('catch-param-gap') && catches.includes('catch-heldout-retry-twin'));
+  assert.ok(!catches.includes('review-catch-cross-module'), 'review cases carry their own tag');
+  assert.deepEqual(S.casesFor({ names: ['catch-param-gap*'] }), ['catch-param-gap', 'catch-param-gap-twin']);
+  const T = require('../scripts/eval-thresholds');
+  const os = require('os');
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sir-runs-')), 'r.json');
+  fs.writeFileSync(f, JSON.stringify([{ name: 'a', score: 1 }, { name: 'a', score: 0.5 }, { name: 'a', score: null, interrupted: 'usage limit' }]));
+  assert.deepEqual(T.loadRuns([f]), { a: [true, false] }, 'an interrupted run is not a result');
+});

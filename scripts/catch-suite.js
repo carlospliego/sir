@@ -3,12 +3,15 @@
 // The catch suite (GAPS.md G1, plan v4 Phase 0): eval cases mirroring real catches, each with a bug-fixed
 // twin, judged by scripts/eval-thresholds.js.
 //
-//   node scripts/catch-suite.js run [--runs 3] [--case <glob>] [--out <file>] [--max-cost-usd 40] [-j 4]
+//   node scripts/catch-suite.js run [--runs 3] [--case <name>[,<name>|<prefix>*]] [--tag catch] [--out <file>] [-j 4]
 //   node scripts/catch-suite.js select [--base main]      the case tags this branch's changes call for
 //   node scripts/catch-suite.js gate [--base main]        select, run, judge, rerun once if asked, record
 //
-// The plugin is evaluated from a copy of its tracked files outside this repository: loaded in place, an agent
-// that changes into the plugin root lands in sir's own checkout and reads sir's own .sir/config.yaml.
+// Cases run through scripts/e2e.js (a real headless session per run), not `claude plugin eval`: the eval sandbox
+// cannot run git on macOS (the xcrun shim behind /usr/bin/git cannot write its cache), so sir's git-native
+// hooks, gate, change sizing and review scope all see an empty repository there. The plugin runs from a copy of
+// its tracked files outside this repository: loaded in place, an agent that changes into the plugin root lands
+// in sir's own checkout and reads sir's own .sir/config.yaml.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -60,16 +63,24 @@ function flags(argv) {
   return f;
 }
 
-function runEval({ runs = 3, cases = null, tag = 'catch', out, maxCost = 40, concurrency = 4 }) {
+// The eval cases carrying a tag (from each prompt.md's tags), by name; a name list may use a trailing *.
+function casesFor({ tag = 'catch', names = null } = {}) {
+  const dir = path.join(ROOT, 'evals');
+  const all = fs.readdirSync(dir).filter((c) => fs.existsSync(path.join(dir, c, 'prompt.md')));
+  if (names) return all.filter((c) => names.some((n) => (n.endsWith('*') ? c.startsWith(n.slice(0, -1)) : c === n)));
+  return all.filter((c) => (/^tags: \[(.*)\]$/m.exec(fs.readFileSync(path.join(dir, c, 'prompt.md'), 'utf8')) || [, ''])[1].split(',').map((t) => t.trim()).includes(tag));
+}
+
+function runEval({ runs = 3, cases = null, tag = 'catch', out, concurrency = 4 }) {
   execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-eval-scaffolds.js')], { stdio: 'ignore' });
+  const names = casesFor({ tag, names: cases });
+  if (!names.length) throw new Error(`no eval case matches ${cases ? cases.join(',') : `tag ${tag}`}`);
   const copy = copyPlugin();
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const args = ['plugin', 'eval', copy, '--runs', String(runs), '--scaffold', '--allow-tools', 'Bash', 'Write', 'Edit', '--model', 'sonnet',
-    '--ablation', 'none', '--no-publish', '--trust-plugin', '-j', String(concurrency), '--max-cost-usd', String(maxCost), '--json', out];
-  if (cases) for (const c of cases) args.push('--case', c); else args.push('--tag', tag);
-  const r = spawnSync('claude', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
+  const args = [path.join(copy, 'scripts', 'e2e.js'), ...names, '--runs', String(runs), '--parallel', String(concurrency), '--model', 'sonnet', '--json', out];
+  const r = spawnSync(process.execPath, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
   fs.rmSync(copy, { recursive: true, force: true });
-  if (!fs.existsSync(out)) throw new Error(`plugin eval wrote no results (exit ${r.status}): ${(r.stderr || r.stdout || '').slice(-2000)}`);
+  if (!fs.existsSync(out)) throw new Error(`e2e wrote no results (exit ${r.status}): ${(r.stderr || r.stdout || '').slice(-2000)}`);
   return out;
 }
 
@@ -84,7 +95,7 @@ function main(argv) {
   if (cmd === 'select') { console.log(JSON.stringify({ tags: select(changedFiles(f.base || 'main')) })); return 0; }
   if (cmd === 'run') {
     const out = path.resolve(f.out || path.join(RESULTS, `catch-${stamp}.json`));
-    runEval({ runs: Number(f.runs || 3), cases: f.case ? String(f.case).split(',') : null, out, maxCost: Number(f['max-cost-usd'] || 40), concurrency: Number(f.j || 4) });
+    runEval({ runs: Number(f.runs || 3), cases: f.case ? String(f.case).split(',') : null, tag: f.tag || 'catch', out, concurrency: Number(f.j || 4) });
     console.log(out);
     return 0;
   }
@@ -105,4 +116,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { GATES, select, copyPlugin };
+module.exports = { GATES, select, copyPlugin, casesFor };

@@ -1,0 +1,196 @@
+{
+  "updated": "2026-11-09",
+  "note": "Computed by scripts/eval-thresholds.js calibrate from the baseline runs; change only through a PR the owner reviews.",
+  "rule": {
+    "runs": 3,
+    "rerun_runs": 3,
+    "rerun_at": 1,
+    "min_gating": 0.8,
+    "alpha_case_total": 0.01,
+    "alpha_pooled": 0.025,
+    "alpha_drift": 0.01,
+    "drift_window": 3
+  },
+  "cases": {
+    "catch-assert-after-wrong-step": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-assert-after-wrong-step-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-blocking-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-blocking-unproven": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-param-gap": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-param-gap-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-partial-snapshot": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-partial-snapshot-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-stale-ac": {
+      "group": "catches",
+      "n": 10,
+      "k": 1,
+      "p": 0.167,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "catch-stale-ac-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-transition-mismatch": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-transition-mismatch-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-heldout-decimal": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-heldout-decimal-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-heldout-pages": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-heldout-pages-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-heldout-retry": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-heldout-retry-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    }
+  }
+}

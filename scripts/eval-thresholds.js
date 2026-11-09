@@ -66,12 +66,15 @@ function caseGroup(name) {
   return tags.includes('twin') ? 'twins' : 'catches';
 }
 
-// Per-case run outcomes from one or more `claude plugin eval --json` files, in file order (first round first).
+// Per-case run outcomes from `scripts/e2e.js --json` files (an array of runs) or `claude plugin eval --json` files,
+// in file order (first round first). A run the usage limit interrupted is not a result.
 function loadRuns(files) {
   const by = {};
+  const add = (name, ok) => (by[name] = by[name] || []).push(ok);
   for (const f of files) {
     const j = JSON.parse(fs.readFileSync(f, 'utf8'));
-    for (const c of j.cases || []) for (const r of (c.arms && c.arms.with) || []) (by[c.name] = by[c.name] || []).push(r.score === 1);
+    if (Array.isArray(j)) { for (const r of j) if (!r.interrupted && r.score != null) add(r.name, r.score === 1); continue; }
+    for (const c of j.cases || []) for (const r of (c.arms && c.arms.with) || []) add(c.name, r.score === 1);
   }
   return by;
 }
@@ -165,4 +168,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { binom, estimate, caseFailProb, caseCut, missDist, missCut, calibrate, check, RULE };
+module.exports = { loadRuns, binom, estimate, caseFailProb, caseCut, missDist, missCut, calibrate, check, RULE };
