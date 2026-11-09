@@ -75,3 +75,13 @@ test('pr-check: runs hands-off-auto and hands-off-build, in parallel', () => {
   for (const c of LIVE_CASES) assert.ok(a.includes(c), c);
   assert.equal(a[a.indexOf('--parallel') + 1], String(LIVE_CASES.length), 'one runner per live case');
 });
+
+test('pr-check: a branch touching verification or review runs the catch suite; --no-live skips it and the pass is not full', () => {
+  const { catchMode } = require('../scripts/pr-check');
+  assert.deepEqual(catchMode([], ['agents/ac-verifier.md']), { run: true, tags: ['catch'] });
+  assert.deepEqual(catchMode([], ['skills/review/SKILL.md']), { run: true, tags: ['catch-review'] });
+  assert.deepEqual(catchMode(['--no-live'], ['lib/verify.js']), { run: false, tags: ['catch'] });
+  assert.deepEqual(catchMode([], ['README.md', 'lib/pricing.js']), { run: false, tags: [] });
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'scripts', 'pr-check.js'), 'utf8');
+  assert.match(src, /cm\.tags\.length && !cm\.run \? null : mode\.notNeeded/, 'a skipped catch suite leaves the stamp short of a full pass');
+});

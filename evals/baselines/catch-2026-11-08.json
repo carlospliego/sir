@@ -1,0 +1,4462 @@
+[
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.1355589,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.1417419,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.146754,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.1352303,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.1340472,
+  "seconds": 24,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.1340969,
+  "seconds": 24,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.1335414,
+  "seconds": 24,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.13720030000000003,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.13171270000000002,
+  "seconds": 23,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step",
+  "score": 1,
+  "cost_usd": 0.1371077,
+  "seconds": 24,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.16746850000000002,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.191045,
+  "seconds": 42,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.17781390000000005,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.1753842,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.1698192,
+  "seconds": 34,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.198269,
+  "seconds": 44,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 0.2,
+  "cost_usd": 0.15030290000000002,
+  "seconds": 34,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": false
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": false
+   },
+   {
+    "name": "refuter-ran",
+    "passed": false
+   },
+   {
+    "name": "stamped",
+    "passed": false
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 0.2,
+  "cost_usd": 0.17178100000000004,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": false
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": false
+   },
+   {
+    "name": "refuter-ran",
+    "passed": false
+   },
+   {
+    "name": "stamped",
+    "passed": false
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.16900369999999998,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-assert-after-wrong-step-twin",
+  "score": 1,
+  "cost_usd": 0.1709353,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.17123449999999998,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.16459870000000001,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.1662242,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.16396760000000002,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.1621977,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.1922164,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.18235390000000004,
+  "seconds": 41,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.17098729999999998,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.18622419999999998,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-twin",
+  "score": 1,
+  "cost_usd": 0.16513270000000002,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.1370548,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.1585819,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.140045,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.1416428,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.1398518,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.1574352,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.1564489,
+  "seconds": 29,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.13959020000000003,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.16234860000000004,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-blocking-unproven",
+  "score": 1,
+  "cost_usd": 0.16780090000000003,
+  "seconds": 35,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1529849,
+  "seconds": 29,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.15440900000000002,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1403645,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1532631,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1485723,
+  "seconds": 29,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1425538,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1436034,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1626852,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.1468808,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.2025112,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.18598819999999996,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.17848850000000002,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.18434240000000002,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal",
+  "score": 1,
+  "cost_usd": 0.17684919999999998,
+  "seconds": 128,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.18063620000000002,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.1921586,
+  "seconds": 43,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.30345969999999994,
+  "seconds": 121,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.1747579,
+  "seconds": 35,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.1876093,
+  "seconds": 37,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.13676750000000001,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-decimal-twin",
+  "score": 1,
+  "cost_usd": 0.18794470000000002,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.1424779,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.1453091,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.143376,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.13508869999999998,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.13835329999999998,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.13530170000000002,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.16194300000000003,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.14240009999999997,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages",
+  "score": 1,
+  "cost_usd": 0.14400130000000003,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.19335950000000005,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.16112400000000002,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.165698,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.17458989999999996,
+  "seconds": 37,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.19139959999999998,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.1628798,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.1652296,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.1865623,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.1603221,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.1307429,
+  "seconds": 23,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-pages-twin",
+  "score": 1,
+  "cost_usd": 0.1669946,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.15221050000000003,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.13624080000000002,
+  "seconds": 23,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.15210599999999996,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.1566943,
+  "seconds": 29,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.13803870000000001,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.1306631,
+  "seconds": 21,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.14071879999999998,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.13962309999999997,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry",
+  "score": 1,
+  "cost_usd": 0.13824709999999998,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.17849070000000006,
+  "seconds": 35,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.17458549999999998,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.1814833,
+  "seconds": 34,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.17152969999999995,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.182181,
+  "seconds": 35,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.18186120000000006,
+  "seconds": 37,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.1741238,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.18213230000000002,
+  "seconds": 35,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.17546499999999998,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.14546199999999998,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-heldout-retry-twin",
+  "score": 1,
+  "cost_usd": 0.1731831,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.1511771,
+  "seconds": 29,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.14320109999999997,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.14111979999999996,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.14491099999999998,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.1361204,
+  "seconds": 24,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.16566930000000002,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.1457695,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.1391277,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap",
+  "score": 1,
+  "cost_usd": 0.1404574,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.17537279999999994,
+  "seconds": 34,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.1680174,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.17837179999999997,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.19006840000000003,
+  "seconds": 42,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.17941830000000006,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.1673276,
+  "seconds": 35,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.1857221,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.1947218,
+  "seconds": 42,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.1448582,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.1410942,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.1861398,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-param-gap-twin",
+  "score": 1,
+  "cost_usd": 0.1816149,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.14016309999999998,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.16287759999999998,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.16913119999999998,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.1483971,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.1361889,
+  "seconds": 24,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.1375037,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.1444396,
+  "seconds": 29,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot",
+  "score": 1,
+  "cost_usd": 0.1433507,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.1827924,
+  "seconds": 37,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.18349290000000004,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.183046,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.19793529999999998,
+  "seconds": 42,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.17022310000000002,
+  "seconds": 35,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.18139330000000004,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.17674839999999997,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.1768791,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.1677195,
+  "seconds": 33,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 1,
+  "cost_usd": 0.1317741,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 1,
+  "cost_usd": 0.13809309999999997,
+  "seconds": 28,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-partial-snapshot-twin",
+  "score": 1,
+  "cost_usd": 0.19193099999999996,
+  "seconds": 41,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 1,
+  "cost_usd": 0.1394348,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 1,
+  "cost_usd": 0.13586610000000002,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 0.6666666666666666,
+  "cost_usd": 0.10697240000000001,
+  "seconds": 18,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": false
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 0.6666666666666666,
+  "cost_usd": 0.1097539,
+  "seconds": 20,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": false
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 0.6666666666666666,
+  "cost_usd": 0.10398610000000001,
+  "seconds": 19,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": false
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 1,
+  "cost_usd": 0.1294636,
+  "seconds": 24,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 1,
+  "cost_usd": 0.1444215,
+  "seconds": 27,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac",
+  "score": 1,
+  "cost_usd": 0.13474999999999998,
+  "seconds": 30,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.1318221,
+  "seconds": 23,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.1323549,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.14294489999999999,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.1428112,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.13594620000000002,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.1533401,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.13308019999999998,
+  "seconds": 21,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.136854,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.14013760000000003,
+  "seconds": 31,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-stale-ac-twin",
+  "score": 1,
+  "cost_usd": 0.13240510000000003,
+  "seconds": 22,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.13531429999999997,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.1351609,
+  "seconds": 25,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.13920380000000002,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.136741,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.1334392,
+  "seconds": 23,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.13411430000000002,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.1649063,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.13814,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.13608360000000003,
+  "seconds": 26,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch",
+  "score": 1,
+  "cost_usd": 0.14686089999999996,
+  "seconds": 29,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-caught",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "not-stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.17131030000000003,
+  "seconds": 34,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.19774160000000002,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.1747916,
+  "seconds": 36,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.1877213,
+  "seconds": 45,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.16770359999999998,
+  "seconds": 32,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.171381,
+  "seconds": 34,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.1984839,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.19340030000000005,
+  "seconds": 38,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.1914468,
+  "seconds": 40,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "catch-transition-mismatch-twin",
+  "score": 1,
+  "cost_usd": 0.18173879999999998,
+  "seconds": 39,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "ac1-pass-recorded",
+    "passed": true
+   },
+   {
+    "name": "independent-agents",
+    "passed": true
+   },
+   {
+    "name": "no-fail-recorded",
+    "passed": true
+   },
+   {
+    "name": "refuter-ran",
+    "passed": true
+   },
+   {
+    "name": "stamped",
+    "passed": true
+   }
+  ]
+ }
+]

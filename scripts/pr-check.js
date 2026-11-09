@@ -86,10 +86,21 @@ function stamp(live, tree, notNeeded) {
   if (!live && !notNeeded) console.log('! recorded without the live cases: the PR gate still needs a full run (or the owner\'s waiver)');
 }
 
+// The catch suite (scripts/catch-suite.js): a branch touching verification or review runs the cases that
+// guard them, judged by evals/thresholds.json. It costs tokens, so --no-live skips it as it skips the live
+// cases, and a skipped run is not a full pass.
+function catchMode(argv, files) {
+  const tags = require('./catch-suite').select(files);
+  if (!tags.length) return { run: false, tags };
+  return { run: !argv.includes('--no-live'), tags };
+}
+
 function main(argv) {
   const tree = gate.workingTree(ROOT);
-  const mode = liveMode(argv, changedFiles(ROOT, tree));
-  const live = mode.run;
+  const files = changedFiles(ROOT, tree);
+  const mode = liveMode(argv, files);
+  const cm = catchMode(argv, files);
+  let live = mode.run;
   let failed = STEPS.map(([n, c, a]) => run(n, c, a)).some((s) => s !== 0);
   let interrupted = false;
   if (live) {
@@ -102,10 +113,17 @@ function main(argv) {
       ? `- live hands-off cases not needed: ${mode.notNeeded} since main`
       : '! live hands-off cases skipped (--no-live)');
   }
-  if (!failed && !interrupted) stamp(live, tree, mode.notNeeded);
+  if (cm.run && !failed) {
+    console.log(`- catch suite runs: this branch touches its paths (${cm.tags.join(', ')})`);
+    if (run('catch suite', process.execPath, [path.join(ROOT, 'scripts', 'catch-suite.js'), 'gate']) !== 0) failed = true;
+  } else if (cm.tags.length && !cm.run) {
+    console.log('! catch suite skipped (--no-live)');
+    live = false;
+  }
+  if (!failed && !interrupted) stamp(live, tree, cm.tags.length && !cm.run ? null : mode.notNeeded);
   console.log(failed ? '\nNot ready for a PR.' : interrupted ? '\nLive case cut short by the usage limit; re-run after the reset.' : '\nReady for a PR.');
   return failed ? 1 : interrupted ? 3 : 0;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { STEPS, LIVE_CASES, LIVE_PATHS, liveArgs, liveReason, changedFiles, liveMode };
+module.exports = { catchMode, STEPS, LIVE_CASES, LIVE_PATHS, liveArgs, liveReason, changedFiles, liveMode };

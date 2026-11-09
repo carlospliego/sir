@@ -16,6 +16,7 @@ This repo is one Claude Code plugin, **sir**, a software-development harness. Th
 - Never write state into `${CLAUDE_PLUGIN_ROOT}` (wiped on update); repo state goes in `.sir/` and `work/`.
 - Every prose guardrail gets a mechanical check (test, lint rule, hook, schema, or eval).
 - Every bug fix starts with a failing test or eval case.
+- **Never weaken a check that produces a verdict** (the verifier, the refuter, plan review, phase review, the repair cap, the gate's destructive denials) to save money or time; save only on turns, context, gate friction and duplicated docs. `test/quality-floor.test.js` pins the verification floor; a branch touching verification runs the catch suite (`node scripts/catch-suite.js gate`), judged by `evals/thresholds.json`, which changes only through a PR the owner reviews.
 
 ## Commands (repo root)
 - `npm run lint && npm test` — lint, unit tests and the deterministic e2e suite in `test/e2e/` (must pass before every commit).

@@ -24,6 +24,7 @@
     "e2e:spec": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js spec-draft",
     "pr-check": "node scripts/pr-check.js",
     "gaps": "node scripts/gaps.js",
-    "bench:features": "node scripts/bench.js"
+    "bench:features": "node scripts/bench.js",
+    "catch:weekly": "node scripts/catch-suite.js weekly"
   }
 }

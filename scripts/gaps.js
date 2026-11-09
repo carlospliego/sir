@@ -9,6 +9,8 @@
 //       list sibling repos with sir config and real activity (read nothing else; the skill asks before using them)
 //   node scripts/gaps.js evidence [--repos <dir>,<dir>] [--write] [--file GAPS.md]
 //       measured signals from this repo, plus the repos named in --repos; --write puts them in GAPS.md
+//   node scripts/gaps.js denials [--repos <dir>,<dir>]
+//       replay each repo's logged gate denials against today's gate and count them by root cause (counts only)
 // Score: 100 × (1 − debt / total). Each gap weighs high 3, medium 2, low 1; open counts fully, partial half,
 // fixed not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
 const fs = require('fs');
@@ -198,6 +200,38 @@ function resolveRepos(f) {
   return [ROOT, ...extra.filter((r) => r !== ROOT)];
 }
 
+// Root cause of a logged gate denial, judged by replaying it against today's gate (plan v4, M2). Rule labels
+// mislead: `S=<temp>; rm -rf $S` is filed as rm-recursive although the cause is an unresolved variable.
+//   passes-now           today's gate allows it
+//   unresolved-variable  a path the gate sees only as $NAME (or a variable used as a command)
+//   mutation-in-repo     a read-only agent writing inside the repository or a task worktree
+//   destructive          a real destructive action (the rule names it)
+//   other                anything else
+function denialCause(row, repo, policy = require('../lib/policy')) {
+  const toolInput = row.tool === 'Bash' ? { command: row.input } : (typeof row.input === 'string' ? { file_path: row.input } : row.input || {});
+  let d;
+  try { d = policy.evaluate({ toolName: row.tool, toolInput, cwd: repo, sessionId: 'replay', agentType: row.agent_type || undefined }); } catch { return { cause: 'other', rule: null }; }
+  if (d.decision !== 'deny' && d.decision !== 'ask') return { cause: 'passes-now', rule: null };
+  const acts = (d.findings || []).map((x) => String(x.action || ''));
+  if (d.rule === 'zsh-unsplit-variable' || acts.some((a) => /^(write|exec): .*\$\{?[A-Za-z_]/.test(a))) return { cause: 'unresolved-variable', rule: d.rule };
+  if (row.agent_type && policy.READONLY_AGENTS.has(row.agent_type) && acts.some((a) => /^write: (?!\/)/.test(a))) return { cause: 'mutation-in-repo', rule: d.rule };
+  if (d.class === 'destructive') return { cause: 'destructive', rule: d.rule };
+  return { cause: 'other', rule: d.rule };
+}
+
+function denials(repo, policy) {
+  let rows = [];
+  try { rows = fs.readFileSync(path.join(repo, '.sir', 'runs', 'policy-decisions.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { /* none */ }
+  const denied = rows.filter((r) => r.decision === 'deny' || r.decision === 'ask');
+  const by = {};
+  for (const r of denied) {
+    const { cause, rule } = denialCause(r, repo, policy);
+    const k = cause === 'destructive' ? `destructive:${rule || '-'}` : cause;
+    by[k] = (by[k] || 0) + 1;
+  }
+  return { repo: path.basename(repo), decisions: rows.length, denied: denied.length, by_cause: by };
+}
+
 // USD per accepted change over the receipts priced per task (5.3.0+), with how many of the accepted ones that is.
 function usdCell(r) {
   if (!Number.isFinite(r.usd_per_accepted_change)) return r.accepted_changes ? `— (0 of ${r.accepted_changes} priced)` : '—';
@@ -261,10 +295,14 @@ function main(argv) {
     console.log(JSON.stringify(ev, null, 2));
     return 0;
   }
-  console.error('usage: gaps.js score|check|discover|evidence [--file GAPS.md] [--note text] [--date YYYY-MM-DD] [--repos a,b] [--write]');
+  if (cmd === 'denials') {
+    console.log(JSON.stringify(resolveRepos(f).map((r) => denials(r)), null, 2));
+    return 0;
+  }
+  console.error('usage: gaps.js score|check|discover|evidence|denials [--file GAPS.md] [--note text] [--date YYYY-MM-DD] [--repos a,b] [--write]');
   return 2;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
 
-module.exports = { parseGaps, score, scoreLine, check, applyScore, verdicts, evidenceMarkdown, discoverRepos, resolveRepos, WEIGHT, STATUS };
+module.exports = { denialCause, denials, parseGaps, score, scoreLine, check, applyScore, verdicts, evidenceMarkdown, discoverRepos, resolveRepos, WEIGHT, STATUS };

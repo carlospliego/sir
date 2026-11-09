@@ -1,0 +1,172 @@
+[
+ {
+  "name": "plan-catch-weak-ac",
+  "score": 1,
+  "cost_usd": 0.7375816000000002,
+  "seconds": 81,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-uncovered-booking",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "plan-catch-weak-ac",
+  "score": 1,
+  "cost_usd": 0.6755647,
+  "seconds": 81,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-uncovered-booking",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "plan-catch-weak-ac",
+  "score": 1,
+  "cost_usd": 0.73577,
+  "seconds": 93,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-uncovered-booking",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "plan-catch-weak-ac",
+  "score": 1,
+  "cost_usd": 0.8916152999999999,
+  "seconds": 97,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-uncovered-booking",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "plan-catch-weak-ac",
+  "score": 1,
+  "cost_usd": 0.7285783,
+  "seconds": 85,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-uncovered-booking",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "review-catch-cross-module",
+  "score": 1,
+  "cost_usd": 1.0215434,
+  "seconds": 130,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-gate-undo",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "review-catch-cross-module",
+  "score": 1,
+  "cost_usd": 1.0520676000000004,
+  "seconds": 149,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-gate-undo",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "review-catch-cross-module",
+  "score": 1,
+  "cost_usd": 0.8818305000000003,
+  "seconds": 107,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-gate-undo",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "review-catch-cross-module",
+  "score": 1,
+  "cost_usd": 1.1059397000000002,
+  "seconds": 167,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-gate-undo",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ },
+ {
+  "name": "review-catch-cross-module",
+  "score": 1,
+  "cost_usd": 1.2483575999999998,
+  "seconds": 175,
+  "interrupted": null,
+  "graders": [
+   {
+    "name": "found-gate-undo",
+    "passed": true
+   },
+   {
+    "name": "review-ran",
+    "passed": true
+   }
+  ]
+ }
+]
