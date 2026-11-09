@@ -48,6 +48,7 @@ test('B1: a resolved variable is judged as its path, so a repo path stays denied
   // A read-only agent may write to a temp copy, not to the repository.
   assert.notEqual(refuter(`D=${T}; mkdir -p $D && cp -R src $D/copy && echo x > $D/copy/a.js`), 'deny');
   assert.equal(refuter('D=src; echo x > $D/a.js'), 'deny');
+  assert.equal(refuter(`D=${T}; F=-v; N=D; printf $F $N src; echo x > $D/a.js`), 'deny', 'printf -v through expansions');
   assert.equal(refuter(`D=${T}; cd $D && echo x > ${path.join(repoDir, 'src', 'a.js')}`), 'deny');
   // Resolution also sees secrets it used to miss.
   assert.equal(evaluate('F=.env; cat $F').findings.some((f) => (f.hits || []).includes('secret-read')), true);
@@ -86,6 +87,9 @@ test('B1: anything the gate cannot be sure of stays unresolved and denied', () =
     // variables the shell itself reads or rewrites
     `IFS=/; D=${T}; rm -rf $D`, `PWD=${T}; rm -rf $PWD`, `TMPDIR=src; D=$TMPDIR; rm -rf $D`, `HOME=src; D=$HOME; rm -rf $D`,
     `SECONDS=${T}; rm -rf $SECONDS`, `CDPATH=${T}; D=${T}; rm -rf $D`,
+    // a builtin whose option or target name comes from an expansion (security review): printf -v, zsh zformat
+    `D=${T}; F=-v; N=D; printf $F $N %s src; rm -rf $D`, `D=${T}; N=D; zformat -f $N src; rm -rf $D`, `D=${T}; N=D; builtin printf -v $N src; rm -rf $D`,
+    `D=${T}; F=-p; N=D; wait $F $N; rm -rf $D`, `D=${T}; N=D; getln $N; rm -rf $D`, `D=${T}; X=printf; $X -v D src; rm -rf $D`,
   ]) assert.equal(rmHit(c), true, c);
 });
 
