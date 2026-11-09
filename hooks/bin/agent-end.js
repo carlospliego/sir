@@ -26,8 +26,9 @@ function decide(input) {
   // before `sir verify record` still reaches acs.json (GAPS.md G1).
   if (rec.type === 'sir:ac-verifier' || rec.type === 'sir:ac-refuter') {
     try {
-      const ret = require('../../bin/commands/verify').extractJson(input.last_assistant_message || '');
-      require('../../lib/verdicts').append(ctx.runs, { session: rec.session, agent_type: rec.type, agent_id: rec.agent_id, ret });
+      // Its final message, or what it handed back (SubagentHandback), once the validator accepts it.
+      const ret = require('./return-validator').accepted(input);
+      if (ret) require('../../lib/verdicts').append(ctx.runs, { session: rec.session, agent_type: rec.type, agent_id: rec.agent_id, ret });
     } catch { /* never fails the stop */ }
   }
   // An implementer that stopped gives up its worktree lane, so a fresh implementer can repair that task (G19).
