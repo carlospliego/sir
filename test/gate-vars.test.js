@@ -1,0 +1,137 @@
+'use strict';
+// B1 (docs/roadmap.md, Phase 2): the gate resolves `NAME=<literal path>` set earlier in the same command. Unresolved
+// shell variables were the largest single cause of gate denials in bracket (26 of 70) and long-light (28 of 104):
+// `D=<temp dir>; rm -rf $D` was judged as `rm -rf ./$D`, a path in the repository. A resolved variable must get
+// exactly the decision its literal path gets, and anything the gate cannot be sure of stays unresolved, so it
+// fails closed as before: reassignment, subshells and groups, loops and conditionals, `$(...)`, globs, unset
+// variables, builtins that can set a variable, arithmetic, quoting that makes `$` literal, and zsh modifiers.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const policy = require('../lib/policy');
+const shell = require('../lib/shell');
+const { initRepo, git } = require('./helpers');
+
+const repoDir = initRepo({ 'src/a.js': 'x', '.env': 'SECRET=1' });
+git(repoDir, 'add', '-A');
+git(repoDir, 'commit', '-q', '-m', 'init');
+const T = path.join(fs.realpathSync(os.tmpdir()), `sir-b1-${process.pid}`);
+
+const evaluate = (command, extra = {}) => policy.evaluate({ toolName: 'Bash', toolInput: { command }, cwd: repoDir, sessionId: 's', ...extra });
+const rmHit = (command) => evaluate(command).findings.some((f) => (f.hits || []).includes('rm-recursive'));
+const refuter = (command) => evaluate(command, { agentType: 'sir:ac-refuter' }).decision;
+
+test('B1: a variable set to a literal temp path gets the decision of that path', () => {
+  assert.equal(rmHit(`rm -rf ${T}`), false, 'the literal is allowed');
+  for (const c of [
+    `D=${T}; rm -rf $D`,
+    `D=${T}; rm -rf "$D"`,
+    `D=${T}; rm -rf "\${D}"`,
+    `D=${T} && rm -rf $D/sub`,
+    `D="${T}"; rm -rf "$D/sub dir"`,
+    `D='${T}'; rm -rf $D`,
+    `cd src && D=${T} && rm -rf $D`,
+    'D=$TMPDIR/sir-b1-x; rm -rf $D',
+    `set -euo pipefail; D=${T}; mkdir -p $D; rm -rf $D`,
+    `D=${T}\nmkdir -p $D\nrm -rf $D`,
+    `D=${T}; true || echo no; rm -rf $D`,
+    `D=${T}; bash -c "rm -rf $D"`,
+  ]) assert.equal(rmHit(c), false, c);
+});
+
+test('B1: a resolved variable is judged as its path, so a repo path stays denied', () => {
+  assert.equal(rmHit('D=src; rm -rf $D'), true);
+  assert.equal(rmHit(`D=${T}/../../../../../..; rm -rf $D`), true, "above every scratch root");
+  assert.equal(rmHit('D=.; rm -rf $D/src'), true);
+  // A read-only agent may write to a temp copy, not to the repository.
+  assert.notEqual(refuter(`D=${T}; mkdir -p $D && cp -R src $D/copy && echo x > $D/copy/a.js`), 'deny');
+  assert.equal(refuter('D=src; echo x > $D/a.js'), 'deny');
+  assert.equal(refuter(`D=${T}; cd $D && echo x > ${path.join(repoDir, 'src', 'a.js')}`), 'deny');
+  // Resolution also sees secrets it used to miss.
+  assert.equal(evaluate('F=.env; cat $F').findings.some((f) => (f.hits || []).includes('secret-read')), true);
+});
+
+test('B1: anything the gate cannot be sure of stays unresolved and denied', () => {
+  for (const c of [
+    // unset, reassigned, or assigned only for one command (which expands $D before the assignment)
+    'rm -rf $D', `D=${T}; D=src; rm -rf $D`, `D=${T} rm -rf $D`, `env D=${T} rm -rf $D`,
+    // subshells, groups, functions, loops, conditionals
+    `(D=${T}); rm -rf $D`, `{ D=${T}; }; rm -rf $D`, `f() { D=src; }; D=${T}; f; rm -rf $D`,
+    `for D in ${T} src; do rm -rf $D; done`, `if true; then D=${T}; fi; rm -rf $D`, `while false; do D=${T}; done; rm -rf $D`,
+    `D=${T}; case x in x) D=src;; esac; rm -rf $D`,
+    // the assignment may not have run
+    `true || D=${T}; rm -rf $D`, `false && D=${T}; rm -rf $D`, `cd nowhere && D=${T}; rm -rf $D`,
+    `true ||\nD=${T}\nrm -rf $D`, `true &&\n  # comment\nD=${T}; rm -rf $D`,
+    // pipelines and background jobs run the assignment in a subshell
+    `D=${T} | cat; rm -rf $D`, `cat /dev/null | D=${T}; rm -rf $D`, `D=${T} & rm -rf $D`, `D=${T} &\nrm -rf $D`, `D=${T} && sleep 0 & rm -rf $D`,
+    // values that are not a literal path
+    'D=$(mktemp -d); rm -rf $D', 'D=`mktemp -d`; rm -rf $D', `D=${T}/*; rm -rf $D`, `D="${T} src"; rm -rf $D`, 'D=~/x; rm -rf $D',
+    `D='$TMPDIR/x'; rm -rf $D`, `X=${T}; D=$X/y; rm -rf $D`, 'D=; rm -rf $D/src',
+    // quoting that makes $ literal
+    `D=${T}; rm -rf '$D'`, `D=${T}; rm -rf \\$D`, `D=${T}; rm -rf "\\$D"`, `D=${T}; rm -rf "$"D`, `D=${T}; rm -rf $'D'`,
+    // a word that also holds an unresolved expansion
+    `D=${T}; rm -rf $D/$X`, `D=${T}; rm -rf $D/$(echo ../..)`, `D=${T}; rm -rf "$D"x`, `D=${T}; rm -rf ~$D`,
+    // zsh modifiers and subscripts change what $D expands to
+    `D=${T}; rm -rf $D:h`, `D=${T}; rm -rf "$D:h:h"`, `D=${T}; rm -rf $D[1]`, `D=${T}; rm -rf \${D}`,
+    // builtins and expansions that can set D
+    `D=${T}; unset D; rm -rf $D`, `D=${T}; read D <<< src; rm -rf $D`, `D=${T}; export D=src; rm -rf $D`,
+    `D=${T}; declare -n R=D; R=src; rm -rf $D`, `D=${T}; local D=src; rm -rf $D`, `D=${T}; printf -v D src; rm -rf $D`,
+    `D=${T}; let D=0; rm -rf $D`, `D=${T}; : $((D=0)); rm -rf $D`, `D=${T}; [[ 1 -eq D=0 ]]; rm -rf $D`, `D=${T}; a[D=0]=1; rm -rf $D`,
+    `D=${T}; : "\${D::=src}"; rm -rf $D`, `D=${T}; trap 'D=src' DEBUG; rm -rf $D`, `D=${T}; eval 'D=src'; rm -rf $D`,
+    `D=${T}; source ./x.sh; rm -rf $D`, `D=${T}; . ./x.sh; rm -rf $D`, `D=${T}; wait -p D; rm -rf $D`, `D=${T}; getopts a D; rm -rf $D`,
+    `D=${T}; mapfile D < /dev/null; rm -rf $D`, `D=${T}; alias rm=echo; rm -rf $D`, `D=${T}; D+=/../../..; rm -rf $D`,
+    `D=${T}; cat <<EOF\n$((D=0))\nEOF\nrm -rf $D`, `D=${T}; setopt globsubst; rm -rf $D`, `D=${T}; set -k; rm -rf $D`,
+    // variables the shell itself reads or rewrites
+    `IFS=/; D=${T}; rm -rf $D`, `PWD=${T}; rm -rf $PWD`, `TMPDIR=src; D=$TMPDIR; rm -rf $D`, `HOME=src; D=$HOME; rm -rf $D`,
+    `SECONDS=${T}; rm -rf $SECONDS`, `CDPATH=${T}; D=${T}; rm -rf $D`,
+  ]) assert.equal(rmHit(c), true, c);
+});
+
+test('B1: a resolved variable is never the command itself', () => {
+  assert.equal(evaluate(`R=${T}/run.sh; $R`).findings.some((f) => (f.hits || []).includes('opaque-shell')), true);
+});
+
+test('shell parser: a line break after && || | or & continues the list', () => {
+  const seps = (c) => shell.parse(c).map((s) => s.sepBefore);
+  assert.deepEqual(seps('a &&\nb'), ['start', '&&']);
+  assert.deepEqual(seps('a ||\n  # note\nb'), ['start', '||']);
+  assert.deepEqual(seps('a |\nb'), ['start', '|']);
+  assert.equal(shell.parse('echo x |\nbash')[1].pipedFrom, true);
+  assert.deepEqual(seps('a &\nb'), ['start', '&']);
+  assert.deepEqual(seps('a\nb'), ['start', '\n']);
+});
+
+test('shell parser: records which $NAME references the shell expands', () => {
+  const [s] = shell.parse(`rm -rf $D "$E/x" "\${F}" '$G' \\$H "$"I $'J' $K:h`);
+  assert.deepEqual(s.argvParams.map((ps) => ps.map((p) => p.name)), [[], [], ['D'], ['E'], ['F'], [], [], [], [], ['K']]);
+});
+
+// Found while building B1: the parser took a leading shell keyword as the command, so every rule missed what
+// followed it. `for x in a; do rm -rf src; done` and `if true; then rm -rf src; fi` were allowed.
+test('shell keywords no longer hide the command after them', () => {
+  for (const c of [
+    'for x in a; do rm -rf src; done', 'if true; then rm -rf src; fi', 'if false; then :; else rm -rf src; fi',
+    'if false; then :; elif true; then rm -rf src; fi', 'while true; do rm -rf src; done', 'until false; do rm -rf src; done',
+    '! rm -rf src', 'if rm -rf src; then :; fi', 'while rm -rf src; do :; done', 'time rm -rf src',
+  ]) assert.equal(rmHit(c), true, c);
+  assert.equal(evaluate('while true; do git push --force; done').decision, 'deny');
+  assert.deepEqual(shell.parse('if true; then rm -rf src; fi').map((s) => s.cmd), ['true', 'rm', 'fi']);
+});
+
+// B2: verifiers, refuters and review specialists try a change only in a copy under $TMPDIR. The commands their
+// instructions give must pass the gate for them, and the same change in the repository must not.
+test('B2: the copy commands the read-only agents are told to use pass the gate; the same edit in the repo does not', () => {
+  const copy = 'D=$TMPDIR/sir-probe-demo; rm -rf $D; mkdir -p $D; cp -R . $D';
+  const mutate = "D=$TMPDIR/sir-probe-demo; sed -i.bak 's/x/y/' $D/src/a.js";
+  for (const agentType of ['sir:ac-verifier', 'sir:ac-refuter', 'sir:review-specialist']) {
+    for (const c of [copy, mutate]) assert.notEqual(evaluate(c, { agentType }).decision, 'deny', `${agentType}: ${c}`);
+    assert.equal(evaluate("sed -i.bak 's/x/y/' src/a.js", { agentType }).decision, 'deny', `${agentType}: in the repo`);
+    assert.equal(evaluate("D=src; sed -i.bak 's/x/y/' $D/a.js", { agentType }).decision, 'deny', `${agentType}: a variable naming the repo`);
+  }
+  for (const f of ['ac-verifier', 'ac-refuter', 'review-specialist']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', 'agents', `${f}.md`), 'utf8');
+    assert.ok(text.includes(copy.replace('demo', '<id>')), `${f} gives the copy command`);
+  }
+});
