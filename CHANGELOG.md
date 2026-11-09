@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.3.0] — 2026-11-08
+
 ### Fixed
 - **Task cost was charged for the whole session.** `sir receipt write` set a task's `cost.actual_tokens` to the full lifetime total of every session that touched it, so in a build that runs ten tasks in one session, each receipt carried the whole session. Cache reads counted at full weight too. That is why `tokens_per_accepted_change` read 398M on `bracket`. (GAPS.md G3.)
   - A task is now charged for its own window (its first checkpoint to the receipt) of each session that worked it, read from that session's transcript by message timestamp, plus the subagents that ran for it. Trace rows record the transcript they read (`transcript`).
