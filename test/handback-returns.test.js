@@ -74,3 +74,17 @@ test('SubagentHandback: a return that does not parse or match the schema is deni
   assert.ok(!deny(hook('sir-hook.js', handback(dir, block(pass), 'ag4'))));
   assert.ok(!deny(hook('sir-hook.js', handback(dir, 'free text', 'ag5', 'general-purpose'))));
 });
+
+// A review specialist records its findings with `sir review add` (which validates them) and hands back only that
+// command's acknowledgement, as agents/review-specialist.md tells it to. The schema described the findings, so
+// every specialist's handback was denied (hands-off-build, 4 denials).
+test('review specialist: the record command\'s acknowledgement is its return; a failed one is not', () => {
+  const dir = initRepo({});
+  const ack = { ok: true, specialist: 'correctness', pass: 1, added: [], new_root_issues: 0, total: 0, loop_done: true };
+  const deny = (r) => r.json && r.json.hookSpecificOutput && r.json.hookSpecificOutput.permissionDecision === 'deny';
+  assert.ok(!deny(hook('sir-hook.js', handback(dir, JSON.stringify(ack, null, 2), 'rs1', 'sir:review-specialist'))));
+  assert.ok(!deny(hook('sir-hook.js', handback(dir, block(ack), 'rs2', 'sir:review-specialist'))));
+  assert.equal(hook('sir-hook.js', { ...stop(dir, { agent_type: 'sir:review-specialist', last_assistant_message: block(ack) }) }).json, null);
+  assert.ok(deny(hook('sir-hook.js', handback(dir, block({ ok: false, errors: ['findings[0].file: required'] }), 'rs3', 'sir:review-specialist'))));
+  assert.ok(deny(hook('sir-hook.js', handback(dir, block({ ok: true }), 'rs4', 'sir:review-specialist'))), 'an ack names its specialist');
+});

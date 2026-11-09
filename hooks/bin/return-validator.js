@@ -41,6 +41,9 @@ function returnText(input) {
   return h != null ? { text: h, via: 'handback' } : { text: '', via: null };
 }
 
+// What `sir review add` prints when it recorded a specialist's findings (lib/review.js).
+const isReviewAck = (v) => !!v && typeof v === 'object' && v.ok === true && typeof v.specialist === 'string' && v.specialist !== '' && Number.isInteger(v.pass) && Array.isArray(v.added);
+
 // Why `text` is not a valid `agent` return, or null when it is.
 function problem(agent, text, where = 'final message') {
   // Exactly one block: a second one (a self-correction) leaves the orchestrator two verdicts to choose from.
@@ -50,6 +53,9 @@ function problem(agent, text, where = 'final message') {
   try { value = extractJson(text || ''); } catch (e) {
     return `[sir] Your ${where} must be exactly one fenced JSON block matching the ${agent} return shape in your instructions (it did not parse: ${e.message}). Give only that block.`;
   }
+  // A review specialist records its findings with `sir review add`, which validates them, and returns only that
+  // command's acknowledgement (agents/review-specialist.md). An acknowledgement that it failed is not a return.
+  if (agent === 'review-specialist' && isReviewAck(value)) return null;
   const errors = schema.checkDef('returns', agent, value);
   return errors.length ? `[sir] Your JSON return does not match the ${agent} schema: ${errors.slice(0, 5).join('; ')}. Give only the corrected JSON block.` : null;
 }
