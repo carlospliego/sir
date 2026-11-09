@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 58/100** · open 11 · partial 4 · fixed 12 · weighted debt 25 of 60
+**Score: 56/100** · open 12 · partial 4 · fixed 12 · weighted debt 28 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -15,7 +15,7 @@ Ranked by severity × how cheap the fix is.
 2. **G27, then G26: the gate's remaining blind spots.** G27 is high: a command's real arguments or input can still come from where the gate does not look. First step: failing tests for each class the second adversarial round confirmed, in one follow-up PR with one `pr-check`.
 3. **G17: schedule `npm run catch:weekly`.** Medium and cheap; model drift and changes to the suite's shared code are caught only by the weekly run. First step: a scheduled routine that runs it and reports a failing gate.
 
-Then: G20 and G6 after the bench, G7 (a verifier that drives the product), G21. Later: G4, G8, G9, G13, G14, G18.
+Then: G20 and G6 after the bench, G28 (a code graph, which G20 builds on), G7 (a verifier that drives the product), G21. Later: G4, G8, G9, G13, G14, G18.
 
 ## Where sir fits
 sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: spec → plan → tasks), methodology plugins (superpowers, Compound Engineering: worktrees, TDD, review, a branch that ends in a PR), and Anthropic's long-running-harness pattern (a contract for "done", a separate skeptical evaluator, state in files, resume). Its real difference is enforcement: deterministic CLIs, a fail-closed policy gate, receipts, and a rule that every prose guardrail has a mechanical check. Most of the field (superpowers, BMAD, GSD, memory banks) is prompts plus a bootstrap hook. On mechanical rigor sir is ahead of nearly everything; the gaps are about whether that machinery is producing signal. The first measurement (2026-11-08: 18 runs, both arms 100% on hidden tests, sir about 25× the cost) says that on single features of modest size it does not yet pay for itself. Outside studies find the same shape across harnesses (equal pass rates, up to 40× token spread), and that an independent critic helps at about 1.1–1.25× cost, so sir's case has to be made on harder work, at a lower cost per check.
@@ -50,6 +50,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G25 | A Claude Code change silently disabled return validation and the verdict log | high | fixed | Returns handed back through `SubagentHandback` are validated and logged, a test replays the 2.1.319 payloads, and a live case fails when no verdict is logged |
 | G26 | The gate can still misjudge where a command runs: errexit in a condition or turned off by `setopt`/`eval`, an `or exit` guard in a pipe or background, a redefined or disabled `cd`, `env -C` | medium | open | A test per class shows the later segment judged in every directory it may run in (or denied), and bracket's replay gains no denial of a literal command that is safe wherever it runs |
 | G27 | The gate can still miss a command's real arguments or input: arguments passed through a shell function, a script fed to a shell or `source` on its input, flags carried by word splitting, `$_`, and a few zsh and bash precommands | high | open | A test per class shows the disguised form denied in every policy mode wherever the literal is, with no new denial of a literal command |
+| G28 | No map of the codebase: on a large repo sir finds code by reading files, which costs main-session context and misses distant callers and conventions | high | open | A code graph (symbols, callers, modules) that the surveyor, implementer and reviewers query instead of reading, and a bracket replay (past tasks rerun from their base commit, scored by acceptance tests written blind from the spec) shows sir with the graph at least matching plain Claude Code on quality at a lower cost per task than today |
 
 ## Plan
 
@@ -78,6 +79,8 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Earlier status (2026-11-08):** `scripts/bench.js` and `bench/{duration,lru,csv}` (briefs, hidden tests, reference solutions) exist on the uncommitted `feat/bench` branch, not on `main`. One smoke run on `duration`: plain Claude Code 20/20 for $0.08 in 17 s; `/sir:build` 20/20 for $2.20 in 19 min (its review also fixed a backtracking regex the hidden tests don't measure). The cases are too easy to separate the arms (a ceiling), so they need to be harder (existing code across several files, a regression trap, interacting requirements) before the 3-run comparison. Found while building it: live sessions load the user's plugins (G16), and the evals had silently stopped recording results (G17).
 
 **Update (2026-11-08, 5.4.0):** the next step is the G2 bench in docs/roadmap.md step 5: the catch pairs become implementation briefs, plain Claude and sir build each feature, and the hidden oracles score them; fresh runs, a held-out split, and outcomes decided in advance. It runs through `scripts/e2e.js`, not `claude plugin eval` (G21). It waits on the owner's approval of its cost (about $60–100).
+
+**Update (2026-11-09, G2 bench pilot):** three harder cases built from the catch pairs (`bench/orders`, `bench/ledger`, held-out `bench/toolkit`; `bench/PROTOCOL.md` fixed the decision rule first). Plain Claude Code passed every hidden test in all 6 pilot runs at about $0.09 a run, so the sir arm was not run: a second ceiling. On small, fully specified features plain Claude is enough, and sir's cost there is ceremony. The open question is large-codebase, multi-task work, which moves to the bracket replay in G28. For cost: small, well-specified changes should take a path that costs about what plain Claude does (G6).
 
 ### G3 — The cost metric is wrong and budgets don't bite
 **Evidence:** `lib/trace.js` adds `cache_read` into `total` at full weight, so `tokens_per_accepted_change` reads 3.9M (sir) and 323M (`bracket`). `long-light` reports 160M per accepted change with 0 tasks shipped, which looks like a separate bug. `sir build budget` excludes subagents; enforced budgets are deferred in IDEAS.md. Full harnesses typically cost 10–20× a solo run (Anthropic: $9 vs $200).
@@ -261,6 +264,14 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Fix:** failing tests for each class first, then fail closed as G23 does: a word the gate cannot read exactly is judged as everything it could be, or denied.
 **Done when:** as the table says.
 
+### G28 — No map of the codebase
+**Evidence:** the small G2 bench cannot test sir on large repos: its apps are 3–6 files with briefs that state everything. On a large codebase the work sir is meant to do well starts with finding the right code: where a change belongs, who calls it, which conventions apply. Today the surveyor and the implementer find it by reading and searching files, and that traffic is part of main-session context, which is 40–50% of bracket's cost per task (G20). The owner plans a code-graph feature for this (2026-11-09).
+**Fix:**
+1. Design: what the graph holds (symbols, call and import edges, module boundaries, test-to-code links), how it stays fresh (rebuilt per task from the worktree, or updated per commit), and which agents query it through a `sir` command instead of reading files.
+2. Measure before building on it: the share of bracket's main-session and surveyor tokens spent on exploratory reads (from `.sir/runs/traces.jsonl`), so the saving can be checked.
+3. Validate with the bracket replay: 3 finished bracket tasks of different sizes (one multi-task feature), rerun from the commit before the work with the same spec, plain Claude Code against sir with the graph, 2–3 runs each, scored by acceptance tests an agent writes blind from the spec plus bracket's own suite. Runs stay in bracket; only aggregate scores and costs come into sir. Estimated $65–75; ask the owner first.
+**Done when:** as the table says.
+
 ### G25 — A Claude Code change silently disabled return validation
 **Evidence:** in Claude Code 2.1.319 subagents return through a `SubagentHandback` tool and SubagentStop carries an empty `last_assistant_message`. The return validator blocked a stop the agent could no longer act on, so `agent-end` recorded no end and nothing validated any return; it went unnoticed on `main` because nothing depended on it, until Phase 1's verdict rule made both live cases stop (found by `pr-check`, PR #47).
 **Status (2026-11-08, 5.4.0): fixed.** Returns are checked at the handback (PreToolUse, `hooks/bin/handback-check.js`) and read from the agent's transcript at SubagentStop; `test/handback-returns.test.js` replays the payloads. `hands-off-auto`'s `verified` grader fails when no verdict is logged, because `sir verify record` now needs logged returns.
@@ -323,5 +334,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 58 | 11 | 4 | 12 | G23 and G24 fixed; G26 and G27 added from the G23/G24 review rounds |
+| 2026-11-09 | 56 | 12 | 4 | 12 | G28 added: a code graph for large repos, validated by a bracket replay |
 <!-- gaps:history:end -->

@@ -20,3 +20,9 @@
 {"at":"2026-11-08T22:36:39.917Z","case":"invoice","arm":"plain","run":3,"model":"sonnet","score":1,"passed":15,"total":15,"committed":true,"cost_usd":0.1689098,"seconds":48,"interrupted":null}
 {"at":"2026-11-08T22:40:18.789Z","case":"invoice","arm":"sir","run":2,"model":"sonnet","score":1,"passed":15,"total":15,"committed":true,"cost_usd":3.0535250999999994,"seconds":489,"interrupted":null}
 {"at":"2026-11-08T22:41:40.728Z","case":"invoice","arm":"sir","run":3,"model":"sonnet","score":1,"passed":15,"total":15,"committed":true,"cost_usd":3.2477849,"seconds":521,"interrupted":null}
+{"at":"2026-11-09T19:48:03.578Z","case":"orders","arm":"plain","run":1,"model":"sonnet","score":1,"passed":13,"total":13,"committed":true,"cost_usd":0.09094650000000001,"seconds":21,"interrupted":null}
+{"at":"2026-11-09T19:48:04.035Z","case":"orders","arm":"plain","run":2,"model":"sonnet","score":1,"passed":13,"total":13,"committed":true,"cost_usd":0.0924536,"seconds":22,"interrupted":null}
+{"at":"2026-11-09T19:48:04.494Z","case":"ledger","arm":"plain","run":1,"model":"sonnet","score":1,"passed":12,"total":12,"committed":true,"cost_usd":0.0920672,"seconds":22,"interrupted":null}
+{"at":"2026-11-09T19:48:24.052Z","case":"toolkit","arm":"plain","run":2,"model":"sonnet","score":1,"passed":13,"total":13,"committed":true,"cost_usd":0.08495330000000001,"seconds":19,"interrupted":null}
+{"at":"2026-11-09T19:48:26.066Z","case":"toolkit","arm":"plain","run":1,"model":"sonnet","score":1,"passed":13,"total":13,"committed":true,"cost_usd":0.090593,"seconds":22,"interrupted":null}
+{"at":"2026-11-09T19:48:26.850Z","case":"ledger","arm":"plain","run":2,"model":"sonnet","score":1,"passed":12,"total":12,"committed":true,"cost_usd":0.09531229999999999,"seconds":23,"interrupted":null}
