@@ -165,3 +165,19 @@ test('gaps denials: logged denials are replayed against today\'s gate and counte
   assert.equal(r.denied, 5);
   assert.deepEqual(r.by_cause, { 'unresolved-variable': 1, 'mutation-in-repo': 1, 'destructive:git-discard': 1, 'passes-now': 2 });
 });
+
+test('gaps denials: the rotated log (policy-decisions.jsonl.1) is counted too', () => {
+  // bracket, 2026-11-09: the log rotated at about 5 MB, and the report saw 1,546 of 13,538 decisions.
+  const { initRepo } = require('./helpers');
+  const dir = initRepo({ 'src/a.js': '' });
+  const runs = path.join(dir, '.sir/runs');
+  fs.mkdirSync(runs, { recursive: true });
+  const deny = JSON.stringify({ tool: 'Bash', input: 'git reset --hard main', agent_type: null, decision: 'deny', class: 'destructive', rule: 'git-discard' });
+  const allow = JSON.stringify({ tool: 'Bash', input: 'ls', decision: 'allow' });
+  fs.writeFileSync(path.join(runs, 'policy-decisions.jsonl.1'), [deny, allow, allow].join('\n') + '\n');
+  fs.writeFileSync(path.join(runs, 'policy-decisions.jsonl'), [deny, allow].join('\n') + '\n');
+  const r = gaps.denials(dir);
+  assert.equal(r.decisions, 5);
+  assert.equal(r.denied, 2);
+  assert.deepEqual(r.by_cause, { 'destructive:git-discard': 2 });
+});

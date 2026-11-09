@@ -37,9 +37,12 @@ function liveReason(files) {
 }
 
 // Files that differ between the checked tree and where HEAD left main (renames as both paths); null without main.
+// main is origin/main when the local one is behind it (scripts/base-ref.js).
 function changedFiles(cwd, tree) {
   const g = (args) => spawnSync('git', args, { cwd, encoding: 'utf8' });
-  const base = g(['merge-base', 'HEAD', 'main']);
+  const ref = require('./base-ref').baseRef(cwd);
+  if (!ref) return null;
+  const base = g(['merge-base', 'HEAD', ref]);
   if (base.status !== 0) return null;
   const d = g(['diff', '--name-only', '--no-renames', base.stdout.trim(), tree]);
   if (d.status !== 0) return null;

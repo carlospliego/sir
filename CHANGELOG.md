@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **`pr-check` compared a branch with a stale local `main`.** On 2026-11-09 the 5.5.0 release ran after PR #56 merged but before local `main` was pulled, so the merged G6 files counted as the release's own changes and the catch suite reran ($9.01). The base is now `origin/main` whenever local `main` is behind it (`scripts/base-ref.js`). The catch suite's own selection and its pass record, which also lives in each worktree, move to the same helper with 5.6.0, since a change to `scripts/catch-suite.js` runs the catch suite. `test/base-ref.test.js`.
+- **`gaps.js denials` ignored the rotated log** (`policy-decisions.jsonl.1`), so in bracket it saw 1,546 of 13,538 decisions. It reads both now. `test/gaps.test.js`.
+
 ## [5.5.0] — 2026-11-09
 
 ### Added

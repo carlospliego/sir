@@ -221,7 +221,10 @@ function denialCause(row, repo, policy = require('../lib/policy')) {
 
 function denials(repo, policy) {
   let rows = [];
-  try { rows = fs.readFileSync(path.join(repo, '.sir', 'runs', 'policy-decisions.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { /* none */ }
+  // The log rotates at about 5 MB to .jsonl.1; read both, oldest first.
+  for (const f of ['policy-decisions.jsonl.1', 'policy-decisions.jsonl']) {
+    try { rows = rows.concat(fs.readFileSync(path.join(repo, '.sir', 'runs', f), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean)); } catch { /* none */ }
+  }
   const denied = rows.filter((r) => r.decision === 'deny' || r.decision === 'ask');
   const by = {};
   for (const r of denied) {
