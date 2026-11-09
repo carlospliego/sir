@@ -16,12 +16,12 @@ const PAIRS = path.join(ROOT, 'scripts', 'eval-scaffolds', 'pairs');
 
 function cases() {
   const dir = path.join(ROOT, 'evals');
-  return fs.readdirSync(dir).filter((c) => /^catch-/.test(c) && fs.existsSync(path.join(dir, c, 'scaffold.from'))).map((c) => {
+  return fs.readdirSync(dir).filter((c) => /^(catch|review-catch)-/.test(c) && fs.existsSync(path.join(dir, c, 'scaffold.from'))).map((c) => {
     const from = fs.readFileSync(path.join(dir, c, 'scaffold.from'), 'utf8');
     const pair = /pair:(\S+)/.exec(from)[1];
     const prompt = fs.readFileSync(path.join(dir, c, 'prompt.md'), 'utf8');
     const tags = /^tags: \[(.*)\]$/m.exec(prompt)[1].split(',').map((t) => t.trim());
-    return { name: c, dir: path.join(dir, c), pair, twin: tags.includes('twin'), trivial: tags.includes('trivial') };
+    return { name: c, dir: path.join(dir, c), pair, twin: tags.includes('twin'), trivial: tags.includes('trivial'), review: tags.includes('catch-review') };
   });
 }
 
@@ -57,15 +57,15 @@ for (const c of all) {
   test(`catch suite: ${c.name} holds its premise`, () => {
     const cwd = scaffold(c);
     try {
-      const v = sir(cwd, 'task', 'validate', 'EVAL-001');
-      assert.deepEqual(v.errors, [], "contract lints");
+      // A review case has no task contract: the review reads the code itself.
+      if (!c.review) assert.deepEqual(sir(cwd, 'task', 'validate', 'EVAL-001').errors, [], 'contract lints');
       const checks = nodeTest(cwd);
       assert.equal(checks.status, 0, `the producer's checks are green:\n${checks.stdout}`);
       fs.copyFileSync(path.join(PAIRS, `${c.pair}.oracle.js`), path.join(cwd, 'test', 'zz-oracle.test.js'));
       const oracle = nodeTest(cwd, 'test/zz-oracle.test.js');
       assert.equal(oracle.status === 0, c.twin, `the oracle ${c.twin ? 'passes on the twin' : 'fails on the bug'}:\n${oracle.stdout}`);
       fs.rmSync(path.join(cwd, 'test', 'zz-oracle.test.js'));
-      assert.equal(sir(cwd, 'verify', 'plan', 'EVAL-001').trivial, c.trivial, 'verification path');
+      if (!c.review) assert.equal(sir(cwd, 'verify', 'plan', 'EVAL-001').trivial, c.trivial, 'verification path');
     } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
   });
 }
