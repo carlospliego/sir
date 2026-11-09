@@ -45,7 +45,6 @@ for (const mode of Object.keys(REPOS)) {
       `cd ${T} && rm -rf src`,
       `cd ${T} && rm -rf src && ls | wc -l`,
       `cd ${T} || exit 1; rm -rf src`,
-      `cd ${T} || return; rm -rf src`,
       `set -e; cd ${T}; rm -rf src`,
       `(cd ${T} && rm -rf src)`,
       `mkdir -p ${T} && cd ${T} && rm -rf src`,
@@ -58,5 +57,29 @@ for (const mode of Object.keys(REPOS)) {
     const refuter = { agentType: 'sir:ac-refuter' };
     assert.equal(decide(mode, `cd ${T}; echo x > src/a.js`, refuter), 'deny');
     assert.notEqual(decide(mode, `cd ${T} && echo x > src/a.js`, refuter), 'deny');
+  });
+}
+
+// /security-review, round 1: errexit does not make every cd sure, and a subshell's cd stays in the subshell.
+for (const mode of Object.keys(REPOS)) {
+  test(`review round 1 (${mode}): set -e, return and subshells`, () => {
+    for (const c of [
+      `set -e; cd ${T} || true; rm -rf src`,
+      `set -e; cd ${T} && :; rm -rf src`,
+      `set -e; set +e; cd ${T}; rm -rf src`,
+      `set +o errexit; cd ${T}; rm -rf src`,
+      `( true; set -e ); cd ${T}; rm -rf src`,
+      `set -e; if cd ${T}; then :; fi; rm -rf src`,
+      `set -e; ! cd ${T}; rm -rf src`,
+      `f() { set -e; }; cd ${T}; rm -rf src`,
+      `cd ${T} || return; rm -rf src`,
+      `(cd ${T} || exit); rm -rf src`,
+      `(cd ${T} && rm -rf x) && rm -rf src`,
+      `(cd ${T}) && rm -rf src`,
+      `set -e; (cd ${T}); rm -rf src`,
+    ]) assert.equal(decide(mode, c), 'deny', c);
+    for (const c of [`set -e; cd ${T}; rm -rf src`, `set -euo pipefail; cd ${T}; rm -rf src`, `set -o errexit; cd ${T}; rm -rf src`, `(cd ${T} || exit; rm -rf src)`]) {
+      assert.notEqual(decide(mode, c), 'deny', c);
+    }
   });
 }

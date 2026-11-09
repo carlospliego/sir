@@ -138,9 +138,9 @@ test('G23: every command a rule judges by name is a candidate for a hidden comma
   const names = new Set();
   for (const m of src.matchAll(/\b(?:cmd|seg\.cmd|a\.seg\.cmd) === '([^']+)'/g)) names.add(m[1]);
   for (const m of src.matchAll(/\[([^\]]*)\]\.includes\((?:cmd|seg\.cmd|a\.seg\.cmd)\)/g)) for (const n of m[1].matchAll(/'([^']+)'/g)) names.add(n[1]);
-  // set, wait, cd, pushd, popd and chdir are judged by B1's variable scopes and by cwd tracking, not by a rule.
+  // set, wait, cd, pushd, popd, chdir and exit are judged by B1's variable scopes and by cwd tracking, not by a rule.
   const c = new Set(policy.CANDIDATE_COMMANDS);
-  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'cd', 'pushd', 'popd', 'chdir'].includes(n)), []);
+  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'cd', 'pushd', 'popd', 'chdir', 'exit'].includes(n)), []);
 });
 
 // Found while building G23: xargs appends targets from its input, which the gate never sees, so
@@ -151,6 +151,32 @@ test('xargs: a command fed targets the gate cannot see is judged as if one were 
       assert.equal(decide(mode, c).decision, 'deny', `${mode}: ${c}`);
     }
     for (const c of ['git ls-files | xargs grep -n TODO', 'echo a | xargs grep -E "(a|b)\\s*[:=]"', 'find . -name "*.js" | xargs wc -l', 'echo x | xargs -I{} echo {}']) {
+      assert.notEqual(decide(mode, c).decision, 'deny', `${mode}: ${c}`);
+    }
+  }
+});
+
+// /security-review, round 1: seven bypasses, each confirmed in bash or zsh with a harmless stand-in.
+test('review round 1: zsh brace groups, ${…} ends, xargs options and replace strings, =cmd, hash', () => {
+  for (const mode of Object.keys(REPOS)) {
+    for (const c of [
+      // 1. zsh runs {cmd args} and {cmd args;} as a group
+      '{rm -rf /x}', '{rm -rf /x;}', '{git push --force origin feat}', 'true && {rm -rf /x}',
+      // 2. bash ends ${X:-{} at its first }, so what follows is a command; an unclosed ${ hides nothing
+      'echo ${X:-{}; rm -rf /x', ': ${X:-{}; git push --force', 'echo ${X:-{; rm -rf /x', 'echo ${X:-$(rm -rf /x)}',
+      'echo ${X:-"$(rm -rf /x)"}', 'echo ${X:-`rm -rf /x`}', 'echo $(( $(rm -rf /x) ))', 'echo $(( `rm -rf /x` ))', 'echo ${X:-${Y:-{}}; rm -rf /x',
+      // 4. xargs options that take a value
+      'find ~ | xargs -J % rm -rf %', 'xargs -R 1 -I % rm -rf %', 'xargs -a /tmp/l rm -rf', 'xargs --arg-file /tmp/l rm -rf',
+      'xargs -S 255 -I % rm -rf %', 'xargs --max-procs 2 rm -rf', 'xargs -Z rm -rf', 'xargs --weird x rm -rf',
+      // 5. a replace string stands for whatever xargs reads, wherever it runs
+      'cd /tmp && find ~ | xargs -I{} rm -rf {}', 'cd /tmp && find ~ | xargs -J % rm -rf %', 'cd /tmp && find ~ | xargs -i rm -rf {}',
+      // 6. zsh expands =cmd to the command's path
+      '=rm -rf /x', '=git push --force',
+      // 7. hash binds a name to another command
+      'hash -p /bin/rm x; x -rf /x', 'hash x=/bin/rm; x -rf /x', 'hash -d x=/; ls',
+    ]) assert.equal(decide(mode, c).decision, 'deny', `${mode}: ${c}`);
+    assert.equal(decide(mode, '{touch a}', { agentType: 'sir:ac-refuter' }).decision, 'deny', `${mode}: refuter {touch a}`);
+    for (const c of ['{ echo a; }', '{echo,hi}', 'echo ${X:-a}', 'echo ${#X} ${X%/*}', 'echo "${X:-{}"', 'hash -r', 'hash git', 'ls -d =x', 'echo a=b']) {
       assert.notEqual(decide(mode, c).decision, 'deny', `${mode}: ${c}`);
     }
   }
