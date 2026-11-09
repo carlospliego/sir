@@ -28,7 +28,8 @@ function decide(input) {
     try {
       // Its final message, or what it handed back (SubagentHandback), once the validator accepts it.
       const ret = require('./return-validator').accepted(input);
-      if (ret) require('../../lib/verdicts').append(ctx.runs, { session: rec.session, agent_type: rec.type, agent_id: rec.agent_id, ret });
+      const verdicts = require('../../lib/verdicts');
+      if (ret && !verdicts.logged(ctx.runs, rec)) verdicts.append(ctx.runs, { session: rec.session, agent_type: rec.type, agent_id: rec.agent_id, ret });
     } catch { /* never fails the stop */ }
   }
   // An implementer that stopped gives up its worktree lane, so a fresh implementer can repair that task (G19).

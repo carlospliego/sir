@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **Verifier and refuter returns could go unlogged** (found by this PR's `pr-check`). A SubagentStop can fire before Claude Code writes the handback to the agent's transcript. After the session enters a worktree, the transcript path it gives can also point where nothing is. The stop then saw no return. It blocked a surveyor that had already handed back, and it logged no end and no verdict for 7 of 10 verifier and refuter returns. So `sir verify record` refused the task, correctly. A valid handback is now recorded as it completes (`hooks/bin/handback-done.js`, PostToolUse): its end, and for a verifier or refuter its verdict. The stop uses that record instead of blocking, and logs nothing twice. `test/handback-returns.test.js` covers it.
+- **The gate judges a command word it cannot read literally** (GAPS.md G23). `E=rm; $E -rf /x` was only "unparseable", so warn mode allowed it, and a quoted `"$E"` escaped even that.
+  - A command word that the same command sets once to literal words now resolves, and gets exactly the literal command's decision. That covers `$W/.venv/bin/python` when `W` is set to a literal path.
+  - A `$NAME` the command never sets, a path glob, or a `$(which x)`-style lookup is judged as every command a rule names, and is denied when any of them would be.
+  - Any other non-literal command word is denied by the new `hidden-command` rule.
+  - The parser now reads unquoted `${…}`, `$'…'`, `$"…"`, brace expansion, zsh `{cmd …}` groups and zsh `=cmd` as the shells do. It also judges command substitutions inside `${…}` and `$(( ))`.
+  - `hash -p` / `name=path` is denied.
+- **The gate no longer assumes every `cd` succeeds** (G24). After a `cd`, `pushd` or `popd` the gate cannot be sure of, later segments are judged in every directory they may run in.
+  - A cd is trusted only when the rest of the command (or its `&&` chain, or its subshell) runs only if it succeeded: `cd x && …`, `cd x || exit`, or `set -e`.
+  - A subshell's cd ends with the subshell.
+  - Paths resolve as the kernel resolves them, following each symlink before `..`.
+- **xargs targets.** xargs appends targets the gate never sees, so `find . | xargs rm -rf` was allowed. Its command is now judged as if one target were the repository root, and its replace string as the repository root. Every BSD and GNU option that takes a value is now skipped correctly.
+- `/security-review` found seven bypasses and the second adversarial round found one regression; each is now a test case (`test/gate-cmd-var.test.js`, `test/gate-cd.test.js`). Replaying bracket's 7,729 unique recorded calls gives 12 new denials, all of commands the gate cannot be sure of. The classes the rounds found outside this scope are tracked as G26 and G27.
+
 ## [5.4.0] — 2026-11-08
 
 ### Added

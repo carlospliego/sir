@@ -29,6 +29,7 @@ test('B1: a variable set to a literal temp path gets the decision of that path',
     `D=${T}; rm -rf $D`,
     `D=${T}; rm -rf "$D"`,
     `D=${T}; rm -rf "\${D}"`,
+    `D=${T}; rm -rf \${D}`,
     `D=${T} && rm -rf $D/sub`,
     `D="${T}"; rm -rf "$D/sub dir"`,
     `D='${T}'; rm -rf $D`,
@@ -76,7 +77,7 @@ test('B1: anything the gate cannot be sure of stays unresolved and denied', () =
     // a word that also holds an unresolved expansion
     `D=${T}; rm -rf $D/$X`, `D=${T}; rm -rf $D/$(echo ../..)`, `D=${T}; rm -rf "$D"x`, `D=${T}; rm -rf ~$D`,
     // zsh modifiers and subscripts change what $D expands to
-    `D=${T}; rm -rf $D:h`, `D=${T}; rm -rf "$D:h:h"`, `D=${T}; rm -rf $D[1]`, `D=${T}; rm -rf \${D}`,
+    `D=${T}; rm -rf $D:h`, `D=${T}; rm -rf "$D:h:h"`, `D=${T}; rm -rf $D[1]`,
     // builtins and expansions that can set D
     `D=${T}; unset D; rm -rf $D`, `D=${T}; read D <<< src; rm -rf $D`, `D=${T}; export D=src; rm -rf $D`,
     `D=${T}; declare -n R=D; R=src; rm -rf $D`, `D=${T}; local D=src; rm -rf $D`, `D=${T}; printf -v D src; rm -rf $D`,
@@ -104,8 +105,12 @@ test('B1: anything the gate cannot be sure of stays unresolved and denied', () =
   ]) assert.equal(rmHit(c), true, c);
 });
 
-test('B1: a resolved variable is never the command itself', () => {
-  assert.equal(evaluate(`R=${T}/run.sh; $R`).findings.some((f) => (f.hits || []).includes('opaque-shell')), true);
+// G23 reversed this: a command word set once to a literal now resolves, and gets exactly the literal's decision.
+test('B1/G23: a variable that is the command resolves to it, as the literal command', () => {
+  const a = evaluate(`R=${T}/run.sh; $R`);
+  const b = evaluate(`${T}/run.sh`);
+  assert.deepEqual([a.decision, a.class], [b.decision, b.class]);
+  assert.equal(a.findings.some((f) => (f.hits || []).includes('opaque-shell')), false);
 });
 
 test('shell parser: a line break after && || | or & continues the list', () => {
