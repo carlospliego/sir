@@ -49,6 +49,7 @@ test('B1: a resolved variable is judged as its path, so a repo path stays denied
   assert.notEqual(refuter(`D=${T}; mkdir -p $D && cp -R src $D/copy && echo x > $D/copy/a.js`), 'deny');
   assert.equal(refuter('D=src; echo x > $D/a.js'), 'deny');
   assert.equal(refuter(`D=${T}; F=-v; N=D; printf $F $N src; echo x > $D/a.js`), 'deny', 'printf -v through expansions');
+  assert.equal(refuter(`D=${T} env; touch $D${path.join(repoDir, 'src', 'a.js')}`), 'deny', 'a wrapper keeps D out of this shell');
   assert.equal(refuter(`D=${T}; cd $D && echo x > ${path.join(repoDir, 'src', 'a.js')}`), 'deny');
   // Resolution also sees secrets it used to miss.
   assert.equal(evaluate('F=.env; cat $F').findings.some((f) => (f.hits || []).includes('secret-read')), true);
@@ -90,6 +91,14 @@ test('B1: anything the gate cannot be sure of stays unresolved and denied', () =
     // a builtin whose option or target name comes from an expansion (security review): printf -v, zsh zformat
     `D=${T}; F=-v; N=D; printf $F $N %s src; rm -rf $D`, `D=${T}; N=D; zformat -f $N src; rm -rf $D`, `D=${T}; N=D; builtin printf -v $N src; rm -rf $D`,
     `D=${T}; F=-p; N=D; wait $F $N; rm -rf $D`, `D=${T}; N=D; getln $N; rm -rf $D`, `D=${T}; X=printf; $X -v D src; rm -rf $D`,
+    // adversarial review: a wrapper keeps the assignment out of this shell (F1); an outer shell expands $D first (F2);
+    // zsh specials (F3); zsh drops an assignment whose redirection fails (F4); a wrapper's options hide a setter (F5)
+    `env D=${T}; rm -rf $D/`, `D=${T} env; rm -rf $D/`, `D=${T} nohup; rm -rf $D/`, `D=${T} command; rm -rf $D/`, `sudo D=${T}; rm -rf $D/`,
+    `bash -c "D=${T}; rm -rf $D/"`, `zsh -c "D=${T} && rm -rf $D/Users"`, `bash <<EOF\nD=${T}; rm -rf $D/\nEOF`,
+    `KEYBOARD_HACK=${T}; rm -rf $KEYBOARD_HACK/Users`, `USERNAME=${T}; rm -rf $USERNAME`, `histchars=${T}; rm -rf $histchars`,
+    `D=${T} </nonexistent; rm -rf $D/`, `D=${T} >/nonexistent/dir/f; rm -rf $D/`, `D=${T} 2>/nonexistent/f; rm -rf $D/`,
+    `D=${T}; command -p source /dev/stdin <<< 'D=/Users'; rm -rf $D/`, `D=${T}; time -p source ./x.sh; rm -rf $D/`, `D=${T}; command -p . ./x.sh; rm -rf $D/`,
+    `D=${T}; compgen -VD x; rm -rf $D`, `D=${T}; cat <<< D=src; rm -rf $D`,
   ]) assert.equal(rmHit(c), true, c);
 });
 
