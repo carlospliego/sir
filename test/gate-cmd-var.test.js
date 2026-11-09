@@ -138,7 +138,20 @@ test('G23: every command a rule judges by name is a candidate for a hidden comma
   const names = new Set();
   for (const m of src.matchAll(/\b(?:cmd|seg\.cmd|a\.seg\.cmd) === '([^']+)'/g)) names.add(m[1]);
   for (const m of src.matchAll(/\[([^\]]*)\]\.includes\((?:cmd|seg\.cmd|a\.seg\.cmd)\)/g)) for (const n of m[1].matchAll(/'([^']+)'/g)) names.add(n[1]);
-  // set, wait and cd are judged by B1's variable scopes and by cwd tracking, not by a rule.
+  // set, wait, cd, pushd, popd and chdir are judged by B1's variable scopes and by cwd tracking, not by a rule.
   const c = new Set(policy.CANDIDATE_COMMANDS);
-  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'cd'].includes(n)), []);
+  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'cd', 'pushd', 'popd', 'chdir'].includes(n)), []);
+});
+
+// Found while building G23: xargs appends targets from its input, which the gate never sees, so
+// `find . | xargs rm -rf` deleted whatever it was fed. Its command is judged as if it also got the repository root.
+test('xargs: a command fed targets the gate cannot see is judged as if one were the repository', () => {
+  for (const mode of Object.keys(REPOS)) {
+    for (const c of ['find . | xargs rm -rf', 'echo x | xargs rm -r', 'ls | xargs -n1 rm -rf', 'echo x | xargs sudo rm -rf', 'echo b | xargs git branch -D']) {
+      assert.equal(decide(mode, c).decision, 'deny', `${mode}: ${c}`);
+    }
+    for (const c of ['git ls-files | xargs grep -n TODO', 'echo a | xargs grep -E "(a|b)\\s*[:=]"', 'find . -name "*.js" | xargs wc -l', 'echo x | xargs -I{} echo {}']) {
+      assert.notEqual(decide(mode, c).decision, 'deny', `${mode}: ${c}`);
+    }
+  }
 });
