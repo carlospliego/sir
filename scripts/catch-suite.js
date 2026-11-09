@@ -58,7 +58,8 @@ function guardedHash(gateDef, files = null) {
   for (const f of list) { h.update(f + '\0'); try { h.update(fs.readFileSync(path.join(ROOT, f))); } catch { h.update('missing'); } h.update('\0'); }
   return h.digest('hex');
 }
-const PASSES = path.join(ROOT, '.sir', 'runs', 'catch-passes.json');
+// In the main checkout, so a pass recorded from one worktree counts in every other (scripts/base-ref.js).
+const PASSES = require('./base-ref').passesFile(ROOT);
 function readPasses() { try { return JSON.parse(fs.readFileSync(PASSES, 'utf8')); } catch { return {}; } }
 function writePasses(p) { fs.mkdirSync(path.dirname(PASSES), { recursive: true }); fs.writeFileSync(PASSES, JSON.stringify(p, null, 2) + '\n'); }
 
@@ -117,7 +118,7 @@ function main(argv) {
   const [cmd, ...rest] = argv;
   const f = flags(rest);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  if (cmd === 'select') { console.log(JSON.stringify({ tags: select(changedFiles(f.base || 'main')) })); return 0; }
+  if (cmd === 'select') { console.log(JSON.stringify({ tags: select(changedFiles(f.base || require('./base-ref').baseRef(ROOT) || 'main')) })); return 0; }
   if (cmd === 'run') {
     const out = path.resolve(f.out || path.join(RESULTS, `catch-${stamp}.json`));
     runEval({ runs: Number(f.runs || 3), cases: f.case ? String(f.case).split(',') : null, tag: f.tag || 'catch', out, concurrency: Number(f.j || 4) });
@@ -125,7 +126,7 @@ function main(argv) {
     return 0;
   }
   if (cmd === 'gate') {
-    const selected = select(changedFiles(f.base || 'main'));
+    const selected = select(changedFiles(f.base || require('./base-ref').baseRef(ROOT) || 'main'));
     if (!selected.length) { console.log(JSON.stringify({ ok: true, ran: false, reason: 'no change to a catch-suite path' })); return 0; }
     const passes = readPasses();
     const hashes = Object.fromEntries(selected.map((t) => [t, guardedHash(GATES.find((g) => g.tag === t))]));

@@ -26,7 +26,7 @@ Run `sir task validate <ID>`.
 > Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
 
 ## Step 2 — Survey (read-only)
-**Begin the task first:** `sir task begin <ID> --session ${CLAUDE_SESSION_ID}` claims it, makes it the active task and checkpoints `surveying`, in that order. If it returns `ok: false`, stop and report why from the step it `stopped_at`: on `claim`, `blocked_by` = dependencies not done yet (do them first — never work around it), `held_by`/`expires` = another live session holds it (do not work the task in parallel). If its `quick.eligible` is true (a local, short task: `quick.files` are the files its Inputs name), skip the surveyor and Step 3: read `quick.files` yourself, ask your own blocking questions as below, and go on to Step 4. Otherwise spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
+**Begin the task first:** `sir task begin <ID> --session ${CLAUDE_SESSION_ID}` claims it, makes it the active task and checkpoints `surveying`, in that order. If it returns `ok: false`, stop and report why from the step it `stopped_at`: on `claim`, `blocked_by` = dependencies not done yet (do them first — never work around it), `held_by`/`expires` = another live session holds it (do not work the task in parallel). If its `quick.eligible` is true (a local, short task: `quick.files` are the files its Inputs name), skip the surveyor and Step 3: read `quick.files` yourself, ask your own blocking questions as below, and go on to Step 4. Otherwise spawn one `sir:surveyor` agent with the full contract text, the repo root and, when `graph.enabled` is true, `graph.hot` (the files this repo's tasks change most). Validate: `sir return check surveyor --json '<output>'`.
 Ask **all** blocking `questions` (yours and any surveyor's) **once, as one numbered list** — checkpoint `awaiting-user` first. Record the answers in the contract (`sir task write <ID> --replace --json .sir/runs/input/<ID>.json` (the revised contract, written with the Write tool) with the updated Constraints/Plan) so they survive compaction.
 
 ## Step 3 — Size check
@@ -43,7 +43,7 @@ Ask **all** blocking `questions` (yours and any surveyor's) **once, as one numbe
 In a worktree, all work happens there; sir state (contract, todo, `.sir/`) is always written through the CLI, which targets the main checkout — never edit those files with Edit/Write. The one file you do write yourself is CLI input JSON, with the Write tool, inside the current worktree (`<worktree>/.sir/runs/input/<name>.json`; see [conventions](../_shared/conventions.md)).
 
 ## Step 5 — Implement
-Do the work yourself, following the contract's Plan and Constraints and the surveyor's conventions.
+Do the work yourself, following the contract's Plan and Constraints and the surveyor's conventions. To find where something is defined or used, ask the code graph before grepping: `sir graph find <name> --cwd <dir>` or `sir graph file <path> --cwd <dir>`, and read what it points to.
 
 Stay in scope: no adjacent changes; note them as follow-up tasks instead. If the contract turns out to be wrong or impossible, checkpoint `awaiting-user`, explain, and ask — do not quietly solve a different problem.
 Then run the checks: `sir checks run all --task <ID> --cwd <dir>` (`all` = every configured check except `checks.setup`). Read the trimmed `summary`; open the `log` path only for detail, and fix failures before verifying.

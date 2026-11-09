@@ -13,6 +13,24 @@ function extractJson(text) {
 }
 
 module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
+  cmd('verify mutant', 'One mutated copy of the work directory, and a check run in it: verify mutant --file <rel> --find <text> --replace <text> [--check <name>] [--name <id>] [--cwd <work dir>] (or --json {file, find, replace, check, name}); find must occur once; the copy goes under $TMPDIR, the source is never touched; killed = the check failed there', (args, flags) => {
+    const src = cwdOf(flags);
+    const inp = { ...(readInput(flags) || {}) };
+    for (const k of ['file', 'find', 'replace', 'check', 'name']) if (inp[k] === undefined && flags[k] !== undefined && flags[k] !== true) inp[k] = String(flags[k]);
+    if (inp.replace === undefined && flags.replace === true) inp.replace = '';
+    if (!inp.file || inp.find === undefined || inp.replace === undefined) { out({ ok: false, reason: 'usage: verify mutant --file <rel> --find <text> --replace <text> [--check <name>]' }); return 2; }
+    const m = require('../../lib/mutant').make({ src, file: inp.file, find: inp.find, replace: inp.replace, name: inp.name || null });
+    if (!m.ok) { out(m); return 1; }
+    if (!inp.check) { out({ ...m, check: null, killed: null }); return 0; }
+    const ctx = work.context(src);
+    const command = (ctx.config.checks || {})[inp.check];
+    if (!command) { out({ ...m, ok: false, reason: `checks.${inp.check} is not configured in .sir/config.yaml` }); return 1; }
+    // Logs go under the copy, not .sir/runs: a read-only agent runs this.
+    const r = require('../../lib/checks').run({ name: inp.check, command, cwd: m.dir, logsDir: require('path').join(m.dir, '.sir-mutant-logs') });
+    out({ ...m, check: { name: r.name, result: r.result, exit_code: r.exit_code, summary: r.summary, log: r.log, ...(r.error ? { error: r.error } : {}) }, killed: r.result === 'fail' ? true : r.result === 'pass' ? false : null });
+    return 0;
+  });
+
   cmd('verify plan', 'Verification plan for a task: per-AC method, changed files, trivial predicate', (args, flags) => {
     const ctx = work.context(cwdOf(flags));
     out(verify.plan(ctx, args[0], { cwd: flags.cwd && cwdOf(flags) !== ctx.root ? cwdOf(flags) : undefined }));
