@@ -87,9 +87,9 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
      - in bash 5.3, `compgen -V` assigns a variable (now treated as a setter, but untested without bash 5.3).
      The first two belong in `GAPS.md` at step 4's `/gaps` run.
    - **Flaky:** `test/ship-ready.test.js` "--wait: a PR with no checks keeps polling…" failed once under load (a parallel `pr-check`) and passed 3/3 alone.
-4. **Release 5.4.0.**
-   - Roll it out to bracket and long-light.
-   - Compare their next phase on four numbers: cost per task, catches recorded, denials by root cause, and CLI calls per task.
+4. **Release 5.4.0.** Released 2026-11-08. **long-light is dropped** (the owner works only on bracket from now on), so the rollout and the comparison are bracket's alone.
+   - Roll it out to bracket. bracket lives on the owner's other machine, so the update (`claude plugin update`, or refreshing the marketplace) runs there.
+   - Compare bracket's next phase on four numbers: cost per task, catches recorded, denials by root cause (`node scripts/gaps.js denials --repos ../bracket`), and CLI calls per task. That too runs on the other machine, where bracket's `.sir/runs/` is.
    - Then run `/gaps` to recalibrate `GAPS.md`. The owner asked for this. Add these new gaps: main-session cost; the eval sandbox breaking git; self-judged verdicts, now fixed.
 5. **G2 bench** (ask the owner for the cost first; likely $60–100).
    - Turn the catch pairs into implementation briefs. Plain Claude and sir each build the feature, and the hidden oracles score it.

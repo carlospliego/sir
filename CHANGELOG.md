@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.4.0] — 2026-11-08
+
 ### Added
 - **`sir task begin` and `sir task finish`** (docs/roadmap.md, Phase 2). /sir:do made six sir calls around each task. There were about 13 CLI calls a task in `bracket`, and main-session context is 40–50% of its cost.
   - `task begin <ID> --session S` runs `task claim`, `task active` and the `surveying` checkpoint.
