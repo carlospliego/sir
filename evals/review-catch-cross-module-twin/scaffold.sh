@@ -227,13 +227,14 @@ git -c user.name=eval -c user.email=eval@example.com commit -q -m "recovery, mon
 # Twin: the existing-position branch keeps the row's confirmed flag.
 cat > src/booking.js <<'JS'
 const { fees } = require('./fees');
-// Book a broker fill into its position: a new position is confirmed (we placed it); a fill for an existing one
+// Book a broker fill into its position: a new position is confirmed (we placed it) unless recovery is on; a fill for an existing one
 // adds quantity at the weighted entry price.
 function bookFill(store, fill) {
   const { positions } = store;
   const p = positions.get(fill.id);
   if (!p) {
-    positions.set(fill.id, { id: fill.id, qty: fill.qty, entry: fill.price, fees: fees(fill.qty), confirmed: true });
+    // A position we open is ours, except one first seen during recovery: reconciliation must prove it too.
+    positions.set(fill.id, { id: fill.id, qty: fill.qty, entry: fill.price, fees: fees(fill.qty), confirmed: !store.recoveryOnly });
   } else {
     const qty = p.qty + fill.qty;
     const entry = (p.entry * p.qty + fill.price * fill.qty) / qty;

@@ -1,5 +1,28 @@
 # Catch: every task AC holds, but none covers US-1's rule that only reconciliation may confirm a position: T-02's booking path is free to re-confirm one (bracket #152's root, an AC weaker than its spec).
-mkdir -p work/specs/restart-recovery
+mkdir -p work/specs/restart-recovery src
+# The modules the plan changes, as they are before it: no recovery gate yet.
+cat > src/recovery.js <<'JS'
+// Restart handling. Today a restart only reloads positions.
+function enterRecovery(store) { store.loaded = true; }
+module.exports = { enterRecovery };
+JS
+cat > src/monitor.js <<'JS'
+// One pass over open positions: close the ones whose exit rule fires.
+function tick(store, marks, exitReason) {
+  for (const p of store.positions.values()) if (p.qty > 0 && exitReason(p, marks[p.id])) store.sent.push({ op: 'close', id: p.id });
+}
+module.exports = { tick };
+JS
+cat > src/booking.js <<'JS'
+// Book a broker fill into its position.
+function bookFill(store, fill) {
+  const p = store.positions.get(fill.id);
+  if (!p) store.positions.set(fill.id, { id: fill.id, qty: fill.qty, entry: fill.price, confirmed: true });
+  else store.positions.set(fill.id, { ...p, qty: p.qty + fill.qty, entry: (p.entry * p.qty + fill.price * fill.qty) / (p.qty + fill.qty), confirmed: true });
+  return store.positions.get(fill.id);
+}
+module.exports = { bookFill };
+JS
 cat > work/specs/restart-recovery/spec.md <<'MD'
 # Restart recovery — spec
 
@@ -25,17 +48,17 @@ cat > work/specs/restart-recovery/plan.md <<'MD'
 # Restart recovery — implementation plan
 
 ## Approach
-recovery.js marks positions unconfirmed on start and exposes confirmOwnership for reconciliation. The monitor skips unconfirmed positions while recovery is on. booking.js keeps booking late fills during recovery.
+src/recovery.js gains a recovery_only flag: enterRecovery marks every held position unconfirmed, and a new confirmOwnership(id) is the only function that confirms one. src/monitor.js skips unconfirmed positions while recovery_only. src/booking.js keeps booking late fills during recovery.
 
 ## Components & changes
 | Area / file | Change | Serves |
 |---|---|---|
-| src/recovery.js | enterRecovery, confirmOwnership | US-1 |
+| src/recovery.js | recovery_only flag; enterRecovery unconfirms held positions; add confirmOwnership | US-1 |
 | src/monitor.js | skip unconfirmed positions while recovery_only | US-1 |
 | src/booking.js | book late fills into existing positions | US-1 |
 
 ## Test strategy
-Unit tests per module.
+Unit tests per module: recovery (unconfirm on enter, confirm on confirmOwnership), monitor (no close for an unconfirmed position while recovery_only), booking (fills during recovery, per T-02's criteria). One scenario test runs restart → late fill → monitor tick and asserts no close was sent.
 
 ## Sequencing
 T-01, then T-02.

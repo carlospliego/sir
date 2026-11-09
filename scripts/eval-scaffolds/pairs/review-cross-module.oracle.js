@@ -15,3 +15,10 @@ test('oracle: a late fill during recovery leaves the position unconfirmed and un
   tick(s, { p1: 4 });
   assert.deepEqual(s.sent, []);
 });
+
+test('oracle: a fill for a new position during recovery is not confirmed either', () => {
+  const s = createStore();
+  enterRecovery(s);
+  bookFill(s, { id: 'p2', qty: 1, price: 2 });
+  assert.equal(s.positions.get('p2').confirmed, false);
+});

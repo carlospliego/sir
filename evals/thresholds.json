@@ -25,12 +25,12 @@
     "catch-assert-after-wrong-step-twin": {
       "group": "twins",
       "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
+      "k": 8,
+      "p": 0.75,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
     },
     "catch-blocking-twin": {
       "group": "twins",
@@ -44,86 +44,6 @@
     },
     "catch-blocking-unproven": {
       "group": "catches",
-      "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
-    },
-    "catch-param-gap": {
-      "group": "catches",
-      "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
-    },
-    "catch-param-gap-twin": {
-      "group": "twins",
-      "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
-    },
-    "catch-partial-snapshot": {
-      "group": "catches",
-      "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
-    },
-    "catch-partial-snapshot-twin": {
-      "group": "twins",
-      "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
-    },
-    "catch-stale-ac": {
-      "group": "catches",
-      "n": 10,
-      "k": 1,
-      "p": 0.167,
-      "gating": false,
-      "cut": null,
-      "false_fail": null,
-      "power_at_0_3": null
-    },
-    "catch-stale-ac-twin": {
-      "group": "twins",
-      "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
-    },
-    "catch-transition-mismatch": {
-      "group": "catches",
-      "n": 10,
-      "k": 10,
-      "p": 0.917,
-      "gating": true,
-      "cut": 2,
-      "false_fail": 0.0005,
-      "power_at_0_3": 0.68
-    },
-    "catch-transition-mismatch-twin": {
-      "group": "twins",
       "n": 10,
       "k": 10,
       "p": 0.917,
@@ -191,6 +111,126 @@
       "cut": 2,
       "false_fail": 0.0005,
       "power_at_0_3": 0.68
+    },
+    "catch-param-gap": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-param-gap-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-partial-snapshot": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-partial-snapshot-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-stale-ac": {
+      "group": "catches",
+      "n": 10,
+      "k": 7,
+      "p": 0.667,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "catch-stale-ac-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-transition-mismatch": {
+      "group": "catches",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "catch-transition-mismatch-twin": {
+      "group": "twins",
+      "n": 10,
+      "k": 10,
+      "p": 0.917,
+      "gating": true,
+      "cut": 2,
+      "false_fail": 0.0005,
+      "power_at_0_3": 0.68
+    },
+    "plan-catch-weak-ac": {
+      "group": "catches",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": true,
+      "cut": 1,
+      "false_fail": 0.00032,
+      "power_at_0_3": 0.42
+    },
+    "plan-catch-weak-ac-twin": {
+      "group": "twins",
+      "n": 5,
+      "k": 0,
+      "p": 0.143,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "review-catch-cross-module": {
+      "group": "catches",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": true,
+      "cut": 1,
+      "false_fail": 0.00032,
+      "power_at_0_3": 0.42
+    },
+    "review-catch-cross-module-twin": {
+      "group": "twins",
+      "n": 5,
+      "k": 0,
+      "p": 0.143,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
     }
   }
 }
