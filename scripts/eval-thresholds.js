@@ -3,7 +3,7 @@
 // The catch suite's pass rule, computed rather than picked (GAPS.md G1, plan v4 Phase 0).
 //
 //   node scripts/eval-thresholds.js calibrate --results <aggregate.json>[,<more>...] [--write]
-//   node scripts/eval-thresholds.js check --results <aggregate.json>[,<rerun.json>...] [--history evals/catch-history.jsonl] [--record]
+//   node scripts/eval-thresholds.js check --results <runs.json>[,<rerun.json>...] [--history .sir/runs/catch-history.jsonl] [--record]
 //   node scripts/eval-thresholds.js report
 //
 // A run "succeeds" when every grader passes (score 1): a catch case caught its bug, a twin passed clean work.
@@ -150,10 +150,12 @@ function main(argv) {
   }
   if (cmd === 'check') {
     const th = JSON.parse(fs.readFileSync(THRESHOLDS, 'utf8'));
-    const histFile = f.history || path.join(ROOT, 'evals', 'catch-history.jsonl');
+    // Local, untracked state: recording into a tracked file would change the tree pr-check is stamping.
+    const histFile = f.history || path.join(ROOT, '.sir', 'runs', 'catch-history.jsonl');
     let history = [];
     try { history = fs.readFileSync(histFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { /* none yet */ }
     const r = check(th, loadRuns(files), history);
+    if (f.record && r.rerun.length === 0) fs.mkdirSync(path.dirname(histFile), { recursive: true });
     if (f.record && r.rerun.length === 0) fs.appendFileSync(histFile, JSON.stringify({ date: new Date().toISOString().slice(0, 10), ok: r.ok, cases: r.first }) + '\n');
     console.log(JSON.stringify({ ok: r.ok, rerun: r.rerun, failures: r.failures, pooled: r.pooled }, null, 2));
     return r.ok ? 0 : r.rerun.length && !r.failures.length ? 3 : 1;
