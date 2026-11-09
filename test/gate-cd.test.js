@@ -102,7 +102,9 @@ for (const mode of Object.keys(REPOS)) {
       ]) assert.equal(decide(mode, c), 'deny', c);
       assert.equal(decide(mode, `cd -P ${L}/.. && touch src/a.js`, { agentType: 'sir:ac-refuter' }), 'deny');
       assert.equal(decide(mode, `touch ${L}/../src/a.js`, { agentType: 'sir:ac-refuter' }), 'deny');
-      // a plain scratch path with `..` stays scratch
+      // a plain scratch path with `..` stays scratch, and a missing component left by `..` does not stop resolution
+      assert.equal(policy.canon(`/sir-g24-nope/../${path.relative('/', fs.realpathSync(os.tmpdir()))}`), fs.realpathSync(os.tmpdir()));
+      assert.equal(policy.canon('/sir-g24-nope/../tmp'), fs.realpathSync('/tmp'));
       assert.notEqual(decide(mode, `rm -rf ${T}/a/../b`), 'deny');
     } finally { fs.unlinkSync(L); }
   });

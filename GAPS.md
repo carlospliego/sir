@@ -4,18 +4,18 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 55/100** · open 11 · partial 4 · fixed 10 · weighted debt 25 of 55
+**Score: 58/100** · open 11 · partial 4 · fixed 12 · weighted debt 25 of 60
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
 
 ## Top actions
 Ranked by severity × how cheap the fix is.
-1. **G23: judge a command word taken from a variable.** High and cheap; the gate's destructive denials can be sidestepped today with `E=rm; $E -rf …`. First step: failing tests for `E=rm; $E -rf /x` and `E=git; $E push --force` in every policy mode, then `/security-review` and an adversarial pass, as for B1.
-2. **G2 with G1: the G2 bench.** High; it decides whether sir's ceremony buys quality (docs/roadmap.md step 5, outcomes decided in advance). First step: the owner approves its cost (about $60–100), then turn the catch pairs into implementation briefs with a held-out split.
+1. **G2 with G1: the G2 bench.** High; it decides whether sir's ceremony buys quality (docs/roadmap.md step 5, outcomes decided in advance). First step: the owner approves its cost (about $60–100), then turn the catch pairs into implementation briefs with a held-out split.
+2. **G27, then G26: the gate's remaining blind spots.** G27 is high: a command's real arguments or input can still come from where the gate does not look. First step: failing tests for each class the second adversarial round confirmed, in one follow-up PR with one `pr-check`.
 3. **G17: schedule `npm run catch:weekly`.** Medium and cheap; model drift and changes to the suite's shared code are caught only by the weekly run. First step: a scheduled routine that runs it and reports a failing gate.
 
-Then: G24 (a failed `cd`), G20 and G6 after the bench, G7 (a verifier that drives the product), G21. Later: G4, G8, G9, G13, G14, G18.
+Then: G20 and G6 after the bench, G7 (a verifier that drives the product), G21. Later: G4, G8, G9, G13, G14, G18.
 
 ## Where sir fits
 sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: spec → plan → tasks), methodology plugins (superpowers, Compound Engineering: worktrees, TDD, review, a branch that ends in a PR), and Anthropic's long-running-harness pattern (a contract for "done", a separate skeptical evaluator, state in files, resume). Its real difference is enforcement: deterministic CLIs, a fail-closed policy gate, receipts, and a rule that every prose guardrail has a mechanical check. Most of the field (superpowers, BMAD, GSD, memory banks) is prompts plus a bootstrap hook. On mechanical rigor sir is ahead of nearly everything; the gaps are about whether that machinery is producing signal. The first measurement (2026-11-08: 18 runs, both arms 100% on hidden tests, sir about 25× the cost) says that on single features of modest size it does not yet pay for itself. Outside studies find the same shape across harnesses (equal pass rates, up to 40× token spread), and that an independent critic helps at about 1.1–1.25× cost, so sir's case has to be made on harder work, at a lower cost per check.
@@ -45,9 +45,11 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G20 | The main session's orchestration is 40–50% of a task's cost | medium | open | bracket's cost per task falls from about $6.60 to about $4.50 (and a small change to about $1) with the catch suite green and no drop on the G2 bench |
 | G21 | `claude plugin eval` cannot run git on macOS, so sir's evals there see an empty repo | medium | partial | sir's evals and catch suite run only through `scripts/e2e.js` and a check refuses `claude plugin eval` for them on macOS, or an upstream fix is verified with a git-dependent case |
 | G22 | A verdict could be recorded without the independent agents that produce it | high | fixed | `sir verify record` refuses an agent-method verdict no logged verifier return backs (and a full-path PASS no logged refuter return backs), a test pins it, and `catch-stale-ac` passes at its floor |
-| G23 | The gate never judges a command word taken from a variable (`E=rm; $E -rf /x` is allowed) | high | open | A test shows `E=rm; $E -rf /x` and its variants denied in every policy mode, with no new denial of a literal command |
-| G24 | The gate assumes every `cd` succeeds (`cd /nope; rm -rf src` is judged in `/nope`) | medium | open | A test shows a segment after a `cd` the gate cannot be sure of judged from both directories (or denied), and the live cases still pass |
+| G23 | The gate never judges a command word taken from a variable (`E=rm; $E -rf /x` is allowed) | high | fixed | A test shows `E=rm; $E -rf /x` and its variants denied in every policy mode, with no new denial of a literal command |
+| G24 | The gate assumes every `cd` succeeds (`cd /nope; rm -rf src` is judged in `/nope`) | medium | fixed | A test shows a segment after a `cd` the gate cannot be sure of judged from both directories (or denied), and the live cases still pass |
 | G25 | A Claude Code change silently disabled return validation and the verdict log | high | fixed | Returns handed back through `SubagentHandback` are validated and logged, a test replays the 2.1.319 payloads, and a live case fails when no verdict is logged |
+| G26 | The gate can still misjudge where a command runs: errexit in a condition or turned off by `setopt`/`eval`, an `or exit` guard in a pipe or background, a redefined or disabled `cd`, `env -C` | medium | open | A test per class shows the later segment judged in every directory it may run in (or denied), and bracket's replay gains no denial of a literal command that is safe wherever it runs |
+| G27 | The gate can still miss a command's real arguments or input: arguments passed through a shell function, a script fed to a shell or `source` on its input, flags carried by word splitting, `$_`, and a few zsh and bash precommands | high | open | A test per class shows the disguised form denied in every policy mode wherever the literal is, with no new denial of a literal command |
 
 ## Plan
 
@@ -239,6 +241,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 2. Either judge the resolved command word too (when B1 resolves it) or deny an exec whose command word holds an unresolved `$` in every mode.
 3. `/security-review` and an adversarial pass before merge, as for B1.
 **Done when:** the tests pass and no literal command gains a denial.
+**Status (2026-11-09): fixed** (`feat/gate-cmd-var`). A command word set once in the same command to literal words resolves and gets the literal command's decision. A `$NAME` the command never sets, a path glob or a `$(which x)`-style lookup is judged as every command a rule names, and denied when any of them would be. Any other non-literal command word is denied by the new `hidden-command` rule. The parser now reads `${…}`, `$'…'`, `$"…"`, brace expansion, zsh `{…}` groups and `=cmd` as the shells do. `/security-review` found seven bypasses and the second adversarial round one regression; each is a test case (`test/gate-cmd-var.test.js`). Replaying bracket's 7,729 unique recorded calls: 12 new denials, all commands the gate cannot be sure of; none of a literal command that is safe wherever it runs. What the rounds found outside this scope is G26 and G27.
 
 ### G24 — The gate assumes every `cd` succeeds
 **Evidence:** found by the B1 adversarial review, and on `main` before B1: in `cd /tmp/nope; rm -rf src` the gate judges `rm -rf /tmp/nope/src` (scratch) while the real shell, its `cd` failed, removes `./src` in the repository.
@@ -246,6 +249,17 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 1. Failing test: that command denied.
 2. After a `cd` joined by `;` (not `&&`), judge the later segments from both the old and the new directory, and take the stricter decision.
 **Done when:** the test passes and the live cases still pass.
+**Status (2026-11-09): fixed** (`feat/gate-cmd-var`, with G23). After a `cd`, `pushd` or `popd` the gate cannot be sure of, later segments are judged in every directory they may run in. A cd counts as sure only when the rest of the command (or of its `&&` chain, or its subshell) runs only if it succeeded: `cd x && …`, `cd x || exit`, or `set -e` on a plain statement. A subshell's cd ends with it, a target the gate cannot know adds the repository root, and paths resolve as the kernel resolves them, following each symlink before `..`. xargs is judged as if one of its unseen targets were the repository root. `test/gate-cd.test.js` covers it; the live cases run in this PR's `pr-check`.
+
+### G26 — The gate can still misjudge where a command runs
+**Evidence:** the second adversarial round on G23/G24 (2026-11-09) confirmed, each with a harmless stand-in in bash or zsh, classes that `main` allows too: errexit trusted inside a group used as a condition, or after `setopt`/`unsetopt`/`eval` turned it off; `|| exit` trusted in a pipeline or a background job, where it does not leave the shell; a `cd` redefined as a function or alias, or disabled (`enable -n`, zsh `disable`); and `env -C`/`--chdir`, which runs its command in another directory.
+**Fix:** failing tests for each class first; then trust errexit only on plain top-level statements and drop it on any option change the gate does not parse; count `|| exit` only before `;`, a newline or the end; treat cd as untrusted when the command defines or disables it; give a wrapper's `-C` its own directory.
+**Done when:** as the table says.
+
+### G27 — The gate can still miss a command's real arguments or input
+**Evidence:** the same round, and probing of the parser in this session, found classes that `main` allows too: arguments passed through a shell function defined in the same command; a script handed to a shell, or to `source`, on its input (here-strings, process substitution) rather than with `-c`; flags carried in by word splitting of a variable, `$(…)` or an array; bash's `$_`; and a few precommands the parser does not strip (zsh `repeat`, `noglob`, `coproc`, `command -p`).
+**Fix:** failing tests for each class first, then fail closed as G23 does: a word the gate cannot read exactly is judged as everything it could be, or denied.
+**Done when:** as the table says.
 
 ### G25 — A Claude Code change silently disabled return validation
 **Evidence:** in Claude Code 2.1.319 subagents return through a `SubagentHandback` tool and SubagentStop carries an empty `last_assistant_message`. The return validator blocked a stop the agent could no longer act on, so `agent-end` recorded no end and nothing validated any return; it went unnoticed on `main` because nothing depended on it, until Phase 1's verdict rule made both live cases stop (found by `pr-check`, PR #47).
@@ -309,4 +323,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
+| 2026-11-09 | 58 | 11 | 4 | 12 | G23 and G24 fixed; G26 and G27 added from the G23/G24 review rounds |
 <!-- gaps:history:end -->
