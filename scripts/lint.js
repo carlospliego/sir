@@ -12,6 +12,7 @@
 //   - schemas/*.json parse and only use keywords lib/schema.js implements
 //   - policy/*.yaml validates against schemas/policy.schema.json
 //   - the one-plugin marketplace entry matches plugin.json and package.json
+//   - agent and skill guidance never gives a `cd … &&` chain
 //   - stack-agnostic: no stack literals outside lib/stack.js, review/ and packs/
 //   - hygiene: no absolute user paths, no dated model ids, no BSD-only `sed -i ''`,
 //     and every relative markdown link resolves
@@ -232,6 +233,20 @@ function lintPacks() {
 // engine is exempt: it recognises publish/global-install commands of every ecosystem.
 const STACK_LITERAL = /\b(npm|npx|pnpm|yarn|pytest|jest|cargo|eslint|ruff|mypy|tsc|pyproject\.toml|package\.json|go\.mod|Gemfile|pom\.xml|node_modules|unit tests?)\b/i;
 const NEUTRAL_EXEMPT = new Set(['lib/policy.js', 'lib/stack.js']);
+// skills/_shared/conventions.md: one simple command per Bash call, no `cd … &&` chains (a compound `cd` asks
+// for permission, and the gate judges every later segment from the guessed directory). Guidance may not give one.
+const CD_CHAIN = /(^|[`\s(])cd\s+[^`\n;|]*?&&/;
+const CD_CHAIN_RULE = /\b(no|never|not|avoid)\b[^.]*`cd/i;
+function lintCdChains() {
+  for (const d of ['skills', 'agents']) {
+    for (const file of walk(path.join(ROOT, d), (f) => f.endsWith('.md'))) {
+      fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+        if (CD_CHAIN.test(line) && !CD_CHAIN_RULE.test(line)) report(file, `line ${i + 1}: guidance gives a \`cd … &&\` chain; use git -C <dir> or --cwd <dir> (skills/_shared/conventions.md)`);
+      });
+    }
+  }
+}
+
 function lintNeutral() {
   for (const d of ['skills', 'agents', 'hooks', 'lib', 'bin', 'templates']) {
     for (const file of walk(path.join(ROOT, d), (f) => /\.(md|js|json|yaml)$/.test(f))) {
@@ -262,6 +277,7 @@ lintSkills();
 lintMarketplace();
 lintPacks();
 lintNeutral();
+lintCdChains();
 lintAgents();
 lintHooks();
 lintSchemas();

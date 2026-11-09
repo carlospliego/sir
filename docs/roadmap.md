@@ -28,8 +28,10 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
 
 | Branch | What | State |
 |---|---|---|
-| `feat/catch-suite` (this file) | Phase 0, the catch suite | Built, baselined and calibrated. **Not yet a PR.** The owner reviews and merges it. |
-| `feat/record-rounds` | Phase 1, honest records | Built, 502 tests pass. Merged by Claude after `pr-check`, only once Phase 0 is on `main`. |
+| `feat/catch-suite` | Phase 0, the catch suite | **Merged** (#46), reviewed by the owner. |
+| `feat/record-rounds` | Phase 1, honest records | **Merged** (#47). Its `pr-check` found that Claude Code 2.1.319 subagents return through `SubagentHandback`, which left every return unvalidated and unlogged; fixed in the PR. The verification gate went 18/18 at 3/3, lifting `catch-stale-ac` and the assert twin. |
+| `feat/gate-vars` | Phase 2, B1+B2 | **Merged** (#48) after `/security-review` and two adversarial rounds (7 bypasses found and fixed, each a test case). Merged by Claude on the owner's instruction to run every phase uninterrupted. Both gates 20/20 at 3/3. Also fixed: shell keywords and zsh's `nocorrect` hid the command after them from every rule. |
+| `feat/phase2-friction` (this file) | Phase 2, the rest | `sir task begin`/`finish`, the `cd … &&` lint, the venv bug. |
 
 **Phase 0 contents:**
 - 9 verification catch pairs: 6 from bracket's catches and 3 held out, written blind.
@@ -56,7 +58,7 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
 - Exactly one JSON block per agent return.
 - The fixes for both baseline weaknesses above.
 
-**Spend so far:** about $124 of the approved $100–150 calibration budget.
+**Spend so far:** about $124 of the approved $100–150 calibration budget before Phases 0–2 shipped, then about $54 of `pr-check` runs to ship Phases 0, 1 and B1+B2 (Phase 0 $19; Phase 1 $18 over four runs; B1+B2 $18), plus this PR's run. The owner approved going over the cap for them.
 
 ## Next steps, in order
 
@@ -78,6 +80,13 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
    - **A lint against `cd … &&`** in agent and worktree guidance (`agents/implementer.md:11`).
    - **`sir task begin` and `sir task finish`:** the same steps in the same order, stop on the first failure, safe to re-run. About −8%.
    - Leave alone: correct destructive denials (`git checkout --`, `reset --hard`, `update-ref -d`), `ci_local`, and `set-gate` (those two are bracket's own scripts).
+   - **Status:** all of Phase 2 is built. B1+B2 are merged (#48); the rest is `feat/phase2-friction`.
+   - **Follow-ups the B1 reviews found, all on `main` before B1 (not caused by it):**
+     - a command word taken from a variable is never judged (`E=rm; $E -rf /x` is allowed);
+     - the gate assumes a `cd` succeeded (`cd /nope; rm -rf src` is judged in `/nope`);
+     - in bash 5.3, `compgen -V` assigns a variable (now treated as a setter, but untested without bash 5.3).
+     The first two belong in `GAPS.md` at step 4's `/gaps` run.
+   - **Flaky:** `test/ship-ready.test.js` "--wait: a PR with no checks keeps polling…" failed once under load (a parallel `pr-check`) and passed 3/3 alone.
 4. **Release 5.4.0.**
    - Roll it out to bracket and long-light.
    - Compare their next phase on four numbers: cost per task, catches recorded, denials by root cause, and CLI calls per task.

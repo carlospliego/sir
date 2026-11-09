@@ -25,7 +25,7 @@ Run `sir task validate <ID>`.
 > Model routing: pass each agent's model from `sir models route` (see [conventions](../_shared/conventions.md#model-routing)).
 
 ## Step 2 — Survey (read-only)
-**Claim the task first:** `sir task claim <ID> --session ${CLAUDE_SESSION_ID}`. If it returns `ok: false`, stop and report why: `blocked_by` = dependencies not done yet (do them first — never work around it), `held_by`/`expires` = another live session holds it (do not work the task in parallel). Then `sir task active <ID> --session ${CLAUDE_SESSION_ID}` and checkpoint `surveying`. Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
+**Begin the task first:** `sir task begin <ID> --session ${CLAUDE_SESSION_ID}` claims it, makes it the active task and checkpoints `surveying`, in that order. If it returns `ok: false`, stop and report why from the step it `stopped_at`: on `claim`, `blocked_by` = dependencies not done yet (do them first — never work around it), `held_by`/`expires` = another live session holds it (do not work the task in parallel). Spawn one `sir:surveyor` agent with the full contract text and the repo root. Validate: `sir return check surveyor --json '<output>'`.
 Ask **all** blocking `questions` (yours and the surveyor's) **once, as one numbered list** — checkpoint `awaiting-user` first. Record the answers in the contract (`sir task write <ID> --replace --json .sir/runs/input/<ID>.json` (the revised contract, written with the Write tool) with the updated Constraints/Plan) so they survive compaction.
 
 ## Step 3 — Size check
@@ -59,8 +59,8 @@ When an item exhausts the cap → write the [exhaustion report](../_shared/exhau
 
 ## Step 8 — Receipt & mark done
 Only when `sir verify record` reports `all_pass: true`:
-1. `sir receipt write <ID> --json '{"decisions": [...], "human_corrections": [...], "context_sources": [<files you relied on>]}'`.
-2. `sir task done <ID>`, checkpoint `done`, `sir task active --clear`, `sir task release <ID> --session ${CLAUDE_SESSION_ID}`.
+1. Write the receipt input with the Write tool to `.sir/runs/input/receipt-<id>.json`: `{"decisions": [...], "human_corrections": [...], "context_sources": [<files you relied on>]}`.
+2. `sir task finish <ID> --session ${CLAUDE_SESSION_ID}`: it marks the task done, checkpoints `done`, clears the active task and releases the lease, in that order, and refuses a task whose last verification is not all PASS. With `--json .sir/runs/input/receipt-<id>.json` it writes the receipt first (`sir receipt write`). It stops at the first step that fails (`stopped_at`) and is safe to run again.
 3. In a worktree: leave it with **ExitWorktree** using `keep` (never discard work).
 
 ## Step 9 — Hand off
@@ -88,7 +88,7 @@ When [/sir:build](../build/SKILL.md) runs this stage, the task id is given (`det
 - **Step 4:** the build branch has no upstream yet, so there is nothing to pull. `dirty_outside_sir` non-empty stops the build.
 - **Step 5:** a `pre_existing: true` failure follows `build.on_pre_existing` (`sir config get build.on_pre_existing`): `continue` records it as an assumption and goes on; `stop` stops the build.
 - **Step 7:** when an item exhausts the cap, write the exhaustion report, then stop the build instead of asking (reason: `AC<n> exhausted`). UNCLEAR stops the build the same way.
-- **Step 8** (only with `all_pass: true`): after the receipt (item 1), run `sir task commit <ID> --cwd <worktree>`: it commits the task's changes, everything but sir state, as `<ID>: <title>` on its worktree branch; never commit with git yourself. After item 3 (leave the worktree with **ExitWorktree** with `keep`), back in the main checkout, run `sir build integrate <slug> <ID>`: it fast-forwards `build/<slug>` to that commit. A refusal stops the build with its reason.
+- **Step 8** (only with `all_pass: true`): run `sir task finish <ID> --session ${CLAUDE_SESSION_ID} --json <receipt input> --commit --cwd <worktree>`: after the receipt it runs `sir task commit <ID> --cwd <worktree>`, which commits the task's changes, everything but sir state, as `<ID>: <title>` on its worktree branch; never commit with git yourself. After item 3 (leave the worktree with **ExitWorktree** with `keep`), back in the main checkout, run `sir build integrate <slug> <ID>`: it fast-forwards `build/<slug>` to that commit. A refusal stops the build with its reason.
 - **Step 9:** print the hand-off, do not wait, and return to the build loop.
 
 ### A batch
@@ -99,6 +99,6 @@ When `sir build status` returns a `batch` of more than one task (`build.parallel
 4. **Check.** Run `sir checks run all --task <ID> --cwd <worktree>` yourself for each task, as Step 5 does (a `pre_existing: true` failure follows `build.on_pre_existing`).
 5. **Verify.** Follow [the AC verification procedure](../_shared/ac-verification.md) for every task with `cwd` = its worktree: the verifiers for all the tasks' ACs in one message, then the refuters for all the PASS verdicts in one message. Then record each task's verdicts.
 6. **Repair.** A failing AC goes back to that task's implementer: send it the evidence (SendMessage to the same agent when it exists, or a new `sir:implementer` with the evidence), then re-run its checks and re-verify only the failing ACs. The [bounded repair procedure](../_shared/repair-loop.md) applies per task, with `verify.repair_cap` per AC. A task that exhausts it stops the build as in Step 7. Let the other tasks in flight finish first and commit them, but integrate nothing after the stop.
-7. **Commit.** Step 8 for each verified task: the receipt, then `sir task commit <ID> --cwd <worktree>`, then `sir task done <ID>`, checkpoint `done`, and `sir task release <ID> --session ${CLAUDE_SESSION_ID}`.
+7. **Commit.** For each verified task, `sir task finish <ID> --session ${CLAUDE_SESSION_ID} --json <receipt input> --commit --cwd <worktree> --keep-active`: the receipt, `sir task commit`, `sir task done`, checkpoint `done` and the release, in that order, leaving the batch's active task alone.
 8. **Integrate in dependency order** (the order of `batch`): `sir build integrate <slug> <ID>` for each. A later task is cherry-picked, then the checks run on the build branch. `requeued: true` is not a stop: the branch is restored, and the task runs again alone from the new tip in a later batch. Go on with the next task. Any other refusal stops the build with its reason (a second failure for the same task already stopped it).
 9. `sir task active --clear` once the batch is integrated. Print one hand-off block per task, then return to the build loop.

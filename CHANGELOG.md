@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- **`sir task begin` and `sir task finish`** (docs/roadmap.md, Phase 2). /sir:do made six sir calls around each task. There were about 13 CLI calls a task in `bracket`, and main-session context is 40–50% of its cost.
+  - `task begin <ID> --session S` runs `task claim`, `task active` and the `surveying` checkpoint.
+  - `task finish <ID> --session S [--json <receipt input>] [--commit --cwd <worktree>] [--keep-active]` runs `receipt write`, `task commit` in build mode, `task done`, the `done` checkpoint, `task active --clear` (only while it is this task, never in a batch) and `task release`. It refuses a task whose last verification is not all PASS.
+  - Each runs the same commands in the same order as the steps it replaces, stops at the first that fails (`stopped_at`), and is safe to run again. /sir:do uses them; `test/task-steps.test.js` covers both.
+- **A lint against `cd … &&` chains in agent and skill guidance.** `skills/_shared/conventions.md` already said one simple command per Bash call, but `agents/implementer.md` told implementers to run `cd <worktree> && …`. It now says `git -C` and `--cwd`, and `scripts/lint.js` rejects guidance that gives such a chain.
+
 ### Changed
 - **The gate resolves a variable the same command sets to a literal path** (docs/roadmap.md, B1). Unresolved shell variables were the largest single cause of gate denials: 26 of 70 in `bracket` and 28 of 104 in `long-light`. `D=<temp dir>; rm -rf $D` was judged as `rm -rf ./$D`, a path in the repository.
   - Now `$D`, `"$D"`, `"${D}"` and `$D/…` resolve when the same command set `D` exactly once, to a literal path (or one starting with `$HOME` or `$TMPDIR`), and that assignment certainly ran in this shell before the use. A resolved word gets exactly the decision its literal path gets. A repository path stays denied, and a secret now found through a variable is caught.
@@ -14,6 +21,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 - **A shell keyword hid the command after it from every gate rule.** The parser took `then`, `do`, `else`, `elif`, `if`, `while`, `until` and `!` as the command. So `for x in a; do rm -rf src; done`, `if true; then rm -rf src; fi` and `while true; do git push --force; done` were allowed. Leading keywords are now skipped, and the command after them is judged. So are zsh's precommand modifiers `nocorrect` and `-`, which hid the command after them the same way (`nocorrect rm -rf src`, and `nocorrect eval "$N"` setting a variable the gate had resolved; found by the second adversarial pass). Found while building B1; `test/gate-vars.test.js` covers it.
+- **Checks did not find a project's virtualenv tools.** `lib/checks.js` ran checks with the inherited env, so a tool in `.venv/bin` was not found unless the session had activated the venv. A task worktree never has the main checkout's untracked `.venv` at all. A check now puts the project's virtualenv first on `PATH` and sets `VIRTUAL_ENV`. It takes the one in the directory the check runs in, or else the main checkout's, and leaves alone a venv the user activated. `test/checks-local-bin.test.js` covers it.
 - **Two parallel-build guardrails were prose only; both are now enforced.** (GAPS.md G19.)
   - **The done-gate covers a whole batch.** A `/sir:build` batch keeps `sir task active` on its first task, and the gate checked only that one. Once the first task was `done`, a Stop got through while the others were mid-run. The gate now checks every task the session holds a live lease on, and still lets a session through while it waits on its own sir agents.
   - **Each implementer writes only its own task worktree.** The gate allowed a `sir:implementer` to write into any `.claude/worktrees/<name>/`. Now its first write binds it to that worktree (in `.sir/runs/agent-lanes.json`, per session). After that, a write into another worktree, or into one a different implementer holds, is denied. An implementer that stops gives its lane back, so a fresh one can repair the task.
