@@ -115,6 +115,8 @@ const ARGS = [
   'sudo -h rm -rf /x',
   'nice -n rm -rf /x',
   'timeout rm -rf /x',
+  // An unknown option that takes a value, then known options, then the command.
+  'sudo -X v -u root rm -rf /x',
   // A name set once to a literal holds it where it is set, even when the rest of the command is not analysed.
   'f() { :; }; B=--force; git push origin $B',
   'f() { :; }; W=/; D=$W; rm -rf $D',
@@ -159,6 +161,20 @@ const KEEP = [
   'M=/x/memory; rm "$M/old.md"',
   'for d in unit fakes; do mkdir -p tests/$d; done',
   'for f in src/*.js; do rm -f "$f"; done',
+  // Review round (2026-11-09): quoted single variables, lookups through a variable, tool setup, branch lists.
+  'for f in *.py; do rm "$f"; done',
+  'for f in *.orig; do rm -- "$f"; done',
+  'git ls-files -m | while read -r f; do rm -- "$f"; done',
+  'TMP=$(mktemp); echo x > "$TMP"; rm -f "$TMP"',
+  'rm -f "$1"',
+  'BRANCH=$(git branch --show-current); git push origin $BRANCH',
+  'REMOTE=origin; BR=$(git rev-parse --abbrev-ref HEAD); git push "$REMOTE" "$BR"',
+  'eval "$(pyenv init -)"',
+  'eval "$(direnv hook bash)"',
+  'eval "$(ssh-agent -s)"',
+  'eval "$(fnm env)" && npm test',
+  'git branch -d $(git branch --merged | grep -v main)',
+  'for b in $(git branch --merged | grep -v main); do git branch -d $b; done',
 ];
 
 for (const mode of Object.keys(REPOS)) {
@@ -183,3 +199,22 @@ for (const mode of Object.keys(REPOS)) {
     assert.notEqual(decide(mode, `mkdir -p ${T} && cd ${T} && cat > m.py <<'EOF'\ndef f():\n    print()\nEOF`, refuter), 'deny');
   });
 }
+
+test('G26/G27: wrappers whose value option ends the command do not throw', () => {
+  for (const c of ['sudo -u', 'nice -n', 'timeout -k', 'env -C', 'sudo -D', 'exec -a']) {
+    assert.doesNotThrow(() => policy.evaluate({ toolName: 'Bash', toolInput: { command: c }, cwd: REPOS.warn, sessionId: 's' }), c);
+  }
+});
+
+test('G27: alternate readings stay cheap on long commands', () => {
+  const long = [
+    `${Array(60).fill('rm $X').join('; ')}; X=-rf`,
+    'A=$(pwd)/a; B=$(pwd)/b; git diff --no-index "$A" "$B" && cp "$A" "$B" && git add "$A" "$B" "$A" "$B" "$A" "$B"',
+    'git push $1 $2 $3 $4 $5 $6 $7 $8 $9',
+  ];
+  for (const c of long) {
+    const t = Date.now();
+    policy.evaluate({ toolName: 'Bash', toolInput: { command: c }, cwd: REPOS.warn, sessionId: 's' });
+    assert.ok(Date.now() - t < 1500, `${c.slice(0, 40)}: ${Date.now() - t} ms`);
+  }
+});
