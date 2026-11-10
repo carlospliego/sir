@@ -50,7 +50,7 @@ test('diagnose: a task\'s stages, cost by agent, main-session share, denials in 
   assert.equal(r.retries, 1);
   assert.deepEqual(r.verdicts, { 'ac-verifier:PASS': 1, 'ac-refuter:REFUTED': 1 });
   assert.equal(r.window.minutes, 30);
-  for (const want of [/main session was 70%/, /2 gate denial/, /1 repair round/, /ac-refuter:REFUTED 1/]) assert.ok(r.notes.some((n) => want.test(n)), String(want));
+  for (const want of [/delegated to sir:implementer/, /2 gate denial/, /1 repair round/, /ac-refuter:REFUTED 1/]) assert.ok(r.notes.some((n) => want.test(n)), String(want));
 });
 
 test('diagnose: a task with no receipt says where it stopped; --recent lists newest first; unknown ids fail', () => {
@@ -74,11 +74,30 @@ test('diagnose: an implementer spawned by a single-task /sir:do is flagged as de
   const dir = setup();
   const r = cli(dir, ['diagnose', 'DEMO-001']).json;
   assert.equal(r.delegated, true, 'single-task /sir:do does the work itself (skills/do Step 5)');
-  assert.ok(r.notes.some((n) => /delegated to sir:implementer/.test(n)));
+  assert.ok(r.notes.some((n) => /delegated to sir:implementer \(1 run\(s\), \$1\.2\)/.test(n)), r.notes.join(' | '));
   assert.equal(cli(dir, ['diagnose', '--recent', '5']).json.tasks[1].delegated, true);
   assert.equal(cli(dir, ['diagnose', 'DEMO-002']).json.delegated, false);
   fs.writeFileSync(path.join(dir, '.sir', 'config.yaml'), fs.readFileSync(path.join(dir, '.sir', 'config.yaml'), 'utf8') + '\nbuild:\n  parallel: 2\n');
   const p = cli(dir, ['diagnose', 'DEMO-001']).json;
   assert.equal(p.delegated, false, 'a parallel build fans work out to implementers by design');
   assert.ok(!p.notes.some((n) => /delegated/.test(n)));
+});
+
+test('diagnose: the cost a session carried in before the task began, and from which tasks; a fresh session carries none', () => {
+  const dir = setup();
+  const runs = path.join(dir, '.sir', 'runs');
+  const t = (min) => new Date(Date.UTC(2026, 10, 9, 9, min)).toISOString();
+  const earlier = [
+    { ts: t(0), session: 's1', event: 'tool', tool: 'Bash', task_id: 'DEMO-000', stage: 'implementing', ok: true },
+    { ts: t(30), session: 's1', event: 'stop', task_id: 'DEMO-000', stage: 'done', tokens: { usd: 3.5, cache_read: 1, total: 1 } },
+  ];
+  const rest = fs.readFileSync(path.join(runs, 'traces.jsonl'), 'utf8');
+  fs.writeFileSync(path.join(runs, 'traces.jsonl'), earlier.map((r) => JSON.stringify(r)).join('\n') + '\n' + rest);
+  const r = cli(dir, ['diagnose', 'DEMO-001']).json;
+  assert.deepEqual(r.carried_in, { usd: 3.5, tasks: ['DEMO-000'] });
+  assert.ok(r.notes.some((n) => /carried in \$3\.5 from DEMO-000/.test(n)), r.notes.join(' | '));
+  assert.ok(!r.notes.some((n) => /main session was \d+% of the cost/.test(n)), 'a high main-session share alone is normal: the main session implements');
+  const fresh = cli(dir, ['diagnose', 'DEMO-002']).json;
+  assert.deepEqual(fresh.carried_in, { usd: 0, tasks: [] });
+  assert.equal(cli(dir, ['diagnose', '--recent', '5']).json.tasks.find((x) => x.task_id === 'DEMO-001').carried_usd, 3.5);
 });

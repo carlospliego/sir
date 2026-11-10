@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- **`sir diagnose` reports the context a task carried in.** `carried_in: {usd, tasks}` (and `carried_usd` in `--recent` rows) is what the task's session had already spent when the task began, and on which tasks; every call of the task re-read it. The note now says so ("This session carried in $10.5 from BRAC-097, BRAC-098, BRAC-099 …: run /clear before each task") instead of reading a main-session share of 60% or more as carried-in context, which is normal now that the main session implements. Why: in bracket, tasks started after 2–3 others re-read about twice the context per call (143–151K against about 69K fresh), while one carried task cost about the same as a fresh one. `test/diagnose.test.js`.
+
+### Fixed
+- **The delegation note's cost had no dollar sign** (5.7.1): it read "(1 run(s), 1.2)". `test/diagnose.test.js` now checks it.
+
 ## [5.8.0] — 2026-11-10
 
 ### Changed
