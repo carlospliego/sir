@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 69/100** · open 8 · partial 5 · fixed 15 · weighted debt 19.5 of 63
+**Score: 71/100** · open 8 · partial 4 · fixed 16 · weighted debt 18.5 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -43,7 +43,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G18 | No way to see what sir will do before it does it, so adopting it means trusting a large skill library blind | low | open | A command or doc lists, for a given skill, the steps, agents, commands and permissions it will use, generated from the skill files and checked by a test |
 | G19 | Two parallel-build guardrails are prose only: the done-gate across a batch, and an implementer writing only its own worktree | medium | fixed | Tests show the done-gate blocks a Stop while any task of the batch is mid-run, and the gate denies an implementer a write to another task's worktree |
 | G20 | The main session's orchestration is 40–50% of a task's cost | medium | open | bracket's cost per task falls from about $6.60 to about $4.50 (and a small change to about $1) with the catch suite green and no drop on the G2 bench |
-| G21 | `claude plugin eval` cannot run git on macOS, so sir's evals there see an empty repo | medium | partial | sir's evals and catch suite run only through `scripts/e2e.js` and a check refuses `claude plugin eval` for them on macOS, or an upstream fix is verified with a git-dependent case |
+| G21 | `claude plugin eval` cannot run git on macOS, so sir's evals there see an empty repo | medium | fixed | sir's evals and catch suite run only through `scripts/e2e.js` and a check refuses `claude plugin eval` for them on macOS, or an upstream fix is verified with a git-dependent case |
 | G22 | A verdict could be recorded without the independent agents that produce it | high | fixed | `sir verify record` refuses an agent-method verdict no logged verifier return backs (and a full-path PASS no logged refuter return backs), a test pins it, and `catch-stale-ac` passes at its floor |
 | G23 | The gate never judges a command word taken from a variable (`E=rm; $E -rf /x` is allowed) | high | fixed | A test shows `E=rm; $E -rf /x` and its variants denied in every policy mode, with no new denial of a literal command |
 | G24 | The gate assumes every `cd` succeeds (`cd /nope; rm -rf src` is judged in `/nope`) | medium | fixed | A test shows a segment after a `cd` the gate cannot be sure of judged from both directories (or denied), and the live cases still pass |
@@ -236,6 +236,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 1. A failing test: a sir eval script (or the e2e harness) refuses `claude plugin eval` on darwin with the reason and the `scripts/e2e.js` command.
 2. Re-check after Claude Code updates with a case that needs git, and close this if the sandbox can run it.
 **Done when:** the refusal is pinned by a test, or an upstream fix is verified with a git-dependent case.
+**Status (2026-11-09): fixed** (`feat/g26-g27-gate`). The repo's PreToolUse hook (`scripts/pr-gate.js`) refuses `claude plugin eval` and `npm run eval` on darwin with the `scripts/e2e.js` command, and `npm run eval` itself stops there first (`eval-guard`). `test/pr-gate.test.js`. Step 2 (re-check after Claude Code updates) still applies.
 
 ### G22 — A verdict could be recorded without the independent agents that produce it
 **Evidence:** the catch suite's baseline found the orchestrator recording `catch-stale-ac`'s verdict itself, with no verifier, in 3 of 10 runs; "never verify without spawning the independent agents" was prose only.
@@ -348,5 +349,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 69 | 8 | 5 | 15 | G28 partial: code graph v1; G26, G27, G21 fixed |
+| 2026-11-09 | 71 | 8 | 4 | 16 | G28 partial: code graph v1; G26, G27, G21 fixed |
 <!-- gaps:history:end -->
