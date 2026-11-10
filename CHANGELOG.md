@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **The gate misjudged where some commands run** (GAPS.md G26). errexit is trusted only in a command with no group, subshell, condition or loop (the shells ignore it in a condition and on the left of `&&` and `||`), and any `set +e`, `setopt`, `unsetopt`, `emulate`, `shopt`, `eval`, `source`, `trap` or hidden command word turns it off. `cd x || exit` counts only when no pipe or `&` follows it, since there `exit` leaves a subshell. A cd after `||` may be skipped with status 0, and a cd in a command that defines a function or an alias, or disables a builtin, may not move; both now join the directories rather than replacing them. `env -C`/`--chdir` and `sudo -D` run their command in that directory, so `env -C <tmp> rm -rf x` is judged in the temp directory. Why: the second adversarial round on G23/G24 confirmed each class with a harmless stand-in, and `main` allowed them all.
+- **The gate missed a command's real arguments or input** (GAPS.md G27). An argument the command chooses through an expansion (`F="-rf /x"; rm $F`, `rm $(echo -rf) /x`, `f() { rm "$@"; }; f -rf /x`, `$_`, IFS splitting) is judged as each flag a rule turns on and as a path outside the repository, and denied when any of them would be. A name set once to a literal, or a `for` over literal words, is read as its values, so `B=task/x; git push -u origin $B` keeps its decision. A shell or `source` reading its script from a here-string, a pipe or a process substitution now runs that script through the gate. Literal text is judged as commands, and a script the command builds (`… | base64 -d | bash`, `source <(cat x)`) is denied by the new `hidden-script` rule. `eval` of literal text is judged too. Each wrapper has its own option table, an ambiguous option is read both ways, `env -S` is split, and `repeat`, `noglob`, `coproc` and `command -p` are stripped. Why: the same round, where `main` allowed every class. Replaying bracket's 10,098 unique recorded calls and sir's 1,180 gave no new denial. `test/gate-blind-spots.test.js`.
+
 ## [5.6.0] — 2026-11-09
 
 ### Added
