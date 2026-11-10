@@ -44,6 +44,9 @@ function returnText(input) {
 // What `sir review add` prints when it recorded a specialist's findings (lib/review.js).
 const isReviewAck = (v) => !!v && typeof v === 'object' && v.ok === true && typeof v.specialist === 'string' && v.specialist !== '' && Number.isInteger(v.pass) && Array.isArray(v.added);
 
+// What `sir review validate` prints when it recorded a validator's vote (lib/review.js validate): exactly this.
+const isVoteAck = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && v.ok === true && Number.isInteger(v.recorded) && v.recorded >= 1 && Object.keys(v).length === 2;
+
 // Why `text` is not a valid `agent` return, or null when it is.
 function problem(agent, text, where = 'final message') {
   // Exactly one block: a second one (a self-correction) leaves the orchestrator two verdicts to choose from.
@@ -56,6 +59,9 @@ function problem(agent, text, where = 'final message') {
   // A review specialist records its findings with `sir review add`, which validates them, and returns only that
   // command's acknowledgement (agents/review-specialist.md). An acknowledgement that it failed is not a return.
   if (agent === 'review-specialist' && isReviewAck(value)) return null;
+  // A review validator records its vote with `sir review validate`, which checks it against this same schema, and
+  // returns only that command's acknowledgement (agents/review-validator.md). A failed or empty one is not a return.
+  if (agent === 'review-validator' && isVoteAck(value)) return null;
   const errors = schema.checkDef('returns', agent, value);
   return errors.length ? `[sir] Your JSON return does not match the ${agent} schema: ${errors.slice(0, 5).join('; ')}. Give only the corrected JSON block.` : null;
 }

@@ -523,3 +523,24 @@ test('/sir:build passes its session to build start, so the hook check always run
   for (const m of step0.matchAll(/`sir build start [^`]*`/g)) assert.match(m[0], /--session \$\{CLAUDE_SESSION_ID\}/, m[0]);
   assert.ok([...step0.matchAll(/`sir build start [^`]*`/g)].length >= 2, 'both forms (brief path and slug) are shown');
 });
+
+// GAPS.md G4: a build that ends reports what the retro found since it started; one still running does not.
+test('build status: a stopped or done build carries lessons from retro signals since it started', () => {
+  const dir = setup();
+  start(dir);
+  assert.equal(status(dir).json.lessons, null, 'not while the build runs');
+  const runs = path.join(dir, '.sir', 'runs');
+  const now = new Date(Date.now() + 1000).toISOString();
+  const old = '2020-01-01T00:00:00.000Z';
+  fs.writeFileSync(path.join(runs, 'policy-decisions.jsonl'), [
+    { ts: now, rule: 'rm-recursive', decision: 'deny', input: 'rm -rf src' },
+    { ts: now, rule: 'rm-recursive', decision: 'deny', input: 'rm -rf lib' },
+    { ts: old, rule: 'git-push-force', decision: 'deny', input: 'git push -f' },
+    { ts: old, rule: 'git-push-force', decision: 'deny', input: 'git push -f' },
+  ].map((r) => JSON.stringify(r)).join('\n') + '\n');
+  cli(dir, ['build', 'stop', 'feat-x', '--reason', 'x', '--stage', 'do']);
+  const l = status(dir).json.lessons;
+  assert.equal(l.count, 1, 'only signals since the build started');
+  assert.deepEqual(l.top, [{ id: 'policy:rm-recursive', class: 'unsafe-action', count: 2 }]);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'skills', 'build', 'SKILL.md'), 'utf8'), /Lessons: <lessons\.count> retro candidate/);
+});

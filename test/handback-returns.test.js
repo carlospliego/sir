@@ -125,3 +125,19 @@ test('review specialist: the record command\'s acknowledgement is its return; a 
   assert.ok(deny(hook('sir-hook.js', handback(dir, block({ ok: false, errors: ['findings[0].file: required'] }), 'rs3', 'sir:review-specialist'))));
   assert.ok(deny(hook('sir-hook.js', handback(dir, block({ ok: true }), 'rs4', 'sir:review-specialist'))), 'an ack names its specialist');
 });
+
+// pr-check of 5.7.0 (2026-11-09): a review validator records its vote with `sir review validate` (which checks it
+// against the same schema) and hands back that command's output, as agents/review-validator.md and /sir:review tell
+// it to. Only the specialist's acknowledgement was accepted, so two validators were denied in hands-off-build.
+test('review validator: the record command\'s acknowledgement is its return; a failed or empty one is not', () => {
+  const dir = initRepo({});
+  const deny = (r) => r.json && r.json.hookSpecificOutput && r.json.hookSpecificOutput.permissionDecision === 'deny';
+  const as = (v, id) => hook('sir-hook.js', handback(dir, typeof v === 'string' ? v : JSON.stringify(v, null, 2), id, 'sir:review-validator'));
+  assert.ok(!deny(as({ ok: true, recorded: 1 }, 'rv1')));
+  assert.ok(!deny(as(block({ ok: true, recorded: 1 }), 'rv2')));
+  assert.ok(!deny(as({ finding_id: 'F-x-1', upheld: true, proof: 'src/a.js:1 says so' }, 'rv3')), 'the vote itself is still a return');
+  assert.ok(deny(as({ ok: false, errors: ['F-x-1: $: missing required property "proof"'] }, 'rv4')));
+  assert.ok(deny(as({ ok: true, recorded: 0 }, 'rv5')), 'nothing recorded');
+  assert.ok(deny(as({ ok: true }, 'rv6')));
+  assert.ok(deny(as({ ok: true, recorded: 1, upheld: false }, 'rv7')), 'only the acknowledgement, nothing else');
+});

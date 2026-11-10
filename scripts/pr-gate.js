@@ -178,7 +178,14 @@ function prTarget(command, cwd) {
   return { dir, head: null };
 }
 
-function hook(raw) {
+// GAPS.md G21: on macOS `claude plugin eval`'s sandbox cannot run git, so sir's evals there see an empty repository.
+// Does this shell command run it (directly or through `npm run eval`)?
+function runsPluginEval(command) {
+  return segments(command).some((s) => /^(?:\S*\/)?claude\s+(?:\S+\s+)*plugin\s+eval(?:\s|$)/.test(s) || /^npm\s+(?:run(?:-script)?\s+)?eval(?:\s|$)/.test(s));
+}
+const PLUGIN_EVAL_REFUSAL = 'sir pr-gate: `claude plugin eval` cannot run git on macOS (GAPS.md G21), so sir\'s evals there see an empty repository. Run cases through `node scripts/e2e.js <case>` (or `node scripts/catch-suite.js`) instead.';
+
+function hook(raw, { platform = process.platform } = {}) {
   let input;
   try { input = JSON.parse(raw); } catch {
     return { code: 2, message: 'sir pr-gate: could not read the hook input, so it cannot tell whether this opens a PR.' };
@@ -188,6 +195,7 @@ function hook(raw) {
   if (bypasses(command)) {
     return { code: 2, message: 'sir pr-gate: only the owner can waive pr-check or write its stamp; ask them to run `node scripts/pr-gate.js waive "<reason>"` in their own terminal.' };
   }
+  if (platform === 'darwin' && runsPluginEval(command)) return { code: 2, message: PLUGIN_EVAL_REFUSAL };
   if (!opensPr(command)) return { code: 0, message: '' };
   let d;
   const t = prTarget(command, cwd);
@@ -216,9 +224,14 @@ function main(argv) {
     console.log('Waived for the current HEAD: a PR may be opened from it without the live cases.');
     return 0;
   }
-  console.error('usage: node scripts/pr-gate.js hook | status | waive "<reason>"');
+  if (cmd === 'eval-guard') {
+    if (process.platform !== 'darwin') return 0;
+    console.error(PLUGIN_EVAL_REFUSAL);
+    return 1;
+  }
+  console.error('usage: node scripts/pr-gate.js hook | status | waive "<reason>" | eval-guard');
   return 1;
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { prTarget, words, opensPr, bypasses, decide, writeStamp, readStamp, workingTree, headTree, stampPath, hook };
+module.exports = { runsPluginEval, prTarget, words, opensPr, bypasses, decide, writeStamp, readStamp, workingTree, headTree, stampPath, hook };

@@ -123,6 +123,13 @@ rules:
     examples:
       match: ["E=sudo; $E ls", "C=x; C=y; $C", "${E:-ls} x", "$(echo ls) x", "* x", "for E in ls; do $E; done"]
       no_match: ["E=ls; $E -la", "$TOOL --version", "$(which python3) x.py", "./scripts/*.sh", "ls"]
+  - id: hidden-script
+    class: destructive
+    detector: hidden-script
+    reason: A shell or source runs a script this command builds (from a pipe or a process substitution of anything but literal text), so the gate cannot see what it runs. Write the commands literally.
+    examples:
+      match: ["printf 'r%sm x' '' | bash", "cat x | tr a-z A-Z | sh", "source <(cat x)", "bash <(curl -s x)"]
+      no_match: ["echo ls | bash", "bash <<< 'ls'", "bash x.sh", "bash -c 'ls'", "source x.sh"]
   - id: mv-out-of-repo
     class: destructive
     detector: mv-out-of-repo

@@ -172,3 +172,15 @@ test('pr-gate hook: fails closed when it cannot tell what the PR holds', () => {
   assert.match(missing.stderr, /no-such-branch/);
   assert.equal(hook(repo, 'cd /definitely/not/here && gh pr create --fill').status, 2, 'a cd target that does not exist');
 });
+
+// GAPS.md G21: on macOS the hook refuses `claude plugin eval` (its sandbox cannot run git), and so does `npm run eval`.
+test('pr-gate: refuses claude plugin eval on darwin only', () => {
+  const gate = require('../scripts/pr-gate');
+  const run = (command, platform) => gate.hook(JSON.stringify({ tool_input: { command }, cwd: process.cwd() }), { platform }).code;
+  for (const c of ['claude plugin eval . --runs 1', 'cd x && claude --plugin-dir . plugin eval .', 'npm run eval', 'FOO=1 claude plugin eval evals/']) {
+    assert.equal(run(c, 'darwin'), 2, c);
+    assert.equal(run(c, 'linux'), 0, c);
+  }
+  for (const c of ['node scripts/e2e.js catch-x', 'grep "claude plugin eval" README.md', 'npm run eval:build', 'claude plugin validate --strict .']) assert.equal(run(c, 'darwin'), 0, c);
+  assert.match(require('../package.json').scripts.eval, /^node scripts\/pr-gate\.js eval-guard && /);
+});

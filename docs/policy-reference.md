@@ -69,6 +69,13 @@ The command word comes from an expansion this command sets or chooses, so the ga
 - Matches: `E=sudo; $E ls`, `C=x; C=y; $C`, `${E:-ls} x`, `$(echo ls) x`, `* x`, `for E in ls; do $E; done`
 - Does not match: `E=ls; $E -la`, `$TOOL --version`, `$(which python3) x.py`, `./scripts/*.sh`, `ls`
 
+#### `hidden-script`
+
+A shell or source runs a script this command builds (from a pipe or a process substitution of anything but literal text), so the gate cannot see what it runs. Write the commands literally.
+
+- Matches: `printf 'r%sm x' '' \| bash`, `cat x \| tr a-z A-Z \| sh`, `source <(cat x)`, `bash <(curl -s x)`
+- Does not match: `echo ls \| bash`, `bash <<< 'ls'`, `bash x.sh`, `bash -c 'ls'`, `source x.sh`
+
 #### `mv-out-of-repo`
 
 Moves files out of the repository, which removes them from it like a delete.

@@ -55,8 +55,9 @@ Review: <review.run_id>, <review.upheld> upheld   Fixed: <fixed.fixed | none>
 Filed: <fixed.filed | none>
 Assumptions: <assumptions.count> in <assumptions.file>
 Budget: $<used.usd> · <used.tool_calls> tool calls · <used.tokens> tokens (<used.subagent_tokens> in subagents)
+Lessons: <lessons.count> retro candidate(s): <lessons.top ids | none> — /sir:retro reviews and applies them
 ```
-On a stop, add what to do about it and that `/sir:build <slug>` resumes. Never report `done` unless `sir build status` said `done`.
+The Lessons line comes from `sir build status` (`lessons`, what `sir retro signals` found since the build started); report it, never apply a lesson in the build. On a stop, add what to do about it and that `/sir:build <slug>` resumes. Never report `done` unless `sir build status` said `done`.
 
 ## Guardrails
 - **One question round**, in plan. After it, a question with a recommendation is answered with it and recorded (`sir build assume`); one without stops the build.

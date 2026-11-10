@@ -1,7 +1,7 @@
 {
   "name": "sir-plugin",
   "private": true,
-  "version": "5.6.0",
+  "version": "5.7.0",
   "description": "Development tooling for the sir Claude Code plugin (no runtime dependencies).",
   "license": "MIT",
   "engines": {
@@ -9,12 +9,12 @@
   },
   "scripts": {
     "test": "node scripts/test.js",
-    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/checklist-audit.js --check && node scripts/gaps.js check",
+    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/gen-skills-doc.js --check && node scripts/checklist-audit.js --check && node scripts/gaps.js check",
     "validate": "claude plugin validate --strict . && claude plugin validate --strict .claude-plugin/marketplace.json",
     "check": "npm run lint && npm test",
     "inventory": "claude --plugin-dir . plugin details sir",
     "eval:build": "node scripts/build-eval-scaffolds.js",
-    "eval": "node scripts/build-eval-scaffolds.js && claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit --model sonnet --ablation none --no-publish --trust-plugin --max-cost-usd 10",
+    "eval": "node scripts/pr-gate.js eval-guard && node scripts/build-eval-scaffolds.js && claude plugin eval . --runs 1 --scaffold --allow-tools Bash Write Edit --model sonnet --ablation none --no-publish --trust-plugin --max-cost-usd 10",
     "e2e": "node scripts/build-eval-scaffolds.js && node scripts/e2e.js",
     "docs": "node scripts/gen-policy-docs.js",
     "bench": "node scripts/bench-hooks.js --max-pre 60 --max-post 50",
