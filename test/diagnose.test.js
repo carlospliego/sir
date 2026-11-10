@@ -69,3 +69,16 @@ test('diagnose: a task with no receipt says where it stopped; --recent lists new
 test('diagnose: /sir:metrics offers it for one task', () => {
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'skills', 'metrics', 'SKILL.md'), 'utf8'), /sir diagnose <TASK-ID>[\s\S]*diagnose --recent/);
 });
+
+test('diagnose: an implementer spawned by a single-task /sir:do is flagged as delegated; a parallel build is not', () => {
+  const dir = setup();
+  const r = cli(dir, ['diagnose', 'DEMO-001']).json;
+  assert.equal(r.delegated, true, 'single-task /sir:do does the work itself (skills/do Step 5)');
+  assert.ok(r.notes.some((n) => /delegated to sir:implementer/.test(n)));
+  assert.equal(cli(dir, ['diagnose', '--recent', '5']).json.tasks[1].delegated, true);
+  assert.equal(cli(dir, ['diagnose', 'DEMO-002']).json.delegated, false);
+  fs.writeFileSync(path.join(dir, '.sir', 'config.yaml'), fs.readFileSync(path.join(dir, '.sir', 'config.yaml'), 'utf8') + '\nbuild:\n  parallel: 2\n');
+  const p = cli(dir, ['diagnose', 'DEMO-001']).json;
+  assert.equal(p.delegated, false, 'a parallel build fans work out to implementers by design');
+  assert.ok(!p.notes.some((n) => /delegated/.test(n)));
+});
