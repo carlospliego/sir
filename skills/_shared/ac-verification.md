@@ -19,11 +19,10 @@ Spawn one `sir:ac-verifier` agent per non-enumerate AC, **all in a single messag
 - the working directory (`cwd`) and the changed-file list;
 - "Return only the JSON block your instructions specify."
 
-Validate each return: `sir return check ac-verifier --json '<agent output>'`. A malformed return counts as UNCLEAR: record it with `"malformed": true`. Do not repair it yourself. `sir verify record` refuses any other agent-method verdict that no logged verifier return backs, and a full-path PASS that no logged refuter return backs: every verdict comes from an agent, never from you.
+Do not re-check the returns: the return validator checks each one against its schema when the agent stops, logs it, and sends a malformed one back once for a fix. A return it could not accept is not logged and counts as UNCLEAR: record it with `"malformed": true` (step 5). Do not repair it yourself. `sir verify record` refuses any other agent-method verdict that no logged verifier return backs, and a full-path PASS that no logged refuter return backs: every verdict comes from an agent, never from you.
 
 ## 3. Refute every PASS — one agent per PASS, all in ONE message
 For each PASS (except `trivial`), spawn one `sir:ac-refuter` with only the task id, the AC text, index, `cwd`, and the verifier's cited `file:line` and `quote`. Not the verifier's reasoning.
-Validate: `sir return check ac-refuter --json '<output>'`.
 Verifiers and refuters build their own mutants, one command each, with `sir verify mutant` (see their instructions); you need not build mutated copies for them.
 
 ## 4. Adjudicate refutations yourself (orchestrator)
@@ -33,15 +32,11 @@ For each REFUTED, read the cited `file:line` and check the claim:
 CONFIRMED → PASS with `refuter: "confirmed"`. Never upgrade a FAIL or UNCLEAR from the verifier yourself.
 
 ## 5. Record
-Write the verdicts with the Write tool to `.sir/runs/input/verify-<ID>.json`:
-```json
-{"results": [
-  {"index": 1, "verdict": "PASS", "method": "verifier+refuter", "refuter": "confirmed", "evidence": "...", "file": "src/x.js", "line": 12, "quote": "<the verifier's verbatim passage>"},
-  {"index": 2, "verdict": "PASS", "method": "enumerate", "refuter": null, "evidence": "exit 0 (log: ...)"}
-]}
-```
-then record them: `sir verify record <ID> --json .sir/runs/input/verify-<ID>.json`.
-Add `"partial": true` when re-verifying only some ACs; earlier verdicts for the others are kept.
+Record from the log: `sir verify record <ID> --from-log`. It builds each AC's verdict from the newest logged verifier return and the refuter return after it, with the verifier's evidence, `file:line` and quote, so you neither copy returns into a file nor re-type them. Add `--partial` when re-verifying only some ACs: it records the ACs with returns since the last record, and earlier verdicts for the others are kept.
+Pass with `--json .sir/runs/input/verify-<ID>.json` (written with the Write tool) only what no logged return holds:
+- `adjudications`: your step 4 decision for each REFUTED, `{"index": 1, "refuter": "refuted", "why": "<what the cited file:line shows>"}` (or `"rejected"`). The CLI never decides a refutation and refuses to record one you have not adjudicated;
+- `results`: an enumerate gate's verdict (`{"index": 2, "verdict": "PASS", "method": "enumerate", "refuter": null, "evidence": "exit 0 (log: ...)"}`), or an UNCLEAR with `"malformed": true` for a return the validator could not accept.
+It refuses an AC with no logged verifier return and a PASS with no refuter return after it.
 The CLI flips the AC checkboxes, writes `<ID>.acs.json`, and stamps `All criteria verified <date>.` only when every AC passes. It rejects a PASS without evidence or without a refuter outcome.
 
 ## 6. UNCLEAR stops

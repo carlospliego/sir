@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.8.0] — 2026-11-10
+
+### Changed
+- **Verification records from the log** (`sir verify record <ID> --from-log [--partial]`). The return validator already checks every verifier and refuter return against its schema when the agent stops, and logs it to `.sir/runs/verdicts.jsonl`; the session re-checked each one with `sir return check` and copied them into a results file by hand. Now `--from-log` builds each AC's verdict from its newest logged verifier return and the refuter return after it, with the verifier's evidence, `file:line` and quote. The session passes only what no return holds: its adjudication of each REFUTED (`adjudications: [{index, refuter: "refuted"|"rejected", why}]`; the CLI never decides a refutation and refuses one not adjudicated), an enumerate gate's verdict, or an UNCLEAR for a return the validator could not accept. A PASS with no refuter return after it, and an AC with no verifier return, are still refused. The log keeps evidence up to 2000 characters and the quote. `skills/_shared/ac-verification.md` drops the per-return check. Why: in bracket's 5.7.0 round verification was about a quarter of the main session's cost, 147 calls over 7 tasks, most of them this copying; the agents, the refuter and the record's checks are unchanged. `test/verify-from-log.test.js`.
+
 ## [5.7.1] — 2026-11-10
 
 ### Added

@@ -36,10 +36,15 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     out(verify.plan(ctx, args[0], { cwd: flags.cwd && cwdOf(flags) !== ctx.root ? cwdOf(flags) : undefined }));
   });
 
-  cmd('verify record', 'Record verdicts: verify record <ID> --json {results:[...], partial?:bool}', (args, flags) => {
+  cmd('verify record', 'Record verdicts: verify record <ID> --json {results:[...], partial?:bool}, or verify record <ID> --from-log [--partial] [--json {adjudications?:[{index, refuter, why}], results?:[...]}] to build them from the logged verifier and refuter returns', (args, flags) => {
     const ctx = work.context(cwdOf(flags));
-    const inp = readInput(flags);
-    if (!inp || !Array.isArray(inp.results)) throw new Error('--json {"results": [...]} required');
+    let inp = readInput(flags);
+    if (flags['from-log']) {
+      const partial = !!(flags.partial || (inp && inp.partial));
+      const given = inp || {};
+      inp = { results: verify.fromLog(ctx, args[0], { results: given.results || [], adjudications: given.adjudications || [], partial }), partial };
+    }
+    if (!inp || !Array.isArray(inp.results)) throw new Error('--json {"results": [...]} required, or --from-log');
     const res = verify.record(ctx, args[0], inp, today());
     out(res);
     return res.all_pass ? 0 : 3;
