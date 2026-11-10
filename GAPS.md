@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 75/100** · open 5 · partial 4 · fixed 19 · weighted debt 15.5 of 63
+**Score: 77/100** · open 4 · partial 5 · fixed 19 · weighted debt 14.5 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -26,7 +26,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G1 | Nobody knows whether 515 PASS verdicts and 0 FAILs in real use are right | high | partial | A sample of real tasks is checked against acceptance tests the build never saw (with G2), and either the verdicts hold or the misses become eval cases |
 | G2 | No evidence sir beats plain Claude Code (no with/without or per-component evals) | high | partial | `claude plugin eval` with/without arms, ≥ 3 runs per case, a reported delta, and one ablation (refuter or surveyor) on record |
 | G3 | Cost metric counts cache reads at full weight; budgets don't count subagents or stop work | high | fixed | Tokens are cost-weighted (or reported in USD) per accepted change, the build budget includes subagents, and a test pins both |
-| G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | open | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
+| G4 | The learning loop is unused: retro never runs, repeat incidents stay high | medium | partial | A build ends by running or prompting `/sir:retro`, and a real repo's repeat incident rate falls across two windows |
 | G5 | `/sir:spec` interviews but doesn't brainstorm or end with an agreed plan; its hand-off contradicts PDLC.md | high | fixed | `/sir:spec` has a shape step (challenge, 2–3 approaches, a pick) and its hand-off always leads to `/sir:plan feature`; a contract test checks both |
 | G6 | Ceremony isn't sized to the change: two specs per feature, no documented quick path | medium | fixed | PDLC.md documents a small-change path, and the product spec and feature spec are merged or the duplication is justified in docs/architecture.md |
 | G7 | No user-level evaluator: verifiers read code and run unit checks, never use the running product | high | open | A verifier mode runs the app (Playwright, CLI or HTTP) against each requirement, and an eval shows it catching a bug that unit checks miss |
@@ -102,6 +102,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Done when:** a build ends with retro output, and a real repo's repeat rate falls across two windows.
 **Update (2026-11-08):** still 0 retro runs in all three repos. Thoughtworks Radar Vol 35 ("feedback flywheel", "self-improving harness", both Trial) says to ask at the end of every session whether a shared artifact should change, and to prune stale rules as well as add them. `/sir:retro` only adds.
 **Update (2026-11-08, second run):** still 0 retro runs (`bracket`, sir). Papers on self-improving harnesses (arXiv 2610.30499, 2610.18813) [secondary: read from a list's summaries] find gains during development overstate held-out gains, and accept a change only if it holds on fresh validation data: a revived retro loop should check each lesson on held-out cases before adopting it.
+**Status (2026-11-09): partial.** A build that ends (done or stopped) now carries `lessons` in `sir build status`: what `sir retro signals` found since it started, and the `/sir:build` report prints it with a pointer to `/sir:retro` (fix step 1; it reports, never applies). `test/build.test.js`. Still open: a real repo's repeat rate falling across two windows, which needs retros to run.
 
 ### G5 — `/sir:spec` doesn't brainstorm or end with an agreed plan
 **Evidence:** `skills/spec/SKILL.md` is a fixed 12-topic interview; its guardrails forbid any plan. It never proposes alternative approaches or questions the idea. Step 6 sends a feature straight to `/sir:build` ("For risky code, run `/sir:plan feature` first"), while PDLC.md says to plan and approve before every build. The owner wants `/sir:spec` to brainstorm and get agreement on a plan.
@@ -352,5 +353,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 75 | 5 | 4 | 19 | G28 partial: code graph v1; G26, G27, G21, G14, G13, G18 fixed |
+| 2026-11-09 | 77 | 4 | 5 | 19 | G28 partial: code graph v1; G26, G27, G21, G14, G13, G18 fixed; G4 partial |
 <!-- gaps:history:end -->
