@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 74/100** · open 6 · partial 4 · fixed 18 · weighted debt 16.5 of 63
+**Score: 75/100** · open 5 · partial 4 · fixed 19 · weighted debt 15.5 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -40,7 +40,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G15 | No minimum Claude Code version, though recent releases fixed a worktree sandbox escape and auto-mode `-p` exiting 0 on refusals | medium | fixed | `sir init` and `sir build start` refuse (or warn) below a pinned minimum version, the README states it, and a test pins the check |
 | G16 | Live cases and evals load the user's own plugins and hooks, so results depend on whose machine runs them | medium | fixed | `scripts/e2e.js` runs sessions with `--setting-sources project,local` (or equivalent), a test checks the flag, and the live cases still pass |
 | G17 | Evals and live cases run only by hand, so they rot unnoticed | medium | partial | The eval suite and live cases run on a schedule (a routine or cron), regressions against `evals/baseline.json` are reported, and the baseline is never older than 7 days |
-| G18 | No way to see what sir will do before it does it, so adopting it means trusting a large skill library blind | low | open | A command or doc lists, for a given skill, the steps, agents, commands and permissions it will use, generated from the skill files and checked by a test |
+| G18 | No way to see what sir will do before it does it, so adopting it means trusting a large skill library blind | low | fixed | A command or doc lists, for a given skill, the steps, agents, commands and permissions it will use, generated from the skill files and checked by a test |
 | G19 | Two parallel-build guardrails are prose only: the done-gate across a batch, and an implementer writing only its own worktree | medium | fixed | Tests show the done-gate blocks a Stop while any task of the batch is mid-run, and the gate denies an implementer a write to another task's worktree |
 | G20 | The main session's orchestration is 40–50% of a task's cost | medium | open | bracket's cost per task falls from about $6.60 to about $4.50 (and a small change to about $1) with the catch suite green and no drop on the G2 bench |
 | G21 | `claude plugin eval` cannot run git on macOS, so sir's evals there see an empty repo | medium | fixed | sir's evals and catch suite run only through `scripts/e2e.js` and a check refuses `claude plugin eval` for them on macOS, or an upstream fix is verified with a git-dependent case |
@@ -215,6 +215,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Fix:** a `sir explain <skill>` command (or a generated `docs/skills.md`) listing each skill's steps, the agents it spawns, the CLI commands it runs and its `allowed-tools`, generated from the skill files, with a test that it stays current.
 **Done when:** the command or generated doc exists and a test fails when it drifts from the skills.
 **Update (2026-11-08, second run):** Kiro CLI 3.0 shows a workflow's plan before it starts, and OpenHands v1.37 draws a diagram explaining each automation, so competitors now do this.
+**Status (2026-11-09): fixed.** `docs/skills.md` is generated from the skill files (`scripts/gen-skills-doc.js`): for each skill its allowed tools, sections, the agents it starts, the skills it hands off to and the sir commands it runs, following the shared references it links. `npm run lint` fails when it drifts; `test/skills-doc.test.js`.
 
 ### G19 — Two parallel-build guardrails are prose only
 **Evidence:** found reviewing 5.2.0 (PR #36). (1) `skills/do/SKILL.md` "A batch" keeps `sir task active` on the batch's first task "so the done-gate waits on every agent you start for the batch". But `hooks/bin/done-gate.js` checks only the active task's step, so once that task is checkpointed `done` (Step 7, per task) a Stop is no longer blocked while the other tasks are mid-run; no test covers a batch (`test/done-gate-agents.test.js`). (2) `agents/implementer.md` says to work only in your own worktree, but `lib/policy.js` `inTaskWorktree` allows a write into *any* `.claude/worktrees/<name>/`, so one implementer can write into a sibling task's worktree. Both break the repo rule that every prose guardrail has a mechanical check.
@@ -351,5 +352,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 74 | 6 | 4 | 18 | G28 partial: code graph v1; G26, G27, G21, G14, G13 fixed |
+| 2026-11-09 | 75 | 5 | 4 | 19 | G28 partial: code graph v1; G26, G27, G21, G14, G13, G18 fixed |
 <!-- gaps:history:end -->

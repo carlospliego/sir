@@ -9,7 +9,7 @@
   },
   "scripts": {
     "test": "node scripts/test.js",
-    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/checklist-audit.js --check && node scripts/gaps.js check",
+    "lint": "node scripts/lint.js && node scripts/gen-policy-docs.js --check && node scripts/gen-skills-doc.js --check && node scripts/checklist-audit.js --check && node scripts/gaps.js check",
     "validate": "claude plugin validate --strict . && claude plugin validate --strict .claude-plugin/marketplace.json",
     "check": "npm run lint && npm test",
     "inventory": "claude --plugin-dir . plugin details sir",
