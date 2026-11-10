@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 72/100** · open 7 · partial 4 · fixed 17 · weighted debt 17.5 of 63
+**Score: 74/100** · open 6 · partial 4 · fixed 18 · weighted debt 16.5 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -35,7 +35,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G10 | No threat model for hands-off runs: prompt injection, network egress, sandboxing | high | fixed | docs/ has a threat model, `/sir:build` recommends or checks a sandbox, and the gate's limits are stated |
 | G11 | Tasks run one at a time: no parallel worktrees, and implementation runs on the main session's model | medium | fixed | With `build.parallel` > 1, independent tasks in a `/sir:build` run at once in their own worktrees on the routed implement model, are verified as today and integrated in dependency order; deterministic tests and a live parallel build case pass |
 | G12 | A hands-off run can start with sir's hooks not loaded | medium | fixed | `sir build start` refuses (or warns) when this session has no sir hook trace, with a test |
-| G13 | Claude Code only, while others ship to many harnesses and AGENTS.md is a standard | low | open | docs/architecture.md records the decision, or the core CLI and skills run on a second harness |
+| G13 | Claude Code only, while others ship to many harnesses and AGENTS.md is a standard | low | fixed | docs/architecture.md records the decision, or the core CLI and skills run on a second harness |
 | G14 | No skill that diagnoses a failed or expensive run from its traces | low | fixed | A `/sir:diagnose` (or metrics mode) explains one real failed run from `.sir/runs` |
 | G15 | No minimum Claude Code version, though recent releases fixed a worktree sandbox escape and auto-mode `-p` exiting 0 on refusals | medium | fixed | `sir init` and `sir build start` refuse (or warn) below a pinned minimum version, the README states it, and a test pins the check |
 | G16 | Live cases and evals load the user's own plugins and hooks, so results depend on whose machine runs them | medium | fixed | `scripts/e2e.js` runs sessions with `--setting-sources project,local` (or equivalent), a test checks the flag, and the live cases still pass |
@@ -176,6 +176,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Fix:** record the decision in docs/architecture.md (likely: stay Claude-only; the CLI is already portable).
 **Done when:** recorded.
 **Update (2026-11-08):** Thoughtworks Radar Vol 35 puts OpenCode at Adopt and ACP at Assess, with no Claude Code blip; the pressure for portability grew, the decision is still not recorded.
+**Status (2026-11-09): fixed.** Recorded in docs/architecture.md ("One harness: Claude Code"): sir's enforcement lives in Claude Code's hooks, the CLI and repo state already port, and it reopens when a second harness offers pre-tool-call blocking with the same input and per-agent tool allowlists. `test/architecture.test.js`.
 
 ### G14 — No skill that diagnoses a run
 **Evidence:** traces, receipts and policy decisions exist, but nothing reads them back to explain a failed or expensive run. superpowers ships `diagnosing-superpowers`.
@@ -350,5 +351,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 72 | 7 | 4 | 17 | G28 partial: code graph v1; G26, G27, G21, G14 fixed |
+| 2026-11-09 | 74 | 6 | 4 | 18 | G28 partial: code graph v1; G26, G27, G21, G14, G13 fixed |
 <!-- gaps:history:end -->
