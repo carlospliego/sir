@@ -348,5 +348,5 @@ Not re-measured for 5.4.0 (2026-11-08): bracket's `.sir/runs/` and the full hist
 |---|---|---|---|---|---|
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); bracket only; research skipped (same-day run); evidence not re-measured (other machine) |
-| 2026-11-09 | 69 | 8 | 5 | 15 | G28 partial: code graph v1; G26, G27 fixed: the gate's remaining blind spots |
+| 2026-11-09 | 69 | 8 | 5 | 15 | G28 partial: code graph v1; G26, G27, G21 fixed |
 <!-- gaps:history:end -->
