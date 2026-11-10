@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.7.1] — 2026-11-10
+
 ### Added
 - **`sir diagnose` flags delegated implementation.** A task whose single-task `/sir:do` spawned `sir:implementer` gets `delegated: true` (also in `--recent` rows) and a note. `/sir:do` Step 5 has the main session do the work, and only a parallel build (`build.parallel` above 1) fans work out to implementers. Why: bracket's 5.4.1 rounds delegated every full task and its 5.7.0 round mostly did not, so cost per task moved for a reason no row showed; delegated full tasks averaged $5.61 against $4.13 for main-session ones. The skill's "do the work yourself" now has a mechanical check. `test/diagnose.test.js`.
 
