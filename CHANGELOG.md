@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.7.0] — 2026-11-09
+
 ### Added
 - **`sir diagnose`** (GAPS.md G14): `sir diagnose <TASK-ID>` explains where one task's cost, time and friction went, from `.sir/runs` alone: stages, cost by agent and the main session's share, gate denials in its window, repairs, non-PASS verdicts and, without a receipt, where it stopped, with plain notes. `sir diagnose --recent [N]` gives a row per recent task, for comparing a round of tasks on one version with the last. `/sir:metrics` offers it. Why: measuring bracket's rounds took one-off scripts each time. `test/diagnose.test.js`.
 - **A skills reference** (GAPS.md G18): `docs/skills.md`, generated from `skills/*/SKILL.md`, lists each skill's allowed tools, sections, the agents it starts, its hand-offs and the `sir` commands it runs, so adopting sir does not mean trusting its skills blind. `npm run lint` fails when it drifts. `test/skills-doc.test.js`.
