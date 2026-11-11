@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.10.0] — 2026-11-11
+
 ### Added
 - **A build over some of a planned feature's tasks.** `sir build start <slug> --feature <feature> [--tasks BRAC-115..BRAC-119 | A,B]` builds those tasks (all of them without `--tasks`) on `build/<slug>`, with its own state, budget, review, fix, ship and assumptions file (`work/specs/<feature>/assumptions-<slug>.md`); the plan stage counts done because the feature's plan is. It refuses an unplanned feature, an id that is not the feature's task, and a listed task whose dependency outside the list is not already on the branch it starts from. Why: bracket wants a 16-task strict-chain feature as 3 builds, one PR each, merged in turn. `test/build-subset.test.js`.
 - **`sir loop` reports sir's own gate decisions per stage** (`gate: [{rule, enforced, count, command}]`: what the gate denied, and what warn mode would have denied), apart from Claude Code's list, now named `permission_denials`. Why: the one denial 5.9.0 reported was sir's zsh rule, and the warn-mode `rm-recursive` hits never showed. `test/loop-feedback.test.js`.
