@@ -4,6 +4,17 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.9.0] — 2026-11-10
+
+### Added
+- **`sir loop <slug>` runs a build unattended, one fresh session per stage.** It reads `sir build status` and runs `claude -p "/sir:build <slug> --once"` in auto mode with nobody to answer prompts (`--permission-prompts none`; never `--bare`, which would skip sir's hooks), until the build is done. Each stage's session is new, so no task re-reads the context of the tasks before it, and nobody types `/clear`. `/sir:build <slug> --once` runs one stage and ends; its report names the loop command. The loop runs every stage but `plan`, whose question round needs a person (run `/sir:build <brief> --once` first). It stops on a stopped build, a failed session (a usage limit included), the same stage twice (recorded as a build stop, which `/sir:build <slug>` resumes) or 200 stages, and caps each session at what is left of `build.budget.max_usd`. It never retries, resumes or waits: run it again once the cause is addressed. Denials are reported per stage, not a stop by themselves; one a stage cannot route around stops the build through the existing stop condition. Each stage is logged to `.sir/runs/build/<slug>/loop.jsonl`. Every stage runs the same skills with the same verifier, refuter, repair cap and gate. Why: in bracket, a task started after 2–3 others re-read about twice the context per call (143–151K against about 69K fresh), and clearing by hand between tasks is friction the owner wants gone; Anthropic's long-running harness guidance, Ralph and BMAD's per-ticket runs all start each unit of work in a fresh session for the same reason. `test/loop.test.js`.
+
+### Changed
+- **`sir diagnose` reports the context a task carried in.** `carried_in: {usd, tasks}` (and `carried_usd` in `--recent` rows) is what the task's session had already spent when the task began, and on which tasks; every call of the task re-read it. The note now says so ("This session carried in $10.5 from BRAC-097, BRAC-098, BRAC-099 …: run /clear before each task") instead of reading a main-session share of 60% or more as carried-in context, which is normal now that the main session implements. Why: in bracket, tasks started after 2–3 others re-read about twice the context per call (143–151K against about 69K fresh), while one carried task cost about the same as a fresh one. `test/diagnose.test.js`.
+
+### Fixed
+- **The delegation note's cost had no dollar sign** (5.7.1): it read "(1 run(s), 1.2)". `test/diagnose.test.js` now checks it.
+
 ## [5.8.0] — 2026-11-10
 
 ### Changed

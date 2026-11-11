@@ -11,7 +11,7 @@ Hands-off, from a brief to a green pull request.
 - **Allowed tools:** `Read`, `Glob`, `Grep`, `Write`, `Edit`, `Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)`, `Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)`, `Bash(git status*)`, `Bash(git diff*)`, `Bash(git log*)`, `Bash(git show*)`, `Bash(git ls-files*)`, `Bash(git fetch*)`, `Bash(git pull --ff-only*)`, `Bash(git worktree*)`, `Bash(git rev-parse*)`, `Bash(git ls-remote*)`, `Bash(git push -u origin *)`, `Bash(gh auth status*)`, `Bash(gh pr view*)`
 - **Agents:** none
 - **Hands off to:** `/sir:do`, `/sir:fix`, `/sir:plan`, `/sir:retro`, `/sir:review`, `/sir:ship`
-- **sir commands:** `build assume`, `build budget`, `build resume`, `build start`, `build status`, `build stop`, `fix apply`, `models route`, `retro signals`, `ship commit`, `ship ready`, `ship verify`, `task commit`
+- **sir commands:** `build assume`, `build budget`, `build resume`, `build start`, `build status`, `build stop`, `fix apply`, `loop`, `models route`, `retro signals`, `ship commit`, `ship ready`, `ship verify`, `task commit`
 - **Sections:** Step 0 — Start or resume · Step 1 — Read the stages · Step 2 — The loop · Stop conditions · Step 3 — Report · Guardrails
 
 ## /sir:do
