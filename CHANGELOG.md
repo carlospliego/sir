@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.10.0] — 2026-11-11
+
+### Added
+- **A build over some of a planned feature's tasks.** `sir build start <slug> --feature <feature> [--tasks BRAC-115..BRAC-119 | A,B]` builds those tasks (all of them without `--tasks`) on `build/<slug>`, with its own state, budget, review, fix, ship and assumptions file (`work/specs/<feature>/assumptions-<slug>.md`); the plan stage counts done because the feature's plan is. It refuses an unplanned feature, an id that is not the feature's task, and a listed task whose dependency outside the list is not already on the branch it starts from. Why: bracket wants a 16-task strict-chain feature as 3 builds, one PR each, merged in turn. `test/build-subset.test.js`.
+- **`sir loop` reports sir's own gate decisions per stage** (`gate: [{rule, enforced, count, command}]`: what the gate denied, and what warn mode would have denied), apart from Claude Code's list, now named `permission_denials`. Why: the one denial 5.9.0 reported was sir's zsh rule, and the warn-mode `rm-recursive` hits never showed. `test/loop-feedback.test.js`.
+
+### Fixed
+- **A task shipped outside a build counts as integrated.** Done, with a verified receipt and its `<ID>: …` commit (as `sir task commit` and `sir ship commit` write it) on the branch, it is no longer run again by a build. Plain `/sir:do` + `/sir:ship` records no commit in run state, so bracket's BRAC-114 read as not integrated. `test/build-subset.test.js`.
+- **The build budget charges only what a session spent after the build started.** A plan stage run in a session that already held other work was charged that work too ($4.59 / 12.0M tokens for 29 tool calls); that context is now `carried_in`, shown apart. `test/loop-feedback.test.js`.
+- **Template placeholders are looked for outside code only, and named.** `PYTHONPATH=<worktree>/src` in a code span or `<feature>` in a fenced block no longer fails `sir plan check` or the spec approval, and the error names the text and its line instead of always saying `<title>`. `test/loop-feedback.test.js`.
+- **The zsh variable denial gives the exact command to run instead** (`Run instead: node …/sir.js build mark …`): headless stages kept retrying the variable form. `test/loop-feedback.test.js`.
+- **The sandbox warning says who can turn it on**: where the repo's rules forbid the agent editing `.claude/settings*.json`, ask the owner.
+
 ## [5.9.0] — 2026-11-10
 
 ### Added

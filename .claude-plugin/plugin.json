@@ -1,6 +1,6 @@
 {
   "name": "sir",
-  "version": "5.9.0",
+  "version": "5.10.0",
   "description": "Stack-agnostic software-development harness: task contracts, independent verification, policy gate, review engine, and gated shipping.",
   "author": {
     "name": "Carlos Pliego"
