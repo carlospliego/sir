@@ -1,7 +1,7 @@
 ---
 name: build
 description: Hands-off, from a brief to a green pull request. Asks one round of questions, then runs plan, do, review, fix and ship in build mode with no further input - each verified task is committed onto a build/<slug> branch, review findings at build.fix_min (default medium) and above are fixed with red-green proof, lower ones are filed as tasks, and the PR lists every assumption the build made. Stops only on a stop condition (a question with no recommendation, an exhausted repair cap, a wrong contract, a budget) and resumes later. Use when the user says "build", "take this brief to a PR", or "hands-off".
-argument-hint: "<brief path> | <slug>"
+argument-hint: "<brief path> | <slug> [--once]"
 disable-model-invocation: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git show*), Bash(git ls-files*), Bash(git fetch*), Bash(git pull --ff-only*), Bash(git worktree*), Bash(git rev-parse*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
 ---
@@ -13,7 +13,7 @@ A thin conductor. `sir build status` says which stage is next, from files sir al
 Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
 
 ## Step 0 — Start or resume
-- The argument (its first word) is a brief path (a file, usually `work/briefs/<slug>.md`) or a slug. A brief's slug is its basename without `.md`.
+- The argument (its first word) is a brief path (a file, usually `work/briefs/<slug>.md`) or a slug. A brief's slug is its basename without `.md`. A later word `--once` runs one stage only (Step 2).
 - Brief path: `sir build start <slug> --brief <path> --session ${CLAUDE_SESSION_ID}`. Slug: `sir build start <slug> --session ${CLAUDE_SESSION_ID}`. It refuses when sir's hooks are not running in this session (its policy gate would be off). It moves the main checkout to `build/<slug>` (cut from its HEAD) or switches back to it. A refusal (`ok: false`): report its `reason` and stop (it refuses a Claude Code older than sir's minimum, too). Report any `warnings` once, then go on.
 - `resumed: true` with `state.stopped` set: the user running `/sir:build <slug>` again means the cause is addressed. Run `sir build resume <slug>` and say which stop it clears.
 
@@ -22,6 +22,8 @@ Run every stage in this session: read `${CLAUDE_PLUGIN_ROOT}/skills/<stage>/SKIL
 
 ## Step 2 — The loop
 Run `sir build status <slug>`, act on `next`, then run status again. Repeat until `next` is `done` or `stopped`.
+
+With `--once`, run exactly one stage: act on the first `next`, then go to Step 3 without asking status again, so the session ends there. `sir loop <slug>` runs each stage this way in a fresh headless session, so no stage re-reads the context of the ones before it; it runs every stage but `plan`, whose question round needs you.
 - `plan` — [/sir:plan](../plan/SKILL.md#build-mode) `feature <slug>` in build mode, from the brief; `detail` is the stage to resume at (`spec`, `plan` or `tasks`). The build's one question round happens here.
 - `do` — [/sir:do](../do/SKILL.md#build-mode) `<detail>` in build mode (`detail` is the task id, the next in dependency order). When `batch` lists more than one task (`build.parallel` above 1), run them together as [/sir:do's batch](../do/SKILL.md#a-batch) describes.
 - `review` — [/sir:review](../review/SKILL.md#build-mode) in build mode: `code --yes` on the build branch.
@@ -57,7 +59,7 @@ Assumptions: <assumptions.count> in <assumptions.file>
 Budget: $<used.usd> · <used.tool_calls> tool calls · <used.tokens> tokens (<used.subagent_tokens> in subagents)
 Lessons: <lessons.count> retro candidate(s): <lessons.top ids | none> — /sir:retro reviews and applies them
 ```
-The Lessons line comes from `sir build status` (`lessons`, what `sir retro signals` found since the build started); report it, never apply a lesson in the build. On a stop, add what to do about it and that `/sir:build <slug>` resumes. Never report `done` unless `sir build status` said `done`.
+The Lessons line comes from `sir build status` (`lessons`, what `sir retro signals` found since the build started); report it, never apply a lesson in the build. On a stop, add what to do about it and that `/sir:build <slug>` resumes. With `--once` and the build not done or stopped, end with the next stage and how to run the rest unattended, with the CLI's full path: `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" loop <slug>` in a terminal (one fresh session per stage), or `/sir:build <slug>` to go on here. Never report `done` unless `sir build status` said `done`.
 
 ## Guardrails
 - **One question round**, in plan. After it, a question with a recommendation is answered with it and recorded (`sir build assume`); one without stops the build.
