@@ -13,9 +13,10 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
   const usage = (text) => { out({ error: `usage: ${text}` }); return 2; };
   const has = (v) => typeof v === 'string' && v.trim() !== '';
 
-  cmd('build start', 'Start or resume a build: build start <slug> --brief <path> (cuts build/<slug> from the main checkout HEAD and switches to it; refuses a non-kebab-case slug, a missing brief, tracked changes outside sir state, the branch checked out in another worktree, or, with --session <id>, a session the sir SessionStart hook never traced (its hooks are not loaded); with existing state, switches back and returns resumed: true, --brief not needed)', (args, flags) => {
-    if (!args[0]) return usage('build start <slug> --brief <path>');
-    return done(build.start(cwdOf(flags), args[0], { brief: flags.brief || null, session: typeof flags.session === 'string' ? flags.session : null }));
+  cmd('build start', 'Start or resume a build: build start <slug> --brief <path> | build start <slug> --feature <feature-slug> [--tasks BRAC-115..BRAC-119 | A,B] (a planned feature\'s tasks, all or the listed ones: refuses an unplanned feature, an id not its task, or a listed task whose dependency outside the list is not on HEAD; the plan stage counts done; no brief needed) (cuts build/<slug> from the main checkout HEAD and switches to it; refuses a non-kebab-case slug, a missing brief, tracked changes outside sir state, the branch checked out in another worktree, or, with --session <id>, a session the sir SessionStart hook never traced (its hooks are not loaded); with existing state, switches back and returns resumed: true, --brief not needed)', (args, flags) => {
+    if (!args[0]) return usage('build start <slug> --brief <path> | --feature <feature-slug> [--tasks <ids>]');
+    if (flags.feature === true) return usage('build start <slug> --feature <feature-slug> [--tasks <ids>]');
+    return done(build.start(cwdOf(flags), args[0], { brief: flags.brief || null, session: typeof flags.session === 'string' ? flags.session : null, feature: typeof flags.feature === 'string' ? flags.feature : null, tasks: flags.tasks || null }));
   });
 
   cmd('build status', `Next stage of a build (read-only): build status <slug> → {next: ${build.NEXT.join('|')}, detail, plan, parallel, batch[{id, files, depends_on}] (next: do; up to build.parallel ready tasks with no shared files; detail is its first), tasks[{id, step, commit, integrated, depends_on, files}], review, budget, stopped, assumptions, fixed, shipped}`, (args, flags) => {

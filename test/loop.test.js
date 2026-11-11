@@ -9,7 +9,7 @@ const path = require('path');
 const { initRepo, cli, tmpdir } = require('./helpers');
 const loop = require('../lib/loop');
 
-const ok = (over = {}) => ({ exit: 0, error: null, usd: 1.5, denials: [], session: 's', seconds: 1, ...over });
+const ok = (over = {}) => ({ exit: 0, error: null, usd: 1.5, permission_denials: [], session: 's', seconds: 1, ...over });
 
 // A fake build: each stage session pops the next status off the list.
 function fake(statuses, stageResults = []) {
@@ -63,10 +63,10 @@ test('loop: a stopped build or a failed session ends it without a retry; a denia
   assert.match(b.reason, /failed \(exit 1: usage limit reached\)/);
   assert.equal(failed.calls.stages.length, 1, 'no retry');
 
-  const denied = fake([S('do', 'DEMO-001'), S('do', 'DEMO-002'), S('done')], [ok({ denials: ['Bash', 'Bash'] })]);
+  const denied = fake([S('do', 'DEMO-001'), S('do', 'DEMO-002'), S('done')], [ok({ permission_denials: ['Bash', 'Bash'] })]);
   const c = loop.run('/x', 'feat-x', { deps: denied.deps });
   assert.equal(c.ok, true, 'a routed-around deny is not a stop; one the stage cannot route around stops the build itself');
-  assert.deepEqual(c.stages[0].denials, ['Bash', 'Bash']);
+  assert.deepEqual(c.stages[0].permission_denials, ['Bash', 'Bash']);
   assert.equal(denied.calls.stages.length, 2);
 });
 
