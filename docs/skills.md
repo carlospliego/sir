@@ -21,7 +21,7 @@ Execute a sir task end to end.
 - **Allowed tools:** `Read`, `Glob`, `Grep`, `Write`, `Edit`, `Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)`, `Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)`, `Bash(git status*)`, `Bash(git diff*)`, `Bash(git log*)`, `Bash(git fetch*)`, `Bash(git pull --ff-only*)`, `Bash(git worktree*)`, `Bash(git rev-parse*)`
 - **Agents:** `sir:ac-refuter`, `sir:ac-verifier`, `sir:implementer`, `sir:surveyor`
 - **Hands off to:** `/sir:build`, `/sir:fix`, `/sir:plan`, `/sir:review`, `/sir:ship`, `/sir:task`, `/sir:verify`
-- **sir commands:** `build assume`, `build integrate`, `build status`, `build stop`, `checks run`, `config get`, `enumerate`, `estimate`, `git preflight`, `graph file`, `graph find`, `models route`, `receipt write`, `return check`, `ship ready`, `ship repair`, `task active`, `task add`, `task begin`, `task claim`, `task commit`, `task done`, `task finish`, `task next`, `task release`, `task show`, `task state`, `task validate`, `task write`, `verify mutant`, `verify plan`, `verify record`
+- **sir commands:** `build assume`, `build integrate`, `build status`, `build stop`, `checks run`, `config get`, `enumerate`, `estimate`, `git preflight`, `graph file`, `graph find`, `models route`, `receipt write`, `return check`, `ship ready`, `ship repair`, `task active`, `task add`, `task allow-test`, `task begin`, `task claim`, `task commit`, `task done`, `task finish`, `task next`, `task release`, `task show`, `task state`, `task validate`, `task write`, `verify mutant`, `verify plan`, `verify record`
 - **Sections:** Step 0 — Resolve the task · Step 1 — Contract gate (plan mode) · Step 2 — Survey (read-only) · Step 3 — Size check · Step 4 — Sync & isolate · Step 5 — Implement · Step 6 — Verify independently · Step 7 — Repair loop (bounded) · Step 8 — Receipt & mark done · Step 9 — Hand off · Guardrails · Build mode · A batch
 
 ## /sir:fix
@@ -61,7 +61,7 @@ Plan work before any code is written.
 - **Allowed tools:** `Read`, `Glob`, `Grep`, `Write`, `Edit`, `Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)`, `Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)`, `Bash(git log*)`, `Bash(git ls-files*)`, `Bash(git show*)`
 - **Agents:** none
 - **Hands off to:** `/sir:build`, `/sir:do`, `/sir:fix`, `/sir:init`, `/sir:review`, `/sir:ship`
-- **sir commands:** `build assume`, `build status`, `models route`, `plan approve`, `plan briefs`, `plan check`, `plan import`, `plan new`, `plan status`, `task commit`
+- **sir commands:** `build assume`, `build status`, `graph find`, `models route`, `plan approve`, `plan briefs`, `plan check`, `plan import`, `plan new`, `plan status`, `task commit`
 - **Sections:** feature <slug> · initiative <slug> · Guardrails · Build mode
 
 ## /sir:retro

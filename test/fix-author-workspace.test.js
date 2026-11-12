@@ -50,8 +50,15 @@ test('the working-copy recipe passes the gate as sir:fix-author and yields a dif
 
 test('what the recipe forbids is what the gate denies sir:fix-author', () => {
   const dir = initRepo();
-  for (const command of ['D=$(mktemp -d); cp -R test $D/test', 'cp src/a.js /tmp/a.js', 'git apply --check .sir/runs/fix/r1/F-1.diff']) {
+  for (const command of ['D=$(mktemp -d); cp -R test $D/test', 'cp src/a.js /tmp/a.js', 'git apply .sir/runs/fix/r1/F-1.diff']) {
     const r = policy.evaluate({ toolName: 'Bash', toolInput: { command }, cwd: dir, sessionId: 'fa-ws', agentType: 'sir:fix-author' });
     assert.equal(r.decision, 'deny', command);
   }
+});
+
+test('git apply --check (and --stat, --numstat, --summary) writes nothing, so the gate lets fix-author run it; git apply still may not', () => {
+  const dir = initRepo();
+  const ev = (command) => policy.evaluate({ toolName: 'Bash', toolInput: { command }, cwd: dir, sessionId: 'fa-ws', agentType: 'sir:fix-author' });
+  for (const c of ['git apply --check .sir/runs/fix/r1/F-1.diff', 'git apply --stat .sir/runs/fix/r1/F-1.diff', 'git apply --numstat --summary .sir/runs/fix/r1/F-1.diff']) assert.notEqual(ev(c).decision, 'deny', c);
+  for (const c of ['git apply .sir/runs/fix/r1/F-1.diff', 'git apply --check --apply .sir/runs/fix/r1/F-1.diff', 'git apply --index .sir/runs/fix/r1/F-1.diff']) assert.equal(ev(c).decision, 'deny', c);
 });
