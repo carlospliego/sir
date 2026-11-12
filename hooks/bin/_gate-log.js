@@ -29,7 +29,8 @@ function sirRootFor(input) {
   try { return require('../../lib/repo').findSirRoot((input && input.cwd) || process.cwd()); } catch { return null; }
 }
 
-// Append one decision. r: {class, rule, decision, would_decision?, mode?, policy_version?, message?}.
+// Append one decision. r: {class, rule, decision, would_decision?, mode?, policy_version?, message? | reason?}.
+// policy.evaluate names it `reason`; the dispatcher's fail-closed path names it `message`. Both are the text the agent saw.
 function logDecision(sirRoot, input, r) {
   if (!sirRoot) return;
   try {
@@ -44,7 +45,7 @@ function logDecision(sirRoot, input, r) {
       class: r.class, rule: r.rule == null ? null : r.rule, decision: r.decision,
       would_decision: r.would_decision == null ? null : r.would_decision, mode: r.mode == null ? null : r.mode,
       policy_version: r.policy_version == null ? null : r.policy_version,
-      message: r.message == null ? null : redact(r.message).slice(0, 300),
+      message: (r.message != null ? r.message : r.reason) == null ? null : redact(r.message != null ? r.message : r.reason).slice(0, 300),
     }) + '\n');
   } catch { /* logging must never block */ }
 }

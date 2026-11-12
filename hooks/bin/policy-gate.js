@@ -15,7 +15,7 @@ function decide(input) {
   if (!input.tool_name) return null;
   const unsplit = input.tool_name === 'Bash' && policy.unsplitVariable(String((input.tool_input || {}).command || ''), process.env.SHELL);
   if (unsplit) {
-    gateLog.logDecision(gateLog.sirRootFor(input), input, { class: 'unparseable', rule: 'zsh-unsplit-variable', decision: 'deny', would_decision: 'deny', mode: 'any' });
+    gateLog.logDecision(gateLog.sirRootFor(input), input, { class: 'unparseable', rule: 'zsh-unsplit-variable', decision: 'deny', would_decision: 'deny', mode: 'any', message: unsplit });
     return gateLog.deny(`Blocked by sir (this command cannot work): ${unsplit}`);
   }
   const r = policy.evaluate({
