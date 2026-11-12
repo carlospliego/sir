@@ -18,11 +18,14 @@ const CONTRACT = {
   acceptance_criteria: ['`clamp(9, 0, 5)` returns 5 in test/clamp.test.js'],
 };
 
+const CLAMP_TEST = "const test = require('node:test');\nconst assert = require('node:assert');\nconst { clamp } = require('../src/clamp');\n\ntest('lo', () => {\n  assert.equal(clamp(-1, 0, 5), 0);\n});\n";
+
 function setup({ tests_to_change } = {}) {
   const dir = initRepo({
     'src/clamp.js': 'exports.clamp = (v, lo, hi) => Math.max(lo, v);\n',
-    'test/clamp.test.js': "require('node:test')('lo', () => {});\n",
-    'test/other.test.js': "require('node:test')('other', () => {});\n",
+    'test/clamp.test.js': CLAMP_TEST,
+    'test/other.test.js': "const test = require('node:test');\nconst assert = require('node:assert');\ntest('other', () => assert.equal(1, 1));\n",
+    'test/fakes/clock.js': 'exports.now = () => 0;\n',
   });
   git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'base');
   const add = cli(dir, ['task', 'add', '--json', JSON.stringify({ ...CONTRACT, ...(tests_to_change ? { tests_to_change } : {}) })]);
@@ -145,4 +148,49 @@ test('the skills tell the session and the planner how the guard works', () => {
   assert.match(read('skills/do/SKILL.md'), /\[existing-test-edit\]/);
   assert.match(read('skills/plan/SKILL.md'), /"tests_to_change": \[\]/);
   assert.match(read('agents/implementer.md'), /## Tests to change/);
+});
+
+// 5.11.1: the guard denies only what can weaken a test. Replaying bracket's 145 task commits, 88 changed an
+// existing test file but only 10 removed or changed an assertion or a test function (4 more changed fakes or
+// fixtures); the rest added tests, rewrote imports or reworked helpers, and 5.11.0 sent all 88 to allow-test.
+const edit = (wt, rel, old_string, new_string) => policy.evaluate({ toolName: 'Edit', toolInput: { file_path: path.join(wt, rel), old_string, new_string }, cwd: wt, sessionId: 'tg' });
+const overwrite = (wt, rel, content) => policy.evaluate({ toolName: 'Write', toolInput: { file_path: path.join(wt, rel), content }, cwd: wt, sessionId: 'tg' });
+
+test('adding a test, rewriting an import or reworking non-assertion lines of an existing test passes', () => {
+  const { wt } = setup();
+  const f = 'test/clamp.test.js';
+  assert.equal(edit(wt, f, "  assert.equal(clamp(-1, 0, 5), 0);\n});\n", "  assert.equal(clamp(-1, 0, 5), 0);\n});\n\ntest('hi', () => {\n  assert.equal(clamp(9, 0, 5), 5);\n});\n").decision, 'none', 'a new test appended');
+  assert.equal(edit(wt, f, "const { clamp } = require('../src/clamp');", "const { clamp, lerp } = require('../src/clamp');").decision, 'none', 'an import rewritten');
+  assert.equal(overwrite(wt, f, CLAMP_TEST.replace("const { clamp } = require('../src/clamp');", "const { clamp } = require('../src/clamp'); // the function under test") + "test('hi', () => assert.equal(clamp(9, 0, 5), 5));\n").decision, 'none', 'a Write that keeps every assertion and test');
+});
+
+test('removing or changing an assertion, removing a test, or adding a skip in an existing test is denied', () => {
+  const { wt } = setup();
+  const f = 'test/clamp.test.js';
+  const cases = [
+    ['removes an assertion', "  assert.equal(clamp(-1, 0, 5), 0);\n", ''],
+    ['changes an assertion', 'assert.equal(clamp(-1, 0, 5), 0);', 'assert.ok(clamp(-1, 0, 5) <= 5);'],
+    ['removes a test', "test('lo', () => {\n  assert.equal(clamp(-1, 0, 5), 0);\n});\n", ''],
+    ['adds a skip', "test('lo', () => {", "test.skip('lo', () => {"],
+  ];
+  for (const [what, o, n] of cases) {
+    const r = edit(wt, f, o, n);
+    assert.equal(r.rule, 'existing-test-edit', what);
+    assert.match(r.reason, /test\/clamp\.test\.js/, what);
+  }
+  const w = overwrite(wt, f, "const test = require('node:test');\ntest('lo', () => {});\n");
+  assert.equal(w.rule, 'existing-test-edit', 'a Write that drops an assertion');
+  assert.match(w.reason, /removes or changes: .*assert\.equal\(clamp\(-1, 0, 5\), 0\);/);
+});
+
+test('any change to an existing fake, fixture or conftest is denied, and so is any Bash write to an existing test', () => {
+  const { wt } = setup();
+  assert.equal(edit(wt, 'test/fakes/clock.js', 'exports.now = () => 0;', 'exports.now = () => 0;\nexports.later = () => 1;').rule, 'existing-test-edit');
+  assert.equal(bash(null, wt, "sed -i.bak 's/lo/low/' test/clamp.test.js").rule, 'existing-test-edit');
+  assert.equal(bash(null, wt, 'echo "// x" >> test/clamp.test.js').rule, 'existing-test-edit');
+});
+
+test('the narrowing changes only which edits are judged: an existing test the contract lists may still change freely', () => {
+  const { wt } = setup({ tests_to_change: ['test/clamp.test.js'] });
+  assert.equal(edit(wt, 'test/clamp.test.js', "  assert.equal(clamp(-1, 0, 5), 0);\n", '').decision, 'none');
 });

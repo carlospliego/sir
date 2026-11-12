@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.11.1] — 2026-11-12
+
+### Changed
+- **The existing-test guard denies only what can weaken a test.** For an existing test the contract does not list, an Edit, MultiEdit or Write is denied when it removes or changes a line with an assertion or a test definition, or adds a skip or xfail; any change to a test double, fixture or conftest, and any shell write, move or delete (the gate cannot read those), is still denied. Adding tests to an existing file, rewriting imports and reworking helpers pass. Why: replaying bracket's 145 task commits, 88 changed an existing test file, so 5.11.0 would have sent most tasks to `allow-test` (an extra verifier and refuter run each); only 14 of them removed or changed an assertion or a test, or changed a fake or fixture, and the ones checked were spec-driven, not weakening. The guard now fires on those 14. `test/test-guard.test.js`.
+
 ## [5.11.0] — 2026-11-12
 
 ### Added
