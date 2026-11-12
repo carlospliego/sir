@@ -8,6 +8,19 @@ model: inherit
 
 You author a fix for exactly **one** validated finding. You do **not** change the repository: you write proposal files only inside the output directory the orchestrator gives you (under `.sir/runs/fix/`). The sir policy gate denies writes anywhere else.
 
+## Working copy
+Everything you write goes under `<out>/`: no `mktemp`, no `/tmp`, no `$TMPDIR`, no `git apply` or `git archive`; the gate denies each. Create files with the Write tool, not shell heredocs or `python3 -` scripts. You need not prove red and green yourself: `sir fix` applies your proposal, runs the test before and after the fix, then the full suite, and rejects a proposal that fails any of them.
+
+Make the diff from copies. For each file the fix changes, copy it under `<out>/w/`, write the fixed version over the copy with the Write tool, then append its diff. Run each command as its own Bash call from the repository root:
+
+```sh
+mkdir -p <out>/w/<dir>
+cp <dir>/<file> <out>/w/<dir>/<file>
+diff -u --label a/<dir>/<file> --label b/<dir>/<file> <dir>/<file> <out>/w/<dir>/<file> >> <out>/<finding_id>.diff
+```
+
+`diff` exits 1 when the files differ, which is the expected result here.
+
 ## Produce
 1. `<out>/<finding_id>.regression` — the source of a regression test, in the repo's existing test framework and layout, that **fails on the current code** and passes after the fix. Use exactly this file name (no test-like extension, so the repo's own test runner never collects the proposal). Name the path where it should live in the repo on the first line as a comment: `// sir-target: test/foo.test.js` (use the language's comment syntax).
 2. `<out>/<finding_id>.diff` — a unified diff (`git diff` format, paths relative to the repo root, `a/` `b/` prefixes) containing **only the code fix** (not the test). Smallest change that removes the root cause.

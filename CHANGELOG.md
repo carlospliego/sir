@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.10.1] — 2026-11-12
+
+### Fixed
+- **The gate's decision log keeps the reason the agent was given.** `policy.evaluate` returns it as `reason`; the log recorded only `message`, so every gate decision was logged with `message: null`, and the zsh unsplit-variable denial logged none. `sir loop` now prints each gate row's first reason (`gate[].reason`). Why: bracket's p9 builds showed 12 fix-stage denials as a bare `agent-limit` with no way to tell why. `test/gate-log-reason.test.js`.
+- **fix-author gets a working-copy recipe that stays inside `.sir/runs/fix/`.** Each changed file is copied under `<out>/w/`, the fix written over the copy with the Write tool, and its diff appended with `diff -u --label`, one command per call; no `mktemp`, `/tmp`, heredocs or `git apply`, which the gate denies it. It need not prove red and green itself: `sir fix` already does, then runs the full suite. Why: in bracket's p9 builds fix-author built scratch copies in temp dirs and checked patches with `git apply --check`, and lost turns to 1, 4 and 5 denials per fix stage. `test/fix-author-workspace.test.js` runs every command of the recipe through the gate as `sir:fix-author`, runs it, and checks that `git apply --check` takes the diff.
+
 ## [5.10.0] — 2026-11-11
 
 ### Added
