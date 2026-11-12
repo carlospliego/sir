@@ -6,6 +6,7 @@ const todo = require('../../lib/todo');
 const task = require('../../lib/task');
 const lease = require('../../lib/lease');
 const journal = require('../../lib/journal');
+const guard = require('../../lib/test-guard');
 
 module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
   const ctxOf = (flags) => work.context(cwdOf(flags));
@@ -232,9 +233,53 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     return r.ok ? 0 : 1;
   });
 
-  cmd('task state','Get/set run checkpoint: task state <ID> [--json {step, worktree, branch, base_commit, attempts}]', (args, flags) => {
+  cmd('task state','Get/set run checkpoint: task state <ID> [--json {step, worktree, branch, base_commit, attempts}] (the first step "implementing" pins the acceptance criteria: ac_pin; --json never sets ac_pin or allowed_tests)', (args, flags) => {
     const ctx = ctxOf(flags);
     const patch = readInput(flags);
-    out(patch ? work.setRunState(ctx, args[0], patch) : work.getRunState(ctx, args[0]));
+    if (!patch) { out(work.getRunState(ctx, args[0])); return 0; }
+    for (const k of ['ac_pin', 'allowed_tests']) if (Object.prototype.hasOwnProperty.call(patch, k)) throw new Error(`task state does not take ${k}: it is set by task state step "implementing", task allow-test and (the owner) task repin`);
+    const prev = work.getRunState(ctx, args[0]) || {};
+    if (patch.step === 'implementing' && !prev.ac_pin) {
+      const t = work.load(ctx, args[0]);
+      if (t.parsed && t.parsed.acceptance_criteria.length) patch.ac_pin = guard.pinOf(t.parsed);
+    }
+    out(work.setRunState(ctx, args[0], patch));
+    return 0;
+  });
+
+  cmd('task allow-test', 'Let this task change an existing test its contract does not list: task allow-test <ID> <test path> --reason "<why>" (the path is repo-relative and must be a test file at the base commit; appends an acceptance criterion the verifier and refuter judge, and records the amendment in run state; idempotent per file)', (args, flags) => {
+    const ctx = ctxOf(flags);
+    const [id, raw] = args;
+    if (!id || !raw) throw new Error('usage: task allow-test <ID> <test path> --reason "<why>"');
+    const reason = typeof flags.reason === 'string' ? flags.reason.trim() : '';
+    if (!reason) throw new Error('--reason is required: say why this task must change the test (the refuter judges it)');
+    const rel = raw.replace(/^\.\//, '');
+    const st = work.getRunState(ctx, id) || {};
+    if (!st.base_commit) throw new Error(`${id} has no base_commit in run state: start the task first`);
+    const globs = (ctx.config.paths && Array.isArray(ctx.config.paths.tests) && ctx.config.paths.tests.length) ? ctx.config.paths.tests : undefined;
+    if (!guard.isTestPath(rel, globs)) throw new Error(`${rel} is not a test file (paths.tests); only existing tests are guarded`);
+    if (!guard.existsAt(st.worktree && fs.existsSync(st.worktree) ? st.worktree : ctx.root, st.base_commit, rel)) throw new Error(`${rel} does not exist at the base commit ${st.base_commit.slice(0, 12)}: a new test needs no allowance`);
+    const t = work.load(ctx, id);
+    if (!t.parsed) throw new Error(`no contract for ${id}`);
+    if ((t.parsed.tests_to_change || []).includes(rel)) { out({ ok: true, id, path: rel, already_listed: true }); return 0; }
+    const prevA = (st.allowed_tests || []).find((a) => a.path === rel);
+    if (prevA) { out({ ok: true, id, path: rel, ac_index: t.parsed.acceptance_criteria.findIndex((a) => a.text === prevA.ac_text) + 1, replayed: true }); return 0; }
+    const acText = guard.amendmentText(rel, reason);
+    fs.writeFileSync(t.file, task.appendAc(fs.readFileSync(t.file, 'utf8'), acText));
+    const allowed = [...(st.allowed_tests || []), { path: rel, reason, ac_text: acText, at: new Date().toISOString() }];
+    work.setRunState(ctx, id, { allowed_tests: allowed });
+    const after = task.parse(fs.readFileSync(t.file, 'utf8'));
+    out({ ok: true, id, path: rel, ac_index: after.acceptance_criteria.length, hint: 'verify the new criterion like the others: the refuter judges whether the change weakens the test' });
+    return 0;
+  });
+
+  cmd('task repin', "Owner only (the gate denies it to every Claude session): re-pin a task's acceptance criteria to the contract as it is now, after the owner changed them on purpose: task repin <ID>", (args, flags) => {
+    const ctx = ctxOf(flags);
+    const t = work.load(ctx, args[0]);
+    if (!t.parsed) throw new Error(`no contract for ${args[0]}`);
+    const pin = guard.pinOf(t.parsed);
+    work.setRunState(ctx, args[0], { ac_pin: pin });
+    out({ ok: true, id: args[0], ac_pin: pin });
+    return 0;
   });
 };

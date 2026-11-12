@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.11.0] — 2026-11-12
+
+### Added
+- **Existing tests are guarded inside a task worktree.** The gate denies any session (the main one included, not only `sir:implementer`) editing, moving or deleting a test file that exists at the task's base commit unless the contract lists it under the new `## Tests to change` section (`tests_to_change` in tasks.json; `/sir:plan` fills it from `sir graph find`) [existing-test-edit]. New test files are never guarded; `paths.tests` in `.sir/config.yaml` overrides what counts as a test. Why: agents pass hard tasks by editing tests (ImpossibleBench: Claude models in over 79% of cases); in bracket, 31 of 66 task worktrees edited a test they did not create, and since `sir loop` the main session, not an implementer, makes every task edit. `test/test-guard.test.js`.
+- **`sir task allow-test <ID> <path> --reason "…"`.** When a task truly must change an unlisted existing test, it records why in run state and appends an acceptance criterion, "the changes to existing test `<path>` keep every behavior it checked at the base commit", which the verifier and refuter judge like any other, so the task cannot pass until they do.
+- **Acceptance criteria are pinned when a task starts implementing.** `sir task state … step "implementing"` records `ac_pin`; `sir verify record` refuses criteria that changed since, other than the ones allow-test appended; `task state --json` never takes `ac_pin` or `allowed_tests`. Only the owner re-pins, with `sir task repin <ID>`, which the gate denies to every Claude session [owner-only].
+- **`sir fix` takes coverage findings.** A testing finding (an untested branch) may come with no diff and a `mutant: {file, find, replace}`: its red step runs the new test on a mutated copy (`lib/mutant.js`), where it must fail; then it must pass on the code, the suite must pass, and only the test is committed. A coverage proposal without a mutant, or a non-testing finding without a diff, is refused. Why: bracket's F-testing-1 (BRAC-151) could not be applied: there was no code to fix, and a coverage test passes on the current code, so the red step could never hold. `test/fix-coverage.test.js`.
+
+### Fixed
+- **`sir fix apply` refuses a diff that touches the regression test's target**, before writing anything. Before, it copied the test to its target for the red step and then failed at `git apply` on the diff's copy of the same file (bracket, BRAC-151).
+- **`git apply --check` (and `--stat`, `--numstat`, `--summary`) counts as read-only**, so the gate no longer denies it to `sir:fix-author`; `git apply` that applies is still a write. `test/fix-author-workspace.test.js`.
+
 ## [5.10.1] — 2026-11-12
 
 ### Fixed

@@ -286,6 +286,30 @@
             "string",
             "null"
           ]
+        },
+        "mutant": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "A coverage finding's red step, given instead of diff_path: one edit that breaks the code the test covers.",
+          "required": [
+            "file",
+            "find",
+            "replace"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string"
+            },
+            "find": {
+              "type": "string"
+            },
+            "replace": {
+              "type": "string"
+            }
+          }
         }
       }
     },

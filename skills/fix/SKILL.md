@@ -23,7 +23,7 @@ For each finding: `sir fix prepare <profile> <run_id> <finding_id>` (gives `out_
 With `--here`, the fixes stack on one branch: if two findings touch the same lines, propose and apply them one at a time, so each patch is written against the commit before it.
 
 ## Step 3 — Review each proposal with the user (one at a time)
-Show the finding title, the diff (`cat` the diff file), and the test file. Ask: **apply / edit / skip / stop**.
+Show the finding title, the diff (`cat` the diff file; a coverage finding has none and shows its `mutant` instead), and the test file. Ask: **apply / edit / skip / stop**.
 - *edit*: take the user's change request back to the same fix-author (or edit the proposal files under `.sir/runs/fix/` yourself if trivial) and show again.
 
 ## Step 4 — Apply (deterministic)

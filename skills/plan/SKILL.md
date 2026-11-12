@@ -27,9 +27,9 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 ```json
 {"feature": "<slug>", "spec": "spec.md", "tasks": [
   {"id": "T-01", "title": "...", "goal": "...", "story_refs": ["US-1"], "covers": ["AC-1.1"],
-   "plan": "1. ...\n2. ...", "acceptance_criteria": ["..."], "depends_on": [], "complexity": "S"}]}
+   "plan": "1. ...\n2. ...", "acceptance_criteria": ["..."], "depends_on": [], "tests_to_change": [], "complexity": "S"}]}
 ```
-Rules: every spec AC appears in some task's `covers`; each task is verifiable on its own and small enough for one `/sir:do` (split L tasks); `depends_on` only points backwards.
+Rules: every spec AC appears in some task's `covers`; each task is verifiable on its own and small enough for one `/sir:do` (split L tasks); `depends_on` only points backwards. `tests_to_change` lists the existing test files (repo-relative) whose assertions the task must change because the behavior they check changes: find them with `sir graph find <symbol>` for each symbol the plan changes. Inside the task worktree the gate denies edits to every other existing test; new test files never need listing.
 Run `sir plan check <slug>` and fix every error (warnings: tighten or explain). Show the task list. Gate.
 
 **Phase 5 — Import & hand off.** `sir plan import <slug>` creates one contract per task in `work/tasks/` (dependency order, ids mapped, idempotent). Report the created ids, then offer — do not start —:
