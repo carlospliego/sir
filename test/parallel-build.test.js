@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { initRepo, cli, git, tmpdir } = require('./helpers');
+const { initRepo, cli, git, tmpdir, logReturns } = require('./helpers');
 
 const SPEC = `# Par — spec
 
@@ -125,7 +125,8 @@ test('selectBatch: the cap, dependencies, directory overlap, unknown files, and 
   assert.deepEqual(selectBatch(five, { parallel: 4 }).map((x) => x.id), ['a', 'b', 'c', 'd']);
   assert.deepEqual(selectBatch(five, { parallel: 1 }).map((x) => x.id), ['a']);
   assert.deepEqual(selectBatch([t('a', ['src/lib/']), t('b', ['src/lib/x.js']), t('c', ['src/libx.js'])], { parallel: 4 }).map((x) => x.id), ['a', 'c'], 'a directory overlaps the files under it, not a sibling with the same prefix');
-  assert.deepEqual(selectBatch([t('a', []), t('b', [])], { parallel: 4 }).map((x) => x.id), ['a', 'b'], 'no known files: integration catches a clash');
+  assert.deepEqual(selectBatch([t('a', []), t('b', [])], { parallel: 4 }).map((x) => x.id), ['a', 'b'], 'no known files yet: proposed, their surveys will say');
+  assert.deepEqual(selectBatch([t('a', []), t('b', [])], { parallel: 4, final: true }).map((x) => x.id), ['a'], 'after the surveys, still none: nothing says it is independent, so it runs alone');
   assert.deepEqual(selectBatch([t('a', ['x']), t('b', ['y'], ['a'])], { parallel: 4 }).map((x) => x.id), ['a'], 'a dependent waits');
   assert.deepEqual(selectBatch([t('a', ['x']), t('b', ['y'])], { parallel: 4, requeue: { b: 1 } }).map((x) => x.id), ['b'], 'a requeued task runs alone, first');
   assert.deepEqual(selectBatch([], { parallel: 4 }), []);
@@ -146,8 +147,13 @@ test('integrate: a commit that cannot fast-forward is cherry-picked, then the ch
   assert.equal(git(dir, 'log', '-1', '--format=%s'), `${b}: change`, 'the task message is kept');
   assert.equal(git(dir, 'rev-list', '--merges', '--count', 'HEAD'), '0', 'never a merge commit');
   assert.equal(fs.readFileSync(path.join(dir, 'src/a.js'), 'utf8'), 'exports.a = 10;\n');
+  assert.equal(r.json.reverify, true, 'a pick waits for its criteria to pass again on the build branch');
+  assert.ok(!status(dir).tasks.find((t) => t.id === b).integrated);
+  logReturns(dir, b, [{ index: 1, verdict: 'PASS', refuter: 'confirmed', method: 'verifier+refuter', evidence: 'cited' }]);
+  assert.equal(cli(dir, ['verify', 'record', b, '--from-log']).code, 0);
+  assert.equal(cli(dir, ['build', 'reverify', 'par', b]).code, 0);
   const s = status(dir);
-  assert.ok(s.tasks.find((t) => t.id === b).integrated, 'a cherry-picked task counts as integrated');
+  assert.ok(s.tasks.find((t) => t.id === b).integrated, 'then it counts as integrated');
   assert.deepEqual(readState(dir).integrated, [a, b]);
   assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.already, true, 'idempotent after a pick');
 });
@@ -291,10 +297,210 @@ test('/sir:do build mode has the batch steps; /sir:build hands it the batch', ()
   const batch = doSkill.slice(doSkill.indexOf('### A batch'));
   assert.ok(doSkill.includes('### A batch'), 'a batch section in build mode');
   for (const re of [/sir task claim/, /sir:surveyor[^\n]*one message/i, /git worktree add[^\n]*build-branch tip|tip of `build\/<slug>`/i, /sir:implementer[^\n]*one message/i,
-    /sir checks run all --task <ID> --cwd <worktree>/, /verifiers[^\n]*one message[^\n]*refuters|refuters[^\n]*one message/i, /repair_cap/, /sir task commit/, /sir build integrate/, /dependency order/i, /requeued/]) {
+    /sir checks run all --task <ID> --cwd <worktree>/, /verifiers[^\n]*one message[^\n]*refuters|refuters[^\n]*one message/i, /repair_cap/, /sir task commit/, /sir build integrate/, /dependency order/i, /requeued/,
+    /sir build batch-check <slug>/, /sir task release <ID>/, /reverify: true/, /cwd` = the main checkout/, /sir build reverify <slug> <ID>/]) {
     assert.match(batch, re, String(re));
   }
   const buildSkill = fs.readFileSync(path.join(root, 'skills/build/SKILL.md'), 'utf8');
   assert.match(buildSkill, /`batch`/);
+  assert.match(buildSkill, /`reverify`/);
   assert.doesNotMatch(buildSkill, /subagents not counted/);
+});
+
+// ------------------------------------------------------------------ re-verification after a pick
+
+// A cherry-picked task's criteria were verified in a worktree without its batch-mates' changes. Sequential tasks
+// are verified on top of the ones before them, so a pick is integrated only after its criteria pass again on the
+// build branch: the same floor as a sequential build.
+function pickedPair(opts = {}) {
+  const dir = setup({ parallel: 2, ...opts });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  taskCommit(dir, b, { 'src/b.js': 'exports.b = 20;\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).json.mode, 'fast-forward');
+  return { dir, a, b };
+}
+const recordFromLog = (dir, id, verdict) => {
+  logReturns(dir, id, [{ index: 1, verdict, refuter: verdict === 'PASS' ? 'confirmed' : null, method: 'verifier+refuter', evidence: 'cited' }]);
+  return cli(dir, ['verify', 'record', id, '--from-log']);
+};
+
+test('reverify: a cherry-picked task is not integrated until its criteria pass again on the build branch', () => {
+  const { dir, a, b } = pickedPair();
+  const prev = git(dir, 'rev-parse', 'HEAD');
+  const r = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.mode, 'cherry-pick');
+  assert.equal(r.json.reverify, true);
+  let s = status(dir);
+  assert.equal(s.next, 'do');
+  assert.equal(s.detail, b);
+  assert.deepEqual(ids(s), [b], 'nothing else runs while a pick waits for its criteria');
+  assert.equal(s.reverify.id, b);
+  assert.equal(s.reverify.cwd, fs.realpathSync(dir), 'verified in the main checkout, on the build branch');
+  assert.ok(!s.tasks.find((t) => t.id === b).integrated);
+  assert.deepEqual(readState(dir).integrated, [a]);
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true, 'integrating it again only says it waits');
+  assert.equal(git(dir, 'rev-list', '--count', `${prev}..HEAD`), '1', 'and does not pick it twice');
+  const early = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(early.code, 1);
+  assert.match(early.json.reason, /verif/i);
+  assert.equal(recordFromLog(dir, b, 'PASS').code, 0);
+  const ok = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(ok.code, 0, ok.stdout);
+  s = status(dir);
+  assert.ok(s.tasks.find((t) => t.id === b).integrated);
+  assert.deepEqual(readState(dir).integrated, [a, b]);
+  assert.equal(s.reverify, null);
+  const { parallelLines } = require('../lib/build');
+  assert.deepEqual(parallelLines(readState(dir)), [`- Cherry-picked, then every criterion verified again on the build branch: ${b}`], 'the PR body says so');
+  assert.deepEqual(parallelLines({ requeue: { X: 1, Y: 2 } }), ['- Requeued and run again alone: X, Y (×2)']);
+  assert.deepEqual(parallelLines({}), []);
+  assert.match(fs.readFileSync(path.join(__dirname, '../lib/ship.js'), 'utf8'), /build\.parallelLines\(b\)/);
+});
+
+test('reverify: verdicts recorded before the pick do not count', () => {
+  const { dir, b } = pickedPair();
+  assert.equal(recordFromLog(dir, b, 'PASS').code, 0, 'verified in its worktree, as every task is');
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.match(r.json.reason, /AC1/);
+});
+
+test('reverify: a criterion failing on the build branch restores the branch and requeues the task', () => {
+  const { dir, b } = pickedPair();
+  const prev = git(dir, 'rev-parse', 'HEAD');
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  assert.equal(recordFromLog(dir, b, 'FAIL').code, 3);
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.equal(r.json.requeued, true);
+  assert.match(r.json.reason, /AC1/);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), prev, 'the pick is undone');
+  const s = status(dir);
+  assert.equal(s.reverify, null);
+  assert.deepEqual(ids(s), [b], 'it runs again alone from the tip');
+});
+
+test('reverify: the branch moved under a waiting pick is refused, not trusted', () => {
+  const { dir, b } = pickedPair();
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  fs.writeFileSync(path.join(dir, 'src/x.js'), 'x\n');
+  git(dir, 'add', 'src/x.js');
+  git(dir, 'commit', '-q', '-m', 'someone else');
+  assert.equal(recordFromLog(dir, b, 'PASS').code, 0);
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.match(r.json.reason, /moved/);
+});
+
+// ------------------------------------------------------------------ safer selection
+
+test('selectBatch: a task with no known files runs alone; hot files and parallel-unsafe checks serialize', () => {
+  const { selectBatch } = require('../lib/build');
+  const t = (id, files, depends_on = []) => ({ id, files, depends_on, integrated: false });
+  const pick = (ts, o) => selectBatch(ts, { parallel: 4, final: true, ...o }).map((x) => x.id);
+  assert.deepEqual(pick([t('a', []), t('b', ['x'])]), ['a'], 'unknown files after the surveys: alone');
+  assert.deepEqual(pick([t('a', ['x']), t('b', []), t('c', ['y'])]), ['a', 'c'], 'and never joins a batch');
+  assert.deepEqual(pick([t('a', []), t('b', ['x'])], { final: false, hot: ['CHANGELOG.md'] }), ['a', 'b'], 'before the surveys an unknown task is only proposed');
+  assert.deepEqual(pick([t('a', ['x']), t('b', ['y'])], { hot: ['CHANGELOG.md'] }), ['a'], 'a file most task commits touch is shared by all');
+  assert.deepEqual(pick([t('a', ['x']), t('b', ['y'])], { unsafe: { check: 'test' } }), ['a'], 'checks that fail when run alongside others');
+  assert.deepEqual(selectBatch([t('a', []), t('b', [])], { parallel: 1 }).map((x) => x.id), ['a'], 'parallel 1 is unchanged');
+  const why = [];
+  selectBatch([t('a', ['x']), t('b', []), t('c', ['y'])], { parallel: 4, final: true, hot: ['CHANGELOG.md'] }, why);
+  assert.ok(why.some((w) => /CHANGELOG\.md/.test(w)) && why.some((w) => /b/.test(w)), why.join('; '));
+});
+
+test('hotFiles: files at least half of the recent tasks change (receipts, else commits), once there are enough', () => {
+  const { hotFiles } = require('../lib/build');
+  const work = require('../lib/work');
+  const dir = initRepo({ 'CHANGELOG.md': '' });
+  const ctx = work.context(dir);
+  const receipt = (i, files) => {
+    fs.mkdirSync(path.join(dir, '.sir/runs/receipts'), { recursive: true });
+    fs.writeFileSync(path.join(dir, `.sir/runs/receipts/DEMO-${String(i).padStart(3, '0')}.json`), JSON.stringify({ task_id: `DEMO-${String(i).padStart(3, '0')}`, files_changed: files }));
+  };
+  const commitTask = (i, files) => {
+    for (const f of files) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.appendFileSync(path.join(dir, f), `${i}\n`); }
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', `T-${i}`);
+    work.setRunState(ctx, `DEMO-${String(i).padStart(3, '0')}`, { step: 'done', commit: git(dir, 'rev-parse', 'HEAD') });
+  };
+  for (let i = 1; i <= 3; i++) receipt(i, ['CHANGELOG.md', { path: `src/f${i}.js` }]);
+  for (let i = 4; i <= 5; i++) commitTask(i, ['CHANGELOG.md', `src/f${i}.js`]);
+  assert.deepEqual(hotFiles(ctx, dir), [], 'too few finished tasks to tell');
+  receipt(6, ['src/f6.js']);
+  receipt(7, ['CHANGELOG.md', 'work/notes.md', '.sir/x.json', `${dir}/.claude/worktrees/demo-007/src/f7.js`]);
+  assert.deepEqual(hotFiles(ctx, dir), ['CHANGELOG.md'], 'never sir state');
+});
+
+test('batch-check: after the surveys, a task whose files now overlap waits for a later batch', () => {
+  const dir = setup({ parallel: 3 });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  assert.deepEqual(ids(status(dir)), [a, b]);
+  cli(dir, ['task', 'state', b, '--json', jsonFile({ files: ['src/b.js', 'src/a.js'] })]);
+  const r = cli(dir, ['build', 'batch-check', 'par', a, b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(r.json.keep, [a]);
+  assert.deepEqual(r.json.defer, [b]);
+  assert.ok(r.json.why.length);
+});
+
+test('parallel-stats: predicted against actual files, over the tasks with a commit', () => {
+  const dir = setup({ parallel: 2 });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  taskCommit(dir, b, { 'src/b.js': 'exports.b = 20;\n', 'src/a.js': 'exports.a = 30;\n' });
+  const s = cli(dir, ['build', 'parallel-stats']).json;
+  assert.equal(s.tasks, 2);
+  assert.equal(s.missed, 1, 'b changed src/a.js without predicting it');
+  assert.equal(s.pairs.predicted_disjoint, 1);
+  assert.equal(s.pairs.actually_overlapped, 1);
+});
+
+// ------------------------------------------------------------------ checks that fail alongside other runs
+
+test('checks: a failure while another checkout\'s checks ran, then a pass alone on the same tree, marks the checks parallel-unsafe', () => {
+  const dir = setup({ parallel: 2, checks: { test: `test ! -f ${path.join(tmpdir('par-mark-'), 'm')}` } });
+  const marker = JSON.parse(JSON.stringify(cli(dir, ['config', 'get', 'checks.test']).json.value)).replace(/^test ! -f /, '');
+  const active = path.join(dir, '.sir/runs/checks-active');
+  fs.mkdirSync(active, { recursive: true });
+  fs.writeFileSync(path.join(active, 'other.json'), JSON.stringify({ pid: process.pid, cwd: tmpdir('par-other-') }));
+  fs.writeFileSync(marker, '');
+  const failed = cli(dir, ['checks', 'run', 'test']);
+  assert.notEqual(failed.code, 0);
+  assert.match(JSON.stringify(failed.json), /another/i, 'the failure says another checks run was active');
+  fs.rmSync(path.join(active, 'other.json'));
+  fs.rmSync(marker);
+  assert.equal(cli(dir, ['checks', 'run', 'test']).code, 0);
+  const s = status(dir);
+  assert.equal(s.parallel_width, 1);
+  assert.match(s.parallel_why.join(' '), /test/);
+  assert.equal(cli(dir, ['build', 'parallel-reset']).code, 0);
+  assert.equal(status(dir).parallel_width, 2);
+});
+
+test('checks: a failure alone, or a later pass on a changed tree, marks nothing', () => {
+  const dir = setup({ parallel: 2, checks: { test: 'test ! -f src/bad.js' } });
+  fs.writeFileSync(path.join(dir, 'src/bad.js'), '');
+  assert.notEqual(cli(dir, ['checks', 'run', 'test']).code, 0, 'alone');
+  fs.rmSync(path.join(dir, 'src/bad.js'));
+  assert.equal(cli(dir, ['checks', 'run', 'test']).code, 0);
+  const active = path.join(dir, '.sir/runs/checks-active');
+  fs.mkdirSync(active, { recursive: true });
+  fs.writeFileSync(path.join(active, 'other.json'), JSON.stringify({ pid: process.pid, cwd: tmpdir('par-other-') }));
+  fs.writeFileSync(path.join(dir, 'src/bad.js'), '');
+  assert.notEqual(cli(dir, ['checks', 'run', 'test']).code, 0, 'alongside');
+  fs.rmSync(path.join(active, 'other.json'));
+  fs.rmSync(path.join(dir, 'src/bad.js'));
+  assert.equal(cli(dir, ['checks', 'run', 'test']).code, 0, 'passes on a different tree: the fix, not the neighbour');
+  assert.equal(status(dir).parallel_width, 2);
+});
+
+test('batch: survey files recorded as the surveyor returns them ({path, lines, why}) count as the task\'s files', () => {
+  const dir = setup({ parallel: 3 });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  cli(dir, ['task', 'state', b, '--json', jsonFile({ files: [{ path: 'src/b.js', lines: '1-2', why: 'x' }, { path: 'src/a.js', lines: '1', why: 'y' }] })]);
+  assert.deepEqual(ids(status(dir)), [a], 'b now shares src/a.js with a');
 });

@@ -51,8 +51,22 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     return r.ok === false ? 1 : 0; // exceeded is reported, not an error
   });
 
-  cmd('build integrate', 'Put a committed task on the build branch: build integrate <slug> <ID> (main checkout on build/<slug>; the task run state has a commit from sir task commit; idempotent). Fast-forwards when it can, otherwise cherry-picks and runs the checks there (mode); a conflict or failing checks restore the branch and requeue the task (requeued: true, exit 1) to run again alone; a second failure stops the build', (args, flags) => {
+  cmd('build integrate', 'Put a committed task on the build branch: build integrate <slug> <ID> (main checkout on build/<slug>; the task run state has a commit from sir task commit; idempotent). Fast-forwards when it can, otherwise cherry-picks and runs the checks there (mode); a conflict or failing checks restore the branch and requeue the task (requeued: true, exit 1) to run again alone; a second failure stops the build. A clean pick returns reverify: true: the task is integrated only after sir build reverify, and nothing else integrates meanwhile', (args, flags) => {
     if (!args[0] || !args[1]) return usage('build integrate <slug> <ID>');
     return done(build.integrate(cwdOf(flags), args[0], args[1]));
   });
+
+  cmd('build reverify', 'Integrate a cherry-picked task once its criteria pass again on the build branch: build reverify <slug> <ID> (every agent-judged AC needs a verifier return logged after the pick and recorded with sir verify record --from-log, verified with cwd = the main checkout; enumerate gates run here). All PASS → integrated; a non-PASS undoes the pick and requeues the task (requeued: true, exit 1); not yet verified, or the branch moved since the pick → refused', (args, flags) => {
+    if (!args[0] || !args[1]) return usage('build reverify <slug> <ID>');
+    return done(build.reverify(cwdOf(flags), args[0], args[1]));
+  });
+
+  cmd('build batch-check', 'After a batch\'s surveys: build batch-check <slug> <ID…> (batch order) → {keep[], defer[], why[]}: the tasks that still run together now that their survey files are known (no shared files, no hot files, none without known files); release the claims of the deferred ones', (args, flags) => {
+    if (args.length < 2) return usage('build batch-check <slug> <ID…>');
+    return done(build.batchCheck(cwdOf(flags), args[0], args.slice(1)));
+  });
+
+  cmd('build parallel-stats', 'How well task file predictions hold (read-only): build parallel-stats → {tasks, no_prediction, missed, miss_rate, pairs: {predicted_disjoint, actually_overlapped, rate}, hot[], unsafe} over every task with a commit (predicted: contract Inputs plus survey files; actual: the commit)', (args, flags) => done(build.parallelStats(cwdOf(flags))));
+
+  cmd('build parallel-reset', 'Clear the parallel-unsafe mark (a check failed beside another checkout\'s checks and passed alone on the same tree): build parallel-reset, once the checks no longer share state between checkouts', (args, flags) => done(build.parallelReset(cwdOf(flags))));
 };

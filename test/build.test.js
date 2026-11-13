@@ -415,7 +415,8 @@ test('build integrate: a task commit that no longer fast-forwards is cherry-pick
   assert.equal(r.code, 0, r.stdout);
   assert.equal(r.json.mode, 'cherry-pick');
   assert.equal(git(dir, 'rev-parse', 'HEAD~1'), head, 'one commit on top of the moved branch, never a merge');
-  assert.deepEqual(readState(dir).integrated, ['DEMO-001']);
+  assert.equal(r.json.reverify, true, 'verified on another tree: it waits for its criteria to pass again here');
+  assert.deepEqual(readState(dir).integrated, []);
 });
 
 // ------------------------------------------------------------------ config

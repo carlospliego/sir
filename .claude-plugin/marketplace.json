@@ -9,7 +9,7 @@
       "name": "sir",
       "source": "./",
       "description": "Stack-agnostic software-development harness: task contracts, independent verification, policy gate, review engine, and gated shipping.",
-      "version": "5.11.1"
+      "version": "5.12.0"
     }
   ]
 }
