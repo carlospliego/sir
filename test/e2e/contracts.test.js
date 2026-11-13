@@ -139,7 +139,7 @@ test("contract: /sir:build's allowed-tools cover every command its stages run in
 
 test('contract: every sir build command and sir task commit is named by a skill (and the CLI-reference contract checks them)', () => {
   const cmds = [...cliCommands()].filter((c) => c.startsWith('build '));
-  assert.deepEqual(cmds.sort(), ['build assume', 'build budget', 'build integrate', 'build mark', 'build resume', 'build start', 'build status', 'build stop']);
+  assert.deepEqual(cmds.sort(), ['build assume', 'build batch-check', 'build budget', 'build integrate', 'build mark', 'build parallel-reset', 'build parallel-stats', 'build resume', 'build reverify', 'build start', 'build status', 'build stop']);
   const text = [...walk('skills', '.md')].map((f) => codeSpans(read(f)).join('\n')).join('\n');
   for (const c of [...cmds, 'task commit']) assert.match(text, new RegExp(`(^|[\\s("])sir ${c}\\b`, 'm'), `no skill runs sir ${c}`);
   assert.ok(cliCommands().has('task commit'));

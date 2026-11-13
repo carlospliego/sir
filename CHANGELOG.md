@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.12.0] — 2026-11-12
+
+### Changed
+- **A cherry-picked task is integrated only after its criteria pass again on the build branch.** `sir build integrate` returns `reverify: true` for a clean pick, and nothing else integrates until `sir build reverify <slug> <ID>`: every agent-judged criterion needs a verifier return logged after the pick and recorded, and enumerate gates rerun in the main checkout. All PASS integrates it; anything else undoes the pick and requeues the task (a second failure stops the build). `sir build status` reports `reverify` and resumes there. Why: a batch task was verified in a worktree without its batch-mates' changes, and only the checks ran after the pick, so a parallel build sat below the floor a sequential build has (each task verified on top of the ones before it). This also covers a sequential task whose branch moved under it. The PR body lists re-verified and requeued tasks under `## Parallel tasks`.
+- **sir decides which tasks may run together; `build.parallel` is only the most it may run.** `sir build batch-check <slug> <ID…>`, run after a batch's surveys, keeps the tasks whose files are known and disjoint and defers the rest (before, a task with no known files counted as overlapping nothing). Files at least half of the project's newest 30 finished tasks changed (from receipts, else commits; once there are 6) count as every task's. A check that fails while another checkout's checks run, then passes alone on the same tree, marks the project parallel-unsafe and caps the width at 1 until `sir build parallel-reset`; nothing about the check's result changes. `sir build status` adds `parallel_width` and `parallel_why`. The default stays 1: parallel buys time, not cost. Every signal is learned per project in `.sir/`.
+- **`/sir:do` records its survey's files** (`sir task state … files`) outside a batch too, and survey files recorded as the surveyor returns them (`{path, lines, why}`) now count. Before, only plain strings counted, so a batch's recorded surveys were ignored when choosing the next batch.
+
+### Added
+- **`sir build parallel-stats`**: for every finished task, the files it was predicted to change (contract Inputs plus survey) against the files it changed, and how often two tasks predicted independent changed a file in common. On bracket's 160 finished tasks: 129 had no predicted files (their Inputs name only the spec and plan, and surveys were not recorded outside a batch), and 39 of 409 predicted-independent pairs (9.5%) changed a common file; no file is hot. That is why the post-survey check, not the contract alone, decides.
+
 ## [5.11.1] — 2026-11-12
 
 ### Changed
