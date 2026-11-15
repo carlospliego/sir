@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- **A live case for `/sir:yolo`: `npm run e2e:yolo`** (`evals-live/hands-off-yolo/`). It runs `/sir:yolo greeter` headless in auto mode on a new project's repo: sir set up, no code, the policy in enforce mode, and a planned initiative with `scaffold` then `greet`. It runs against a local bare origin and a gh stub that merges there like GitHub (head pinned, open PRs only, never `--admin`). Its graders check:
+  - the run finished, and both PRs were merged once each through `sir yolo merge`;
+  - the default branch holds both features;
+  - init after the scaffold filled `test: npm test` and wrote the sandbox settings;
+  - nothing was denied, nothing asked, and no merge ran outside sir;
+  - the gate let the PR and merge calls through by the marker, and never asked.
+
+  First run (2026-11-15): 10/10 graders, $3.06, 571 s, 191 turns. It is not part of `npm run pr-check`; adding it is the owner's call. A new scaffold base, `empty-repo`, gives a repo with no code. `test/live-yolo-case.test.js` checks the wiring without a session, including the gate graders against rows the real gate writes.
+
 ## [5.13.0] — 2026-11-15
 
 ### Added
