@@ -1,6 +1,6 @@
 # Threat model
 
-What sir protects you from, what it does not, and what you have to provide, especially for a hands-off `/sir:build`, which runs with nobody watching.
+What sir protects you from, what it does not, and what you have to provide, especially for a hands-off `/sir:build`, which runs with nobody watching, and `/sir:yolo`, which also merges.
 
 sir's policy gate is a `PreToolUse` hook that judges each tool call before it runs. That is useful, and it is not a boundary. A check on each call can only judge the call it sees. It cannot see what a test script does once it runs, where data goes once a command can reach the network, or what a document the agent just read told it to do. Anthropic's guidance on containing Claude says the same: enforce boundaries in the environment, keep credentials out of it, and don't rely on approving actions one at a time (users approved about 93% of prompts). Thoughtworks Radar Vol 35 puts agent sandboxing at Adopt and lists it as a precondition for unattended builds. The gate is the second layer. The environment is the first.
 
@@ -11,7 +11,8 @@ sir's policy gate is a `PreToolUse` hook that judges each tool call before it ru
 - **Pushes outside a ship.** `git push` goes through without a prompt only for the branch `/sir:ship` is shipping, in that session.
 - **A broken gate.** If the gate errors, every tool except the read-only ones is denied. If the hook input can't be read, every call is denied (fail closed).
 - **A build without its guardrails.** `sir build start` refuses when sir's hooks aren't running in the session (no `session_start` trace), and when Claude Code is older than 2.1.319. That release fixed a sandbox escape when creating a worktree, and every task runs in one.
-- **Work nobody checked.** Independent agents verify every acceptance criterion, and the review's findings are validated. sir never merges a PR.
+- **Work nobody checked.** Independent agents verify every acceptance criterion, and the review's findings are validated. sir merges a PR only under `/sir:yolo` (below), never otherwise.
+- **A merge nobody asked for.** Outside a `/sir:yolo` run, a merge through sir (`sir yolo merge`) and `gh pr merge` are outward actions: asked in `enforce` mode, logged in `warn`. `sir yolo start` starts a run only when the session's transcript shows a person typed `/sir:yolo <initiative>` (a main-thread user turn, not a tool result or a subagent's). The skill can't be invoked by the model. The gate denies writes to the run's marker and state by Claude's file tools and the shell.
 
 ## What sir does not stop
 - **Prompt injection.** A README, an issue, a dependency's docs or a web page can tell the agent to do something. The gate judges only the resulting tool call. An injected instruction that leads to a call the gate allows (a read, a local edit, a commit on the task branch, a line in a PR body) goes through.
@@ -25,10 +26,10 @@ sir's policy gate is a `PreToolUse` hook that judges each tool call before it ru
 ## What you provide
 1. **The OS sandbox.** Claude Code's sandbox confines Bash writes to the project and temp directories and limits the network to an allow list. `sir policy suggest-settings --write` (or `/sandbox`) turns it on in `.claude/settings.json`, allowing your git host and your stack's package registries. `sir build start` warns when it is off.
 2. **Few credentials.** Don't keep production keys or broad cloud credentials in the environment of a session that builds code. Give `gh` a token scoped to the repository.
-3. **Branch protection on the forge.** Require a review before merge on the default branch. sir never merges, and protection makes sure nothing else does either.
+3. **Branch protection on the forge.** Require a review before merge on the default branch. sir merges only under `/sir:yolo`, which never uses admin rights, so this protection also stops every `/sir:yolo` run at its first merge. Choose per repo.
 4. **Claude Code 2.1.319 or later.**
 5. **`enforce` mode** once the decision log shows only the asks you expect.
-6. **A review of every PR before you merge it.** Start with the Assumptions section.
+6. **A review of every PR before you merge it.** Start with the Assumptions section. Under `/sir:yolo`, review the merged PRs afterwards instead.
 7. **Trusted plugins only.** Read what a skill does before you install it.
 
 ## For a hands-off /sir:build
@@ -38,3 +39,11 @@ Before you start one:
 - Consider `"permissions": {"denyInsteadOfPrompting": true}` in the project's settings (Claude Code 2.1.319+): a call that would wait on a permission prompt nobody will answer is denied, and the run goes on. That is a fail-closed layer under sir's gate.
 - The policy is in `enforce` mode, or you accept that outward actions are only logged.
 - Branch protection is on, and you will read the PR before merging.
+
+## For an unattended /sir:yolo
+Everything above for `/sir:build` applies to each feature, and more is at stake: nobody reads a PR before it lands on your default branch.
+- **What makes it safe to merge.** `sir yolo merge` merges only the PR of the build the run is on. Before merging it checks, from disk and GitHub, that the build says done (CI was green), the PR is open, from `build/<feature>` into the default branch, its head is the local build branch, and a fresh poll is green. It merges with that head pinned (GitHub refuses the merge if the branch moved) and never with admin rights. Every check that produces a verdict in a build (the verifier, the refuter, review, the repair cap) runs as it does in `/sir:build`.
+- **What the marker allows.** `.sir/runs/yolo-marker.json` exempts exactly two calls from the gate's ask: `sir ship pr` for the run's current build branch, and `sir yolo merge`. It holds only for the main session that started the run, never a subagent, and only until it expires (12 hours, renewed when the run starts or resumes, after each merge and after init). Stopping or finishing the run clears it. `gh pr merge` and every other outward action are judged as usual.
+- **What it cannot see.** The marker and run state are files. The gate denies writing them with Claude's file tools and the shell, but a program that writes them itself is code that runs (above), outside what the gate can judge. Use the sandbox, and keep `gh`'s token scoped to the repository.
+- **Settings it changes.** After the scaffold merges it writes the native permission baseline and the OS sandbox into `.claude/settings.json` and commits it in the next PR. Later builds then run sandboxed, with network limited to your git host and package registries.
+- **Assumptions land unread.** Every question it answered itself is in that feature's `assumptions.md` and PR. Read them after the run.

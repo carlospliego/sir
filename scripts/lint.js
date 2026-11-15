@@ -66,7 +66,7 @@ function parseFrontmatter(file) {
 // must list both in allowed-tools, so its writes do not wait on the session's permission mode. A skill that writes only through
 // the sir CLI must not list Edit; it lists Write exactly when it passes CLI input as files (its text, or a shared
 // procedure it links other than conventions.md, says so). A new skill has to be added to one of the two sets.
-const WRITES_WITH_TOOLS = new Set(['build', 'do', 'init', 'plan', 'retro', 'ship', 'spec']);
+const WRITES_WITH_TOOLS = new Set(['build', 'do', 'init', 'plan', 'retro', 'ship', 'spec', 'yolo']);
 const WRITES_WITH_CLI = new Set(['fix', 'metrics', 'review', 'task', 'verify']);
 
 function allowedTools(data) {

@@ -212,7 +212,8 @@
         },
         "unless": {
           "enum": [
-            "ship-session"
+            "ship-session",
+            "yolo-session"
           ],
           "description": "Named condition under which this rule does not apply."
         }

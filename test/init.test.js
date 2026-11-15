@@ -57,3 +57,20 @@ test('init rejects an invalid prefix', () => {
   assert.equal(r.code, 1);
   assert.match(r.json.error, /prefix/);
 });
+
+// PDLC Step 3: after a scaffold merges, re-running init picks up the checks it added. A check left
+// unset (null) is a gap to fill; a check the user set is kept.
+test('init re-run fills checks that were unset when a scaffold adds them', () => {
+  const dir = mkRepo({ 'README.md': '# empty\n' });
+  cli(dir, ['init', 'apply', '--json', '{"prefix":"DEMO"}']);
+  const cfgPath = path.join(dir, '.sir/config.yaml');
+  assert.equal(yaml.parse(fs.readFileSync(cfgPath, 'utf8')).checks.test, null);
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ version: '0.1.0', scripts: { test: 'node --test', lint: 'eslint .' } }));
+  const r = cli(dir, ['init', 'apply', '--json', '{}']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.ok(r.json.updated.includes('.sir/config.yaml'), r.stdout);
+  const cfg = yaml.parse(fs.readFileSync(cfgPath, 'utf8'));
+  assert.equal(cfg.checks.test, 'npm test');
+  assert.equal(cfg.checks.lint, 'npm run lint');
+  assert.equal(cfg.project.prefix, 'DEMO', 'existing values kept');
+});

@@ -45,8 +45,11 @@ Run `sir init verify` and print each result as ✓/✗. If anything is ✗, repo
 ## Step 6 — Hand off
 Report: files created / updated / kept (from Step 3), the policy mode (`warn`: destructive and protected actions are blocked, everything else is logged; switch to `enforce` in `.sir/policy.yaml` once the decision log looks right — `sir policy log --decision ask`), and next steps: `/sir:task add` for a single change, `/sir:plan feature <slug>` for something bigger.
 
+## Under /sir:yolo
+After an initiative's `scaffold` feature merges, [/sir:yolo](../yolo/SKILL.md) runs `sir yolo init` instead of this skill. On the next feature's build branch it does Step 3 with what `sir init detect` finds (a check left unset is filled), Step 4, and Step 5's two recommended extras: model routing when the config has no `models` key, and `sir policy suggest-settings --write`. It skips the statusline and stack packs, which the run's report lists. Then it commits those files on that branch, never on the default branch.
+
 ## Guardrails
-- **Never apply without the person's yes** (Step 2), even when another skill invoked this one.
+- **Never apply without the person's yes** (Step 2), even when another skill invoked this one. The only exception is `sir yolo init`, which runs without this skill (below): a person typing /sir:yolo is that yes.
 - **Never overwrite** an existing CLAUDE.md, config, policy, or todo file.
 - **Never write `.claude/settings*.json` without showing the diff and getting a yes.**
 - **Do not commit** the scaffold; tell the user it is ready to commit (or to ship with their first task).

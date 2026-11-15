@@ -95,7 +95,9 @@ test('Q7 anything irreversible waits for a person', () => {
     assert.equal(policy.evaluate({ toolName: 'Bash', toolInput: { command: c }, cwd: dir }).decision, 'deny', c);
   }
   assert.equal(policy.evaluate({ toolName: 'Read', toolInput: { file_path: '.env' }, cwd: dir }).decision, 'deny');
-  for (const s of ['ship', 'fix']) assert.equal(fm.split(read(`skills/${s}/SKILL.md`)).data['disable-model-invocation'], true, `${s} runs only when a person invokes it`);
+  // The one unattended merge: /sir:yolo, which only a person can invoke; outside its run a merge through sir asks.
+  assert.equal(policy.evaluate({ toolName: 'Bash', toolInput: { command: 'node /p/bin/sir.js yolo merge game' }, cwd: dir }).class, 'outward');
+  for (const s of ['ship', 'fix', 'yolo']) assert.equal(fm.split(read(`skills/${s}/SKILL.md`)).data['disable-model-invocation'], true, `${s} runs only when a person invokes it`);
   // init never applies without the person's yes.
   assert.match(read('skills/init/SKILL.md'), /Never apply without the person's yes/);
 });

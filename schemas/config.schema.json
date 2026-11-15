@@ -50,7 +50,10 @@
         "tests": {
           "type": "array",
           "description": "Globs (repo-relative) that name test files. Inside a task worktree, a test at the task's base commit that the contract does not list under \"## Tests to change\" may not be edited, moved or deleted (lib/test-guard.js). Default: the common layouts in lib/test-guard.js DEFAULT_TEST_GLOBS.",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         }
       }
     },
@@ -271,6 +274,20 @@
             "high",
             "xhigh",
             "max"
+          ]
+        }
+      }
+    },
+    "yolo": {
+      "type": "object",
+      "description": "/sir:yolo settings. merge_method: how sir yolo merge merges each green PR (merge keeps the build branch's commits; squash or rebase follow the repo's convention). sir yolo merge never uses admin rights, so branch protection that requires a review stops the run.",
+      "additionalProperties": false,
+      "properties": {
+        "merge_method": {
+          "enum": [
+            "merge",
+            "squash",
+            "rebase"
           ]
         }
       }

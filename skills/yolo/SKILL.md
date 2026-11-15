@@ -1,0 +1,65 @@
+---
+name: yolo
+description: Unattended, a whole initiative from its briefs to merged code. Takes an initiative /sir:plan initiative already wrote, then builds every roadmap feature in phase order with /sir:build from its brief, answers every question with its own recommendation (recorded as an assumption), merges each green PR, fast-forwards the default branch and starts the next. After the scaffold feature merges it re-runs init with the checks it detects, plus init's recommended extras. Asks nothing after it starts. Stops the initiative on any build stop or a merge GitHub refuses; typing /sir:yolo <initiative> again resumes it. Runs only when a person types it.
+argument-hint: "<initiative>"
+disable-model-invocation: true
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git show*), Bash(git ls-files*), Bash(git fetch*), Bash(git pull --ff-only*), Bash(git worktree*), Bash(git rev-parse*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
+---
+
+# /sir:yolo — initiative → merged features, unattended
+
+A conductor over [/sir:build](../build/SKILL.md). `sir yolo status <initiative>` says what comes next, from files sir already writes. You do that step, then ask again, until it says `done` or `stopped`. Typing `/sir:yolo` is the one approval: from here on **never ask the user anything**, and nobody is watching.
+
+Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js"`.
+
+## Step 0 — Start or resume
+- The argument (its first word) is the initiative: the `<slug>` of `work/initiatives/<slug>/`, written by `/sir:plan initiative`. It is required. Without it, say `usage: /sir:yolo <initiative>` and stop.
+- `sir yolo start <initiative> --session ${CLAUDE_SESSION_ID}`. It queues every roadmap feature in phase order with its brief. It refuses when:
+  - the initiative or a brief is missing;
+  - sir's hooks are not running in this session;
+  - this session's transcript has no `/sir:yolo <initiative>` a person typed;
+  - another run is active;
+  - gh is not authenticated;
+  - the main checkout is on a branch that is neither the default branch nor one of this initiative's build branches.
+
+  On a refusal (`ok: false`), report its `reason` and stop.
+- Report `steps` and `warnings` once, then the queue as one line (`<slug> · <slug> · …`). A resumed run's `steps` say which stop it cleared.
+
+## Step 1 — The loop
+Run `sir yolo status <initiative>`, act on `next`, then run status again. Repeat until `next` is `done` or `stopped`.
+- `build`: build feature `slug` with [/sir:build](../build/SKILL.md). Read its SKILL.md the first time this comes up, and follow its Steps 0 to 2 with the stage skills in build mode, as written. The argument is `brief` when `started` is false, and `slug` when it is true (a resume). `sir build status` reports `yolo: <initiative>` for these builds. Under it, plan's build mode has no question round, and `/sir:ship` opens the PR without a prompt. When the build loop ends (`done` or `stopped`), give its Step 3 report in one line (PR, tasks, assumptions, budget), then return here.
+- `init`: the `scaffold` feature merged. Write the commit message with the Write tool to `.sir/runs/input/yolo-init.txt`: `Re-run init after scaffold`, a blank line, then the session's commit attribution lines if your environment specifies any. Then run `sir yolo init <initiative> --session ${CLAUDE_SESSION_ID} --message-file .sir/runs/input/yolo-init.txt`. It starts the next feature's build and re-runs init on that branch with the checks it detects. It applies init's recommended extras: model routing when the config has none, and the native permission baseline with the OS sandbox in `.claude/settings.json`. Then it verifies and commits those files there. Report `checks` and `extras` in one line. `skipped_extras` (statusline, stack packs) go in the final report.
+- `merge`: the build's PR is green. Run `sir yolo merge <initiative> --session ${CLAUDE_SESSION_ID}`. It checks the PR again, merges it, and puts the main checkout on the default branch at the merge. Report `PR #<pr> merged` in one line. A refusal (`ok: false`) has already stopped the run: the next status says `stopped`.
+- `stopped`: go to Step 2.
+- `done`: go to Step 2.
+
+If a step ends and status names the same `next` and `detail` as before it, stop: `sir yolo stop <initiative> --reason "no progress at <next>: <detail>"`.
+
+## Stop conditions
+The run stops for the reasons below; resolving one is a person's call.
+- A build that stops, for any of `/sir:build`'s stop conditions (its budget included). sir yolo status then reports `stopped`: later features usually depend on earlier ones, so the initiative stops with it.
+- A merge `sir yolo merge` refuses: a PR that is not green, not open, behind or conflicting, has a head that is not the local build branch, or that GitHub refuses (branch protection that requires a review). sir never merges with admin rights.
+- An init that fails to apply, verify or commit.
+- A policy deny it cannot route around: `sir yolo stop <initiative> --reason "<the deny>"`. Never retry a denied call in another form.
+
+Typing `/sir:yolo <initiative>` again clears the stop, resumes a stopped build, and goes on from where it stopped.
+
+## Step 2 — Report
+From the last `sir yolo status`:
+```
+/sir:yolo <initiative> — done | stopped: <detail>
+Merged: <merged>/<total>   <slug> #<pr> · …
+Now: <slug> <state> | none
+Init after scaffold: <checks> · extras: <extras> | skipped: <reason> | not reached
+Not applied: <skipped_extras, when init ran>
+Assumptions: <per merged build: count, from its PR> — read them in each PR
+```
+On a stop, say what to do about it, and that `/sir:yolo <initiative>` resumes. Never report `done` unless `sir yolo status` said `done`.
+
+## Guardrails
+- **Only `sir yolo merge` merges.** Never merge with gh or the GitHub API yourself, never with admin rights, never a PR the status did not name.
+- **Never ask.** A question with a recommendation takes it and is recorded (`sir build assume`). A `/sir:do` question with no recommendation stops the build, as in `/sir:build`.
+- **Every `/sir:build` guardrail holds** in every build: never commit or push yourself, never skip verification, a red→green proof or `sir ship verify`, never shorten a stage.
+- **Never edit `.sir/runs/yolo/`, `.sir/runs/yolo-marker.json` or `.sir/runs/build/`** by hand: the gate denies it. State changes go through `sir yolo …` and `sir build …`.
+- **Never switch branches yourself**: `sir build start` and `sir yolo merge` move the main checkout.
+- **Follow the [shared conventions](../_shared/conventions.md) exactly**: JSON input written with the Write tool, one simple command per Bash call, the CLI called by its full path, no heredocs or `sed -i` edits.

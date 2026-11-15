@@ -35,6 +35,7 @@ Or for one session from a checkout: `claude --plugin-dir /path/to/sir`. Then, in
 | Fix | `/sir:fix` | Validated findings → fix-author proposal → regression test proven red→green → commit on a fix branch → PR on approval. |
 | Ship | `/sir:ship` | Ship branch (never the default), merge task worktrees, archive tasks, changelog + version, approved commit, from-disk verify, push, PR with evidence, shipped predicates. |
 | Build | `/sir:build <brief>` | Hands-off, from a brief to a green PR: one question round, then plan → do (each task committed onto `build/<slug>`; with `build.parallel` above 1, independent tasks run together, each built by a `sir:implementer` in its own worktree) → review → fix → ship. Assumptions it made are listed in the PR. Optional budget, subagents included. |
+| Initiative | `/sir:yolo <initiative>` | Unattended, a whole planned initiative: `/sir:build` for every roadmap feature in order with no question round (its own recommendations, recorded as assumptions), each green PR merged by `sir yolo merge` after it re-checks the PR, init re-run after the scaffold. Starts only from a `/sir:yolo` a person typed; stops the initiative on any build stop. |
 | Measure | `/sir:metrics` | Paired speed/quality KPIs (first-pass verification, repairs, cycle time, cost per accepted change, review precision, repeat incidents, policy friction) computed from sir's own records. |
 | Improve | `/sir:retro` | Mine policy decisions, traces, verification history and reviews → one approved fix per recurring failure (test, rule, lesson, description). |
 
@@ -57,6 +58,8 @@ flowchart LR
     DO --> SHIP["/sir:ship<br/>ship branch, merge worktrees, changelog, PR"]
     U --> BUILD["/sir:build brief<br/>hands-off: plan → do → review → fix → ship"]
     BUILD -.->|build mode| PLAN & DO & REVIEW & FIX & SHIP
+    U --> YOLO["/sir:yolo initiative<br/>every brief: build → merge, unattended"]
+    YOLO -.->|each feature| BUILD
     FIX --> GH[(GitHub PR)]
     SHIP --> GH
     STATE[(".sir/runs/<br/>traces, receipts, verdicts,<br/>review ledgers, policy log")] --> METRICS["/sir:metrics<br/>paired speed/quality KPIs"]
