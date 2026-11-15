@@ -237,7 +237,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const ctx = ctxOf(flags);
     const patch = readInput(flags);
     if (!patch) { out(work.getRunState(ctx, args[0])); return 0; }
-    for (const k of ['ac_pin', 'allowed_tests']) if (Object.prototype.hasOwnProperty.call(patch, k)) throw new Error(`task state does not take ${k}: it is set by task state step "implementing", task allow-test and (the owner) task repin`);
+    for (const k of ['ac_pin', 'allowed_tests', 'ac_amendments']) if (Object.prototype.hasOwnProperty.call(patch, k)) throw new Error(`task state does not take ${k}: it is set by task state step "implementing", task allow-test, task amend (under /sir:yolo) and (the owner) task repin`);
     const prev = work.getRunState(ctx, args[0]) || {};
     if (patch.step === 'implementing' && !prev.ac_pin) {
       const t = work.load(ctx, args[0]);
@@ -273,7 +273,40 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     return 0;
   });
 
-  cmd('task repin', "Owner only (the gate denies it to every Claude session): re-pin a task's acceptance criteria to the contract as it is now, after the owner changed them on purpose: task repin <ID> (each allow-test allowance takes the criterion that names its test as it reads now; refused when no criterion, or more than one, names an allowed test)", (args, flags) => {
+  cmd('task amend', 'Under /sir:yolo only: correct one pinned acceptance criterion the session found wrong, instead of stopping for the owner: task amend <ID> --session <id> --json <file> {index, text, reason} (rewrites the criterion in the contract and the pin, records the amendment in run state and as a build assumption the PR lists; refused for a criterion a verifier or refuter judged, an allow-test criterion, or past 2 per task)', (args, flags) => {
+    const ctx = ctxOf(flags);
+    const id = args[0];
+    const inp = readInput(flags) || {};
+    if (!id || !flags.session) throw new Error('usage: task amend <ID> --session <id> --json <file> {index, text, reason}');
+    const reason = String(inp.reason || '').replace(/\s+/g, ' ').trim();
+    if (!reason) throw new Error('reason is required: say what the criterion gets wrong, citing the spec, plan or code');
+    const run = require('../../lib/yolo').activeFor(ctx.root, String(flags.session));
+    if (!run || !run.slug) throw new Error(`no /sir:yolo run is active for this session: outside /sir:yolo a criterion is the owner's; stop and ask them to edit the contract and run sir task repin ${id}`);
+    const t = work.load(ctx, id);
+    if (!t.parsed) throw new Error(`no contract for ${id}`);
+    const st = work.getRunState(ctx, id) || {};
+    const index = Number(inp.index);
+    const judged = new Set(require('../../lib/verdicts').read(ctx.runs, id).map((r) => r.ac_index));
+    for (const r of require('../../lib/verify').readAcs(ctx, id).runs || []) for (const x of r.results || []) judged.add(x.index);
+    const issue = guard.amendIssue({ id, index, text: inp.text, state: st, judged: [...judged] });
+    if (issue) throw new Error(issue);
+    const text = String(inp.text).replace(/\s+/g, ' ').trim();
+    const crit = task.criterionIssue(text);
+    if (crit && crit.level === 'error') throw new Error(`the new AC${index} is ${crit.message}`);
+    const from = st.ac_pin.texts[index - 1];
+    const cur = t.parsed.acceptance_criteria[index - 1];
+    if (!cur || cur.text !== from) throw new Error(`AC${index} in the contract no longer matches the pin; restore it before amending`);
+    fs.writeFileSync(t.file, task.replaceAc(fs.readFileSync(t.file, 'utf8'), index, text));
+    const at = new Date().toISOString();
+    const texts = st.ac_pin.texts.map((x, i) => (i === index - 1 ? text : x));
+    const amendments = [...(st.ac_amendments || []), { index, from, to: text, reason, at, initiative: run.initiative }];
+    work.setRunState(ctx, id, { ac_pin: { ...st.ac_pin, texts }, ac_amendments: amendments });
+    const a = require('../../lib/build').assume(ctx.root, run.slug, { stage: 'do', question: `${id} AC${index} was wrong: "${from}"`, answer: `amended to: "${text}"`, why: reason });
+    out({ ok: true, id, index, from, to: text, amendments: amendments.length, assumption: a.ok ? a.count : null, hint: 'verify the amended criterion like the others' });
+    return 0;
+  });
+
+  cmd('task repin',"Owner only (the gate denies it to every Claude session): re-pin a task's acceptance criteria to the contract as it is now, after the owner changed them on purpose: task repin <ID> (each allow-test allowance takes the criterion that names its test as it reads now; refused when no criterion, or more than one, names an allowed test)", (args, flags) => {
     const ctx = ctxOf(flags);
     const t = work.load(ctx, args[0]);
     if (!t.parsed) throw new Error(`no contract for ${args[0]}`);

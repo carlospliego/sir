@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.14.0] — 2026-11-15
+
+### Changed
+- **`/sir:yolo` makes its own recommendation instead of stopping for two causes.** The cottonwood run (2026-11-15) stopped twice on a pinned criterion that was wrong: CCGE-058 (a quoted command) and CCGE-079 (a DST boundary instant). Each waited hours for the owner to edit the contract and run `sir task repin`. Under a run, a criterion the spec, plan or code contradicts is now corrected with the new `sir task amend <ID> --session <id> --json {index, text, reason}`. It rewrites the criterion in the contract and the pin, records `ac_amendments` in run state, and records an assumption the PR lists. A `/sir:do` question with no clear recommendation now takes the answer the spec, plan and code support best, or else the one easiest to undo, recorded with `why: no clear recommendation: …`. What still stops a run: a judged criterion, an exhausted repair cap, a failed red→green proof, the budget, a refused merge and a policy deny. No verdict check changed.
+- **`sir task amend` cannot reword a task into passing.** It refuses a criterion any verifier or refuter return judged (logged or recorded), an allow-test criterion and a third amendment of a task. It refuses outside an active `/sir:yolo` run for the session it names. The gate denies it to every other session and to every subagent [owner-only]. `task state --json` never takes `ac_amendments`. `test/task-amend.test.js`.
+
 ### Fixed
 - **`sir task repin` keeps allow-test allowances in step with the contract.** A /sir:yolo run stopped at CCGE-058 with 7 of 7 criteria passing. The owner had reworded the criterion `sir task allow-test` appended (its reason held `<lead-id>`), then repinned. The run state still held the old wording, and `sir verify record` added it as one more expected criterion, a phantom AC8, so it refused the record. Repin now gives each allowance the pinned criterion that names its test (`existing test \`<path>\``) and records the old text. It refuses when no criterion, or more than one, names an allowed test, so an allowed test change is never left without a criterion the verifier and refuter judge. `test/test-guard.test.js`.
 
