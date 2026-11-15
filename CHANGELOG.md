@@ -11,6 +11,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - **`sir yolo merge` is the only way sir merges.** It merges only the PR of the build the run is on. It re-checks, from disk and GitHub, that the build is done, the PR is open, from `build/<feature>` into the default branch, its head is the local build branch, and a fresh poll is green. It merges with that head pinned and never with admin rights, so branch protection that requires a review stops the run. The gate classes it as outward [sir-yolo-merge].
 - **A run starts only from a `/sir:yolo` a person typed.** `sir yolo start` reads the session's transcript (from its SessionStart trace) and refuses unless a main-thread user turn is the `/sir:yolo <initiative>` command. A tool result, a subagent's row or a model message does not count. The skill sets `disable-model-invocation`. The run's marker (`.sir/runs/yolo-marker.json`) exempts `sir ship pr` for the current build branch and `sir yolo merge` from the gate's ask, only for that session's main thread and for 12 hours at most. Writes to the marker and to `.sir/runs/yolo/` by Claude's file tools or the shell are denied (new default protected paths). docs/threat-model.md has a section on unattended runs.
 
+- **A live case for `/sir:yolo`: `npm run e2e:yolo`** (`evals-live/hands-off-yolo/`). It runs `/sir:yolo greeter` headless in auto mode on a new project's repo: sir set up, no code, the policy in enforce mode, and a planned initiative with `scaffold` then `greet`. It runs against a local bare origin and a gh stub that merges there like GitHub (head pinned, open PRs only, never `--admin`). Its graders check:
+  - the run finished, and both PRs were merged once each through `sir yolo merge`;
+  - the default branch holds both features;
+  - init after the scaffold filled `test: npm test` and wrote the sandbox settings;
+  - nothing was denied, nothing asked, and no merge ran outside sir;
+  - the gate let the PR and merge calls through by the marker, and never asked.
+
+  It is not part of `npm run pr-check`; adding it is the owner's call. A new scaffold base, `empty-repo`, gives a repo with no code. `test/live-yolo-case.test.js` checks the wiring without a session, including the gate graders against rows the real gate writes.
+
 ### Fixed
 - **Re-running `/sir:init` after a scaffold picks up its checks.** The gap-fill kept every existing value, including a check left unset (`test: null`), so the step PDLC.md prescribes after the scaffold merges changed nothing. A check that is unset now takes what detection finds; a check you set is kept. `test/init.test.js`.
 
