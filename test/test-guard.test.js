@@ -127,6 +127,50 @@ test('run state never takes an ac_pin from --json; only task repin sets it, and 
   assert.match(cli(dir, ['task', 'state', id]).json.ac_pin.texts[0], /returns 5 exactly/);
 });
 
+// CCGE-058 (a /sir:yolo run, 2026-11-15): allow-test appended a criterion whose reason held <lead-id> and
+// <activity-id>; the owner reworded that criterion and re-pinned, but the run state kept the old text, so
+// verify record expected it as one more criterion ("AC8") the contract did not have, and refused 7/7 PASS.
+test('task repin takes the allow-test criterion as the owner reworded it, so verify record expects no phantom criterion', () => {
+  const { dir, id } = setup();
+  const file = path.join(dir, 'work', 'tasks', `${id}.md`);
+  const result = (n) => ({ results: Array.from({ length: n }, (_, i) => ({ index: i + 1, verdict: 'PASS', method: 'enumerate', evidence: 'e' })) });
+  assert.equal(cli(dir, ['task', 'allow-test', id, 'test/clamp.test.js', '--reason', 'the test calls clamp(<lo>, <hi>) with the old order']).code, 0);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('clamp(<lo>, <hi>)', 'clamp(LO, HI)'));
+  const rp = cli(dir, ['task', 'repin', id]);
+  assert.equal(rp.code, 0, rp.stdout + rp.stderr);
+  const st = cli(dir, ['task', 'state', id]).json;
+  assert.match(st.allowed_tests[0].ac_text, /clamp\(LO, HI\)/, 'the allowance follows the reworded criterion');
+  assert.equal(st.allowed_tests.length, 1);
+  assert.ok(st.allowed_tests[0].repinned, 'the change is recorded');
+  const ok = cli(dir, ['verify', 'record', id, '--json', JSON.stringify(result(2))]);
+  assert.doesNotMatch(ok.stdout + ok.stderr, /acceptance criteria changed/, ok.stdout + ok.stderr);
+  // The pin still holds after the repin: a later rewording is refused.
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('clamp(LO, HI)', 'clamp anything'));
+  assert.match(cli(dir, ['verify', 'record', id, '--json', JSON.stringify(result(2))]).stdout, /acceptance criteria changed since DEMO-001 started implementing \(pinned [^)]+\): AC2/);
+});
+
+test('an allow-test reason with <placeholders> round-trips through the contract: verify record expects it as written', () => {
+  const { dir, id } = setup();
+  const result = (n) => ({ results: Array.from({ length: n }, (_, i) => ({ index: i + 1, verdict: 'PASS', method: 'enumerate', evidence: 'e' })) });
+  const r = cli(dir, ['task', 'allow-test', id, 'test/clamp.test.js', '--reason', 'it logs <lead-id> and <activity-id> | a & b']);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.json.ac_index, 2);
+  const ok = cli(dir, ['verify', 'record', id, '--json', JSON.stringify(result(2))]);
+  assert.doesNotMatch(ok.stdout + ok.stderr, /acceptance criteria changed|AC3/, ok.stdout + ok.stderr);
+});
+
+test('task repin refuses a contract with no criterion left to judge an allowed test change', () => {
+  const { dir, id } = setup();
+  const file = path.join(dir, 'work', 'tasks', `${id}.md`);
+  assert.equal(cli(dir, ['task', 'allow-test', id, 'test/clamp.test.js', '--reason', 'r']).code, 0);
+  const before = cli(dir, ['task', 'state', id]).json;
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').split('\n').filter((l) => !l.includes('existing test `test/clamp.test.js`')).join('\n'));
+  const rp = cli(dir, ['task', 'repin', id]);
+  assert.notEqual(rp.code, 0);
+  assert.match(rp.stdout + rp.stderr, /test\/clamp\.test\.js.*no acceptance criterion judges/);
+  assert.deepEqual(cli(dir, ['task', 'state', id]).json.ac_pin, before.ac_pin, 'the pin is unchanged');
+});
+
 test('plan import carries tests_to_change from tasks.json into the contract', () => {
   const dir = initRepo();
   assert.equal(cli(dir, ['plan', 'new', 'feature', 'feat-x']).code, 0);

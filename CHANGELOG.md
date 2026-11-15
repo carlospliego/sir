@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **`sir task repin` keeps allow-test allowances in step with the contract.** A /sir:yolo run stopped at CCGE-058 with 7 of 7 criteria passing. The owner had reworded the criterion `sir task allow-test` appended (its reason held `<lead-id>`), then repinned. The run state still held the old wording, and `sir verify record` added it as one more expected criterion, a phantom AC8, so it refused the record. Repin now gives each allowance the pinned criterion that names its test (`existing test \`<path>\``) and records the old text. It refuses when no criterion, or more than one, names an allowed test, so an allowed test change is never left without a criterion the verifier and refuter judge. `test/test-guard.test.js`.
+
 ### Added
 - **A live case for `/sir:yolo`: `npm run e2e:yolo`** (`evals-live/hands-off-yolo/`). It runs `/sir:yolo greeter` headless in auto mode on a new project's repo: sir set up, no code, the policy in enforce mode, and a planned initiative with `scaffold` then `greet`. It runs against a local bare origin and a gh stub that merges there like GitHub (head pinned, open PRs only, never `--admin`). Its graders check:
   - the run finished, and both PRs were merged once each through `sir yolo merge`;
