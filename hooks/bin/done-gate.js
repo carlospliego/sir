@@ -43,7 +43,7 @@ function decide(input, now = Date.now()) {
   const ids = sessionTasks(ctx, input, now);
   const mid = ids.map((id) => ({ id, state: work.getRunState(ctx, id) }))
     .filter(({ state }) => state && IN_FLIGHT.has(state.step) && !(state.updated && now - Date.parse(state.updated) > STALE_MS));
-  if (!mid.length) return null;
+  if (!mid.length) return yoloGate(ctx, input, now);
   // Waiting on a sir agent this session started for any of these tasks: its return will wake the session.
   if (agentRuns.running(ctx.runs, input.session_id, { now }).some((s) => ids.includes(s.task))) return null;
   const { id, state } = mid[0];
@@ -53,6 +53,18 @@ function decide(input, now = Date.now()) {
   return {
     decision: 'block',
     reason: `[sir] ${id} is mid-run at step "${state.step}"${progress}${others}. Either continue to independent verification (/sir:do Step 6), or, if you must stop (waiting on the user, blocked, or out of budget), record it first: sir task state ${id} --json '{"step": "awaiting-user", "note": "<why>"}' (or "blocked"/"paused"), then stop.`,
+  };
+}
+
+// A /sir:yolo run this session owns is not stopped and not done: nobody is watching, so a turn that ends here
+// ends the run. Block it once, unless the session is waiting on a sir agent it started (its return wakes it).
+function yoloGate(ctx, input, now) {
+  const run = require('../../lib/yolo').activeFor(input.cwd || process.cwd(), input.session_id);
+  if (!run) return null;
+  if (agentRuns.running(ctx.runs, input.session_id, { now }).length) return null;
+  return {
+    decision: 'block',
+    reason: `[sir] /sir:yolo ${run.initiative} is mid-run (${run.merged}/${run.total} merged${run.slug ? `; building ${run.slug}` : ''}) and nobody is watching. Run sir yolo status ${run.initiative} and act on its next. To stop on purpose, record why first: sir yolo stop ${run.initiative} --reason "<why>".`,
   };
 }
 

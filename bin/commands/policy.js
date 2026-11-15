@@ -21,21 +21,7 @@ function defaultBranch(cwd) {
   try { return config.load(cwd, { strict: false }).config.project.default_branch; } catch { return repo.detectDefaultBranch(cwd); }
 }
 
-function nativeBaseline(def) {
-  const secrets = ['**/.env', '**/.env.local', '**/.env.*.local', '**/.env.production', '**/*.pem', '**/*.key', '**/id_rsa*', '**/id_ed25519*'];
-  return {
-    deny: [
-      'Bash(git push --force*)', 'Bash(git push -f*)', 'Bash(git push --force-with-lease*)', 'Bash(git push --mirror*)',
-      `Bash(git push origin ${def})`, `Bash(git push origin ${def}:*)`, `Bash(git push origin HEAD:${def}*)`,
-      'Bash(git reset --hard*)', 'Bash(rm -rf /*)', 'Bash(rm -rf ~*)',
-      ...secrets.map((s) => `Read(${s})`), ...secrets.map((s) => `Edit(${s})`),
-      'Edit(.sir/policy.yaml)',
-    ],
-    ask: ['Bash(gh pr merge*)', 'Bash(gh release*)', 'Bash(gh repo delete*)'],
-  };
-}
-
-const { readiness, sandboxProposal } = require('../../lib/readiness');
+const { readiness, suggestSettings } = require('../../lib/readiness');
 
 module.exports = ({ cmd, out, cwdOf }) => {
   cmd('policy readiness', 'Is this repo ready to move warn → enforce? (from the decision log)', (args, flags) => {
@@ -78,30 +64,8 @@ module.exports = ({ cmd, out, cwdOf }) => {
   cmd('policy suggest-settings', 'Native permission baseline for .claude/settings.json: shows the merge; --write applies it', (args, flags) => {
     const cwd = cwdOf(flags);
     const root = repo.mainRoot(cwd) || cwd;
-    const file = path.join(root, '.claude', 'settings.json');
-    let existing = {};
-    try { existing = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none or invalid */ }
-    const base = nativeBaseline(defaultBranch(cwd));
-    const perms = existing.permissions || {};
-    const added = {};
-    const merged = { ...existing, permissions: { ...perms } };
-    if (!flags['no-sandbox']) {
-      const prop = sandboxProposal(cwd);
-      const cur = existing.sandbox || null;
-      const domains = [...new Set([...((cur && cur.network && cur.network.allowedDomains) || []), ...prop.network.allowedDomains])];
-      merged.sandbox = { ...(cur || {}), enabled: cur && cur.enabled === false ? false : true, network: { ...((cur && cur.network) || {}), allowedDomains: domains } };
-      added.sandbox = cur ? { allowedDomains: domains.filter((d) => !((cur.network && cur.network.allowedDomains) || []).includes(d)) } : merged.sandbox;
-    }
-    for (const k of ['deny', 'ask']) {
-      const have = new Set(perms[k] || []);
-      added[k] = base[k].filter((r) => !have.has(r));
-      merged.permissions[k] = [...(perms[k] || []), ...added[k]];
-    }
-    if (flags.write) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file, JSON.stringify(merged, null, 2) + '\n');
-    }
-    out({ file: path.relative(root, file), written: !!flags.write, added, note: 'git push is intentionally not an ask rule: outside /sir:ship the sir gate asks (enforce mode); during ship it is allowed for the shipped branch. The sandbox is Claude Code\'s OS-level Bash sandbox (writes confined to the project and temp dirs; network limited to allowedDomains); an existing sandbox.enabled: false is kept. Use --no-sandbox to skip it.' });
+    const res = suggestSettings(root, { write: !!flags.write, sandbox: !flags['no-sandbox'] });
+    out({ file: res.file, written: !!flags.write, added: res.added, note: 'git push is intentionally not an ask rule: outside /sir:ship the sir gate asks (enforce mode); during ship it is allowed for the shipped branch. The sandbox is Claude Code\'s OS-level Bash sandbox (writes confined to the project and temp dirs; network limited to allowedDomains); an existing sandbox.enabled: false is kept. Use --no-sandbox to skip it.' });
   });
 
   cmd('ship marker', 'Ship-session marker: ship marker set --branch B --session S [--ttl SEC] | ship marker clear | ship marker show', (args, flags) => {

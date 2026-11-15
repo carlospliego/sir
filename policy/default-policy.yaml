@@ -56,7 +56,10 @@ secret_path_exceptions:
   - "**/.env.template"
   - "**/.env.dist"
   - "**/*.pub"
-protected_paths: []
+protected_paths:
+  # /sir:yolo's run state and marker: only the sir CLI writes them (sir yolo start checks that a person typed /sir:yolo).
+  - { path: ".sir/runs/yolo-marker.json", class: protected, reads: false, reason: "The /sir:yolo marker lets this session open and merge PRs unattended; only sir yolo start writes it" }
+  - { path: ".sir/runs/yolo/**", class: protected, reads: false, reason: "/sir:yolo run state; only sir yolo writes it" }
 # Explicit MCP tool registry (first match wins; case-insensitive globs on the full tool name).
 # Unlisted MCP tools fall back to the mcp-write heuristic (read verbs → read, anything else → outward).
 mcp_tools:
@@ -192,10 +195,19 @@ rules:
   - id: sir-ship-pr
     class: outward
     detector: sir-ship-pr
-    reason: Opens a pull request through the sir CLI (same human gate as gh pr create).
+    unless: yolo-session
+    reason: Opens a pull request through the sir CLI (same human gate as gh pr create). Allowed without a prompt only for the current build branch of the /sir:yolo run this session started.
     examples:
       match: ["node /p/bin/sir.js ship pr --branch task/x --title t", "node \"/p/bin/sir.js\" ship pr --branch b --title t"]
       no_match: ["node /p/bin/sir.js ship plan", "node /p/bin/sir.js ship verify --branch b"]
+  - id: sir-yolo-merge
+    class: outward
+    detector: sir-yolo-merge
+    unless: yolo-session
+    reason: Merges a pull request through the sir CLI. Allowed without a prompt only in the session a person started /sir:yolo in, while its run is active.
+    examples:
+      match: ["node /p/bin/sir.js yolo merge game --session s1", "node \"/p/bin/sir.js\" yolo merge game"]
+      no_match: ["node /p/bin/sir.js yolo status game", "node /p/bin/sir.js yolo start game --session s1"]
   - id: forge-destroy
     class: destructive
     detector: gh-destroy

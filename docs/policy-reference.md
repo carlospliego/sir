@@ -154,10 +154,17 @@ Creates or changes things on GitHub (PRs, issues, releases, workflows, repo sett
 
 #### `sir-ship-pr`
 
-Opens a pull request through the sir CLI (same human gate as gh pr create).
+Opens a pull request through the sir CLI (same human gate as gh pr create). Allowed without a prompt only for the current build branch of the /sir:yolo run this session started. _(does not apply when: yolo-session)_
 
 - Matches: `node /p/bin/sir.js ship pr --branch task/x --title t`, `node "/p/bin/sir.js" ship pr --branch b --title t`
 - Does not match: `node /p/bin/sir.js ship plan`, `node /p/bin/sir.js ship verify --branch b`
+
+#### `sir-yolo-merge`
+
+Merges a pull request through the sir CLI. Allowed without a prompt only in the session a person started /sir:yolo in, while its run is active. _(does not apply when: yolo-session)_
+
+- Matches: `node /p/bin/sir.js yolo merge game --session s1`, `node "/p/bin/sir.js" yolo merge game`
+- Does not match: `node /p/bin/sir.js yolo status game`, `node /p/bin/sir.js yolo start game --session s1`
 
 #### `publish`
 

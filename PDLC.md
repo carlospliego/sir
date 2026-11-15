@@ -1,6 +1,6 @@
 # PDLC
 
-**Contents:** [The idea](#the-idea) · [Pick your path](#pick-your-path) ([New Project](#new-project), [New Feature](#new-feature), [Small Change](#small-change)) · [Rules for every handoff](#rules-for-every-handoff) · [1 Repo setup](#step-1-repo-setup) · [2 Spec](#step-2-spec) · [3 Plan](#step-3-plan) · [4 Briefs](#step-4-briefs) · [5 Build](#step-5-build) · [6 After each build](#step-6-after-each-build)
+**Contents:** [The idea](#the-idea) · [Pick your path](#pick-your-path) ([New Project](#new-project), [New Feature](#new-feature), [Small Change](#small-change)) · [Rules for every handoff](#rules-for-every-handoff) · [1 Repo setup](#step-1-repo-setup) · [2 Spec](#step-2-spec) · [3 Plan](#step-3-plan) · [4 Briefs](#step-4-briefs) · [5 Build](#step-5-build) · [6 After each build](#step-6-after-each-build) · [7 A whole initiative, unattended](#step-7-a-whole-initiative-unattended)
 
 ## The idea
 
@@ -19,6 +19,7 @@
 3. **Design**, if it has UI put assets in docs/design/  then run`/sir:spec docs/{app}.md` again to re-check. **Commit.**
 4. **Plan:** `/sir:plan initiative {app}` writes the roadmap and one brief per feature, and lists the build commands in order ([Step 3](#step-3-plan)).
 5. **For each brief, in that order:** plan it with `/sir:plan feature {feature}`, then run `/sir:build work/briefs/{feature}.md` ([Step 5](#step-5-build)), then review, merge and pull ([Step 6](#step-6-after-each-build)). After the scaffold merges, run `/sir:init` again.
+   - **Or hand the whole initiative over:** `/sir:yolo {app}` builds every brief in order, answers its own questions, merges each green PR and re-runs init after the scaffold, with nobody watching ([Step 7](#step-7-a-whole-initiative-unattended)). You review the merged result instead of each PR.
 
 ### New Feature
 
@@ -46,7 +47,7 @@ A bug fix or a change to a few files you can describe in a sentence. No product 
 2. **The repo copy is the source of truth.** Change the spec in the repo (or with `/sir:spec {path}`) and commit; don't keep a second version elsewhere.
 3. **Commit before you build.** `/sir:spec` never commits, and `/sir:build` refuses to start while tracked files outside `.sir/` and `work/` have uncommitted changes.
 4. **Names are lowercase-kebab** (`my-game`, `level-select`). The file you build from names the build: its branch (`build/{name}`) and its folder (`work/specs/{name}/`).
-5. **You type `/sir:build` yourself.** Claude can't start it, because it pushes and opens a PR. Turn on the OS sandbox first (`sir policy suggest-settings --write`): nobody is watching a build, and sir's gate is not a boundary on its own ([threat model](docs/threat-model.md)).
+5. **You type `/sir:build` and `/sir:yolo` yourself.** Claude can't start them, because they push and open PRs, and `/sir:yolo` merges them. Turn on the OS sandbox first (`sir policy suggest-settings --write`): nobody is watching a build, and sir's gate is not a boundary on its own ([threat model](docs/threat-model.md)).
 6. **One build = one PR.** Size each [feature spec](#step-2-spec) or roadmap feature to a PR you would actually review.
 
 ---
@@ -119,7 +120,7 @@ Every [New Project](#new-project).
 4. After the last document is approved, it writes `work/briefs/{feature}.md` for every feature ([Step 4](#step-4-briefs)) and lists the `/sir:build` commands in build order.
 5. **Review the architecture and roadmap:** `/sir:review spec --paths work/initiatives/{app}/architecture.md,work/initiatives/{app}/roadmap.md`. This replaces your old plan reviews: it's where the features and big technical choices are decided. The briefs already exist by now and are never overwritten, so if the review changes a feature in the roadmap, ask Claude to update that feature's brief too.
 
-**What it doesn't do.** It writes no tasks and no code, and nothing tracks which features are built. The list of build commands it gives you is the order; work down it.
+**What it doesn't do.** It writes no tasks and no code. The list of build commands it gives you is the order; work down it, or run `/sir:yolo {app}` to have sir work down it and track which features are merged ([Step 7](#step-7-a-whole-initiative-unattended)).
 
 ---
 
@@ -197,8 +198,36 @@ This is your last cheap chance to fix scope or approach: everything after it run
 ## Step 6: After each build
 
 1. **Read the PR:** the Assumptions section first, then the diff and each task's evidence.
-2. **Merge it yourself.** sir never merges.
+2. **Merge it yourself.** sir merges only under `/sir:yolo` ([Step 7](#step-7-a-whole-initiative-unattended)), which you start by typing it.
 3. **Check the follow-ups** it filed with `/sir:task list`, and fold the ones that matter into the next [spec](#step-2-spec) or [brief](#step-4-briefs).
 4. **Pull main** before the next [build](#step-5-build).
 5. **Every few builds, run `/sir:retro`** to turn repeated problems into permanent fixes.
 
+---
+
+## Step 7: A whole initiative, unattended
+
+For a [New Project](#new-project) whose initiative is planned ([Step 3](#step-3-plan)) and whose briefs exist ([Step 4](#step-4-briefs)), when you would rather review the result than each PR.
+
+```
+/sir:yolo {app}
+```
+
+`{app}` is the initiative: the name of `work/initiatives/{app}/`. It is required, and the initiative has to exist already: `/sir:yolo` never plans one.
+
+**Before you type it:**
+1. **Commit** the spec, the initiative and the briefs, and leave the main checkout on the default branch.
+2. **Turn on the OS sandbox** and keep credentials out of the session ([threat model](docs/threat-model.md#for-an-unattended-siryolo)). From here on, nothing waits for a person.
+3. **Branch protection that requires a review stops the run** at the first merge. sir never merges with admin rights. Turn that rule off for this repo, or don't use `/sir:yolo`.
+4. **Check `yolo.merge_method`** in `.sir/config.yaml`: `merge` (the default) keeps each build's commits, while `squash` and `rebase` follow a repo that uses them.
+
+**What happens:**
+1. **It checks you typed it.** `sir yolo start` reads this session's transcript and refuses unless a person typed `/sir:yolo {app}`. Claude, another skill or a prompt injection can't start a run that merges.
+2. **For each feature in the roadmap's order:** `/sir:build work/briefs/{feature}.md` runs as in [Step 5](#step-5-build), with one difference: **there is no question round.** Every question takes sir's own recommendation and is recorded in that feature's `assumptions.md` and its PR, and one with no sensible recommendation goes in the spec's Open questions. Planning happens inside the build, from the brief.
+3. **Each green PR is merged** by `sir yolo merge`, which checks everything again first: the PR is open, from `build/{feature}` into the default branch, its head is the local build branch, and CI is green. It merges with the head pinned and fast-forwards your default branch.
+4. **After `scaffold` merges, init runs again** (`sir yolo init`) on the next feature's branch. It fills the checks the scaffold added and turns on init's recommended extras: model routing (`check: sonnet`) when you have none, and the native permission baseline with the OS sandbox in `.claude/settings.json`. It commits them in that feature's PR, never on the default branch. It skips the statusline and stack packs, and its report lists them.
+5. **It never stops to ask.** A turn that ends mid-run is blocked once by the done-gate, so the run continues.
+
+**If it stops** (any [/sir:build](#step-5-build) stop, a merge GitHub or `sir yolo merge` refuses, an init that fails), the whole initiative stops there, because later features usually build on earlier ones. Fix the cause and type `/sir:yolo {app}` again: it clears the stop, resumes the stopped build, and goes on. `sir yolo status {app}` shows where each feature stands.
+
+**After it is done:** read each merged PR's Assumptions section, then [Step 6](#step-6-after-each-build) items 3 and 5. A run's report also names the init extras it did not apply.

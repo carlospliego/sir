@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.13.0] — 2026-11-15
+
+### Added
+- **`/sir:yolo <initiative>`: a whole initiative, unattended.** It takes an initiative `/sir:plan initiative` already wrote and builds every roadmap feature in phase order with `/sir:build` from its brief. It merges each green PR, fast-forwards the default branch, and starts the next. It asks nothing after you type it: under a run, `sir build status` reports `yolo` and plan's build mode has no question round (every question takes its recommendation and is recorded as an assumption). After the `scaffold` feature merges, `sir yolo init` re-runs init on the next feature's branch. It fills the checks the scaffold added, writes model routing (`check: sonnet`) when the config has none plus the native permission baseline with the OS sandbox, and commits them there, never on the default branch. A build stop, a refused merge or a failed init stops the initiative, and typing `/sir:yolo <initiative>` again resumes it. The done-gate blocks one Stop while a run is active, so it does not end mid-run. New CLI: `sir yolo start|status|merge|init|stop`; config `yolo.merge_method` (`merge` by default). Why: the owner wants to hand over a planned initiative and come back to merged features. Until now each brief needed a typed `/sir:build` and a manual merge and pull. `test/yolo.test.js`.
+- **`sir yolo merge` is the only way sir merges.** It merges only the PR of the build the run is on. It re-checks, from disk and GitHub, that the build is done, the PR is open, from `build/<feature>` into the default branch, its head is the local build branch, and a fresh poll is green. It merges with that head pinned and never with admin rights, so branch protection that requires a review stops the run. The gate classes it as outward [sir-yolo-merge].
+- **A run starts only from a `/sir:yolo` a person typed.** `sir yolo start` reads the session's transcript (from its SessionStart trace) and refuses unless a main-thread user turn is the `/sir:yolo <initiative>` command. A tool result, a subagent's row or a model message does not count. The skill sets `disable-model-invocation`. The run's marker (`.sir/runs/yolo-marker.json`) exempts `sir ship pr` for the current build branch and `sir yolo merge` from the gate's ask, only for that session's main thread and for 12 hours at most. Writes to the marker and to `.sir/runs/yolo/` by Claude's file tools or the shell are denied (new default protected paths). docs/threat-model.md has a section on unattended runs.
+
+### Fixed
+- **Re-running `/sir:init` after a scaffold picks up its checks.** The gap-fill kept every existing value, including a check left unset (`test: null`), so the step PDLC.md prescribes after the scaffold merges changed nothing. A check that is unset now takes what detection finds; a check you set is kept. `test/init.test.js`.
+
+### Changed
+- **`sir policy suggest-settings`** builds its merge in `lib/readiness.js` (`suggestSettings`), which `sir yolo init` shares. Its output is unchanged.
+
 ## [5.12.0] — 2026-11-12
 
 ### Changed

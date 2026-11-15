@@ -1,0 +1,374 @@
+'use strict';
+// /sir:yolo: an initiative built feature by feature, each green PR merged, init re-run after the scaffold.
+// The CLI is driven through bin/sir.js and the hooks through sir-hook.js; a gh stub merges on a bare origin.
+// What a build's stages do is /sir:build's (test/e2e/build-lifecycle.test.js); here `build.status` is replaced
+// in-process where a test needs a build at a given stage.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { initRepo, cli, git, hook, tmpdir, ROOT } = require('./helpers');
+const yaml = require('../lib/yaml');
+const fm = require('../lib/frontmatter');
+
+const GH = path.join(__dirname, 'fixtures', 'gh-merge-stub');
+const SIR = path.join(ROOT, 'bin', 'sir.js');
+const SESSION = 'yolo-s1';
+const INIT = 'game';
+
+const ROADMAP = `# Roadmap
+
+| Phase | Goal | Features | Exit criteria | Depends on |
+|---|---|---|---|---|
+| 1 | Skeleton | scaffold | checks run | |
+| 2 | Play | board, moves | a game is playable | 1 |
+`;
+
+function transcript(dir, rows) {
+  const f = path.join(tmpdir('sir-yolo-tx-'), 'session.jsonl');
+  fs.writeFileSync(f, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  return f;
+}
+const typed = (args, extra = {}) => ({ type: 'user', isSidechain: false, origin: { kind: 'human' }, message: { role: 'user', content: `<command-message>sir:yolo</command-message>\n<command-name>/sir:yolo</command-name>\n<command-args>${args}</command-args>` }, ...extra });
+
+function fire(dir, event, extra = {}) {
+  const r = hook('sir-hook.js', { hook_event_name: event, session_id: SESSION, cwd: dir, ...extra });
+  assert.equal(r.code, 0, r.stderr);
+  return r;
+}
+
+// A sir repo with an initiative, its briefs, a bare origin, and a traced session whose transcript has the rows.
+function setup({ rows = [typed(INIT)], briefs = ['scaffold', 'board', 'moves'], trace = true } = {}) {
+  const dir = initRepo({ 'README.md': '# game\n' });
+  fs.mkdirSync(path.join(dir, 'work/initiatives', INIT), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'work/initiatives', INIT, 'roadmap.md'), ROADMAP);
+  for (const b of briefs) {
+    fs.mkdirSync(path.join(dir, 'work/briefs'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'work/briefs', `${b}.md`), `# Brief: ${b}\n`);
+  }
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'sir and the initiative');
+  const origin = path.join(tmpdir(), 'origin.git');
+  git(path.dirname(origin), 'init', '-q', '--bare', '-b', 'main', origin);
+  git(dir, 'remote', 'add', 'origin', origin);
+  git(dir, 'push', '-q', '-u', 'origin', 'main');
+  const stub = tmpdir('sir-gh-stub-');
+  if (trace) fire(dir, 'SessionStart', { source: 'startup', transcript_path: transcript(dir, rows) });
+  const env = { PATH: `${GH}:${process.env.PATH}`, GH_STUB_DIR: stub, GH_STUB_ORIGIN: origin };
+  return { dir, origin, stub, env };
+}
+
+const yolo = (s, args) => cli(s.dir, ['yolo', ...args], undefined, s.env);
+const gate = (dir, command, extra = {}) => {
+  const r = fire(dir, 'PreToolUse', { tool_name: 'Bash', tool_input: { command }, ...extra });
+  return r.json && r.json.hookSpecificOutput ? r.json.hookSpecificOutput.permissionDecision : 'none';
+};
+const enforce = (dir) => fs.writeFileSync(path.join(dir, '.sir/policy.yaml'), fs.readFileSync(path.join(dir, '.sir/policy.yaml'), 'utf8').replace(/^mode: warn/m, 'mode: enforce'));
+
+// Run fn with PATH and the stub env set in this process (lib/github spawns gh from process.env).
+function withEnv(env, fn) {
+  const saved = {};
+  for (const k of Object.keys(env)) { saved[k] = process.env[k]; process.env[k] = env[k]; }
+  try { return fn(); } finally { for (const k of Object.keys(env)) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; } }
+}
+
+// build.status replaced for the slugs given; other slugs keep the real one.
+function withBuilds(fake, fn) {
+  const build = require('../lib/build');
+  const real = build.status;
+  build.status = (cwd, slug) => (slug in fake ? { ok: true, slug, ...fake[slug] } : real(cwd, slug));
+  try { return fn(); } finally { build.status = real; }
+}
+
+function writeBuild(dir, slug, state) {
+  const f = path.join(dir, '.sir/runs/build', slug, 'state.json');
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, JSON.stringify({ slug, branch: `build/${slug}`, started: new Date().toISOString(), integrated: [], stopped: null, ...state }, null, 2));
+}
+
+// ---------------------------------------------------------------- start
+
+test('yolo start queues every roadmap feature in phase order and writes the marker for the typing session', () => {
+  const s = setup();
+  const r = yolo(s, ['start', INIT, '--session', SESSION]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(r.json.queue.map((q) => q.slug), ['scaffold', 'board', 'moves']);
+  assert.equal(r.json.next, 'build');
+  const m = JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/yolo-marker.json'), 'utf8'));
+  assert.equal(m.session_id, SESSION);
+  assert.equal(m.initiative, INIT);
+  assert.equal(m.branch, 'build/scaffold');
+  const st = yolo(s, ['status', INIT]);
+  assert.equal(st.json.slug, 'scaffold');
+  assert.equal(st.json.brief, 'work/briefs/scaffold.md');
+  assert.equal(st.json.started, false);
+});
+
+test('yolo start refuses without an initiative, a brief, the hooks, or a /sir:yolo a person typed', () => {
+  assert.match(yolo(setup(), ['start', 'nope', '--session', SESSION]).json.reason, /no initiative "nope"/);
+  assert.match(yolo(setup({ briefs: ['scaffold'] }), ['start', INIT, '--session', SESSION]).json.reason, /briefs missing: work\/briefs\/board\.md, work\/briefs\/moves\.md/);
+  assert.match(yolo(setup({ trace: false }), ['start', INIT, '--session', SESSION]).json.reason, /hooks are not running/);
+  assert.match(yolo(setup(), ['start', INIT]).json.reason, /--session/);
+  const refused = [
+    [],                                                                         // nothing typed
+    [typed('other')],                                                           // another initiative
+    [typed(INIT, { isSidechain: true })],                                       // a subagent's row
+    [typed(INIT, { origin: { kind: 'tool' } })],                                // not a person's turn
+    [{ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: typed(INIT).message.content }] } }], // printed by a command the model ran
+    [{ ...typed(INIT), toolUseResult: { stdout: 'x' } }],
+    [{ type: 'assistant', message: { role: 'assistant', content: typed(INIT).message.content } }],
+    [{ type: 'user', message: { role: 'user', content: `please run ${typed(INIT).message.content}` } }], // not the whole turn
+  ];
+  for (const rows of refused) {
+    const r = yolo(setup({ rows }), ['start', INIT, '--session', SESSION]);
+    assert.equal(r.code, 1, JSON.stringify(rows));
+    assert.match(r.json.reason, /no \/sir:yolo game typed/, JSON.stringify(rows));
+  }
+  assert.equal(yolo(setup({ rows: [typed(`${INIT} --extra`)] }), ['start', INIT, '--session', SESSION]).code, 0, 'the first word is the initiative');
+});
+
+test('yolo start refuses a second active run and a main checkout on an unrelated branch', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  fs.mkdirSync(path.join(s.dir, '.sir/runs/yolo/other'), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, '.sir/runs/yolo/other/state.json'), JSON.stringify({ initiative: 'other', queue: [], stopped: null, done: null }));
+  assert.match(yolo(s, ['start', INIT, '--session', SESSION]).json.reason, /another \/sir:yolo run \(other\)/);
+  const t = setup();
+  git(t.dir, 'checkout', '-q', '-b', 'feature/x');
+  assert.match(yolo(t, ['start', INIT, '--session', SESSION]).json.reason, /main checkout is on feature\/x/);
+});
+
+// ---------------------------------------------------------------- the gate
+
+test('the yolo marker lets only its session open the current build PR and merge, and only through sir', () => {
+  const s = setup();
+  enforce(s.dir);
+  const pr = (b) => `node "${SIR}" ship pr --branch ${b} --base main --title t --body-file .sir/runs/b.md --session ${SESSION}`;
+  const merge = `node "${SIR}" yolo merge ${INIT} --session ${SESSION}`;
+  assert.equal(gate(s.dir, pr('build/scaffold')), 'ask', 'no run: the human gate asks');
+  assert.equal(gate(s.dir, merge), 'ask', 'no run: a merge through sir asks');
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  assert.equal(gate(s.dir, pr('build/scaffold')), 'none', 'the run\'s current build branch');
+  assert.equal(gate(s.dir, `node ${SIR} ship pr --branch=build/scaffold --title t`), 'none');
+  assert.equal(gate(s.dir, merge), 'none');
+  assert.equal(gate(s.dir, pr('build/board')), 'ask', 'not the current build branch');
+  assert.equal(gate(s.dir, pr('main')), 'ask');
+  assert.equal(gate(s.dir, merge, { session_id: 'other-session' }), 'ask', 'another session');
+  assert.equal(gate(s.dir, merge, { agent_type: 'sir:fix-author', agent_id: 'a1' }), 'ask', 'a subagent');
+  assert.equal(gate(s.dir, 'gh pr merge 1 --merge'), 'ask', 'gh pr merge directly still asks');
+  for (const c of ['echo {} > .sir/runs/yolo-marker.json', 'cp /tmp/m.json .sir/runs/yolo-marker.json', 'rm .sir/runs/yolo/game/state.json']) assert.equal(gate(s.dir, c), 'deny', c);
+  for (const t of ['Write', 'Edit']) {
+    const r = fire(s.dir, 'PreToolUse', { tool_name: t, tool_input: { file_path: path.join(s.dir, '.sir/runs/yolo-marker.json'), content: '{}', old_string: 'a', new_string: 'b' } });
+    assert.equal(r.json.hookSpecificOutput.permissionDecision, 'deny', t);
+  }
+  assert.equal(fire(s.dir, 'PreToolUse', { tool_name: 'Read', tool_input: { file_path: path.join(s.dir, '.sir/runs/yolo-marker.json') } }).json, null, 'reading the marker is fine');
+  // Expired, or the run stopped (the marker is cleared): asks again.
+  const mf = path.join(s.dir, '.sir/runs/yolo-marker.json');
+  const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
+  fs.writeFileSync(mf, JSON.stringify({ ...m, expires: new Date(Date.now() - 1000).toISOString() }));
+  assert.equal(gate(s.dir, merge), 'ask', 'expired');
+  fs.writeFileSync(mf, JSON.stringify(m));
+  assert.equal(yolo(s, ['stop', INIT, '--reason', 'enough']).code, 0);
+  assert.equal(fs.existsSync(mf), false);
+  assert.equal(gate(s.dir, merge), 'ask', 'stopped');
+});
+
+// ---------------------------------------------------------------- status
+
+test('yolo status walks build → merge → init → build → … → done', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const st = (fake) => withBuilds(fake, () => require('../lib/yolo').status(s.dir, INIT));
+  assert.equal(st({}).next, 'build');
+  writeBuild(s.dir, 'scaffold', {});
+  let r = st({ scaffold: { next: 'do', detail: 'DEMO-001' } });
+  assert.equal(r.next, 'build');
+  assert.equal(r.started, true);
+  assert.match(r.detail, /resume scaffold at do/);
+  r = st({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } });
+  assert.equal(r.next, 'merge');
+  r = st({ scaffold: { next: 'stopped', detail: 'repair cap' } });
+  assert.equal(r.next, 'stopped');
+  assert.match(r.detail, /scaffold stopped: repair cap/);
+  // Recorded merges and init, as sir yolo merge and sir yolo init write them.
+  const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
+  const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  state.merged = { scaffold: { pr: 1 } };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  r = st({});
+  assert.equal(r.next, 'init');
+  assert.equal(r.slug, 'board');
+  state.init = { at: 'x' };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  assert.equal(st({}).next, 'build');
+  assert.equal(st({}).slug, 'board');
+  state.merged = { scaffold: { pr: 1 }, board: { pr: 2 }, moves: { pr: 3 } };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  r = st({});
+  assert.equal(r.next, 'done');
+  assert.deepEqual(r.queue.map((q) => q.state), ['merged', 'merged', 'merged']);
+});
+
+test('sir build status names the yolo run a build belongs to', () => {
+  const s = setup();
+  const yl = require('../lib/yolo');
+  const ctx = require('../lib/work').context(s.dir);
+  assert.equal(require('../lib/yolo').runFor(ctx, 'board'), null);
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  assert.equal(yl.runFor(ctx, 'board'), INIT);
+  assert.equal(yl.runFor(ctx, 'unrelated'), null);
+  assert.ok(fs.readFileSync(path.join(ROOT, 'lib/build.js'), 'utf8').includes("require('./yolo').runFor(ctx, slug)"));
+});
+
+// ---------------------------------------------------------------- merge
+
+// The scaffold's build: its branch pushed and its PR open and green in the stub.
+function shippedScaffold(s, { prOverrides = {} } = {}) {
+  git(s.dir, 'checkout', '-q', '-b', 'build/scaffold');
+  fs.writeFileSync(path.join(s.dir, 'package.json'), JSON.stringify({ name: 'game', version: '0.1.0', scripts: { test: 'node --test', lint: 'node -e 0' } }));
+  git(s.dir, 'add', 'package.json');
+  git(s.dir, 'commit', '-q', '-m', 'scaffold');
+  git(s.dir, 'push', '-q', '-u', 'origin', 'build/scaffold');
+  const head = git(s.dir, 'rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(s.stub, 'pr-1.json'), JSON.stringify({ number: 1, url: 'https://github.com/stub/repo/pull/1', state: 'OPEN', headRefOid: head, headRefName: 'build/scaffold', baseRefName: 'main', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', commits: [], ...prOverrides }));
+  writeBuild(s.dir, 'scaffold', { shipped: { pr: 1, url: 'https://github.com/stub/repo/pull/1' } });
+  return head;
+}
+
+test('yolo merge merges the green PR, fast-forwards the default branch and moves the marker to the next build', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const head = shippedScaffold(s);
+  const r = withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => require('../lib/yolo').merge(s.dir, INIT, { session: SESSION })));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+  assert.equal(git(s.dir, 'merge-base', '--is-ancestor', head, 'main'), '', 'main holds the build');
+  assert.equal(git(s.dir, 'rev-parse', 'main'), git(s.origin, 'rev-parse', 'main'), 'local main = origin main');
+  assert.match(fs.readFileSync(path.join(s.stub, 'merges.log'), 'utf8'), new RegExp(`pr merge 1 --merge --match-head-commit ${head}`));
+  const st = withBuilds({}, () => require('../lib/yolo').status(s.dir, INIT));
+  assert.equal(st.next, 'init', 'the scaffold merged, so init runs next');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/yolo-marker.json'), 'utf8')).branch, 'build/board');
+});
+
+test('yolo merge refuses and stops the run when the PR is not safe to merge', () => {
+  const cases = [
+    [{ headRefOid: '0'.repeat(40) }, /exit 3|not the local/], // the PR head lags the pushed branch: not ready
+    [{ baseRefName: 'release' }, /targets release/],
+    [{ mergeStateStatus: 'BEHIND' }, /behind/],
+    [{ checks: [{ name: 'ci', state: 'FAILURE', bucket: 'fail', link: '' }] }, /ci failed/],
+    [{ state: 'CLOSED' }, /closed/],
+    [{ refuse: 'At least 1 approving review is required by reviewers with write access.' }, /approving review/],
+  ];
+  for (const [over, re] of cases) {
+    const s = setup();
+    assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+    shippedScaffold(s, { prOverrides: over });
+    const r = withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => require('../lib/yolo').merge(s.dir, INIT, { session: SESSION })));
+    assert.equal(r.ok, false, JSON.stringify(over));
+    assert.match(r.reason, re, JSON.stringify(over));
+    assert.equal(r.stopped, true);
+    assert.equal(fs.existsSync(path.join(s.stub, 'merges.log')), false, `no merge: ${JSON.stringify(over)}`);
+    assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'build/scaffold', 'the checkout stays put');
+    const st = withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => require('../lib/yolo').status(s.dir, INIT));
+    assert.equal(st.next, 'stopped');
+  }
+});
+
+test('yolo merge refuses another session, and a build that is not done', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  shippedScaffold(s);
+  const y = require('../lib/yolo');
+  const other = withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => y.merge(s.dir, INIT, { session: 'intruder' })));
+  assert.match(other.reason, /does not own/);
+  const early = withEnv(s.env, () => withBuilds({ scaffold: { next: 'ready', detail: 'x' } }, () => y.merge(s.dir, INIT, { session: SESSION })));
+  assert.match(early.reason, /nothing to merge: next is build/);
+  assert.equal(fs.existsSync(path.join(s.stub, 'merges.log')), false);
+});
+
+// ---------------------------------------------------------------- init after the scaffold
+
+test('yolo init re-runs init on the next build branch with the scaffold\'s checks and the recommended extras', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  shippedScaffold(s);
+  const y = require('../lib/yolo');
+  assert.equal(withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => y.merge(s.dir, INIT, { session: SESSION }))).ok, true);
+  assert.equal(yaml.parse(fs.readFileSync(path.join(s.dir, '.sir/config.yaml'), 'utf8')).checks.test, null, 'before: unset');
+  const r = y.initAfterScaffold(s.dir, INIT, { session: SESSION, message: 'Re-run init after scaffold\n\nCo-Authored-By: x' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.branch, 'build/board');
+  assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'build/board');
+  assert.equal(r.checks.test, 'npm test');
+  const committed = git(s.dir, 'show', '--name-only', '--format=%s', 'HEAD').split('\n');
+  assert.equal(committed[0], 'Re-run init after scaffold');
+  assert.ok(committed.includes('.sir/config.yaml') && committed.includes('.claude/settings.json'), committed.join(','));
+  const cfg = yaml.parse(git(s.dir, 'show', 'HEAD:.sir/config.yaml'));
+  assert.equal(cfg.checks.test, 'npm test');
+  assert.equal(cfg.models.check, 'sonnet');
+  const settings = JSON.parse(git(s.dir, 'show', 'HEAD:.claude/settings.json'));
+  assert.equal(settings.sandbox.enabled, true);
+  assert.ok(settings.permissions.deny.includes('Bash(git reset --hard*)'));
+  assert.equal(git(s.dir, 'rev-parse', 'main'), git(s.origin, 'rev-parse', 'main'), 'nothing committed on main');
+  const st = withBuilds({}, () => y.status(s.dir, INIT));
+  assert.equal(st.next, 'build');
+  assert.equal(st.slug, 'board');
+  assert.equal(st.started, true, 'its build is started: /sir:build board resumes it');
+  assert.equal(y.initAfterScaffold(s.dir, INIT, { session: SESSION }).ok, false, 'init runs once');
+});
+
+test('yolo init keeps a models choice a person already made', () => {
+  const dir = initRepo({});
+  const f = path.join(dir, '.sir/config.yaml');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8') + 'models:\n  check: haiku\n');
+  const r = require('../lib/init').recommendModels(dir);
+  assert.equal(r.written, false);
+  assert.equal(yaml.parse(fs.readFileSync(f, 'utf8')).models.check, 'haiku');
+});
+
+// ---------------------------------------------------------------- the Stop hook
+
+test('the done-gate blocks one stop while this session\'s run is active, and never another session\'s', () => {
+  const s = setup();
+  const stopHook = (extra = {}) => fire(s.dir, 'Stop', { stop_hook_active: false, ...extra }).json;
+  assert.equal(stopHook(), null, 'no run');
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const b = stopHook();
+  assert.equal(b.decision, 'block');
+  assert.match(b.reason, /\/sir:yolo game is mid-run \(0\/3 merged; building scaffold\)/);
+  assert.equal(stopHook({ stop_hook_active: true }), null, 'at most once');
+  assert.equal(stopHook({ session_id: 'other' }), null);
+  writeBuild(s.dir, 'scaffold', { stopped: { reason: 'repair cap' } });
+  assert.equal(stopHook(), null, 'a stopped build ends the run');
+  writeBuild(s.dir, 'scaffold', {});
+  assert.equal(yolo(s, ['stop', INIT, '--reason', 'enough']).code, 0);
+  assert.equal(stopHook(), null, 'a stopped run');
+});
+
+test('yolo start resumes a stopped run and its stopped build', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  writeBuild(s.dir, 'scaffold', { stopped: { reason: 'repair cap' } });
+  assert.equal(yolo(s, ['stop', INIT, '--reason', 'build stopped']).code, 0);
+  const r = yolo(s, ['start', INIT, '--session', SESSION]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.resumed, true);
+  assert.ok(r.json.steps.some((x) => /cleared the stop: build stopped/.test(x)));
+  assert.ok(r.json.steps.some((x) => /resumed build scaffold: repair cap/.test(x)));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/build/scaffold/state.json'), 'utf8')).stopped, null);
+});
+
+// ---------------------------------------------------------------- the skill
+
+test('/sir:yolo runs only when a person types it, and merges only through sir yolo merge', () => {
+  const skill = fs.readFileSync(path.join(ROOT, 'skills/yolo/SKILL.md'), 'utf8');
+  const { data } = fm.split(skill);
+  assert.equal(data['disable-model-invocation'], true);
+  assert.equal(data['argument-hint'], '<initiative>');
+  const tools = String(data['allowed-tools']);
+  assert.doesNotMatch(tools, /gh pr merge|gh api|Bash\(gh \*|Bash\(git checkout|Bash\(git merge/);
+  for (const c of ['sir yolo start', 'sir yolo status', 'sir yolo merge', 'sir yolo init', 'sir yolo stop']) assert.ok(skill.includes(c), c);
+  assert.match(skill, /Never merge with gh or the GitHub API yourself/);
+  assert.match(skill, /never ask the user anything/i);
+  assert.match(fs.readFileSync(path.join(ROOT, 'skills/plan/SKILL.md'), 'utf8'), /Under \/sir:yolo\*\* \(`sir build status` has `yolo` set\): there is no question round/);
+});
