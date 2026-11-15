@@ -273,13 +273,18 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     return 0;
   });
 
-  cmd('task repin', "Owner only (the gate denies it to every Claude session): re-pin a task's acceptance criteria to the contract as it is now, after the owner changed them on purpose: task repin <ID>", (args, flags) => {
+  cmd('task repin', "Owner only (the gate denies it to every Claude session): re-pin a task's acceptance criteria to the contract as it is now, after the owner changed them on purpose: task repin <ID> (each allow-test allowance takes the criterion that names its test as it reads now; refused when no criterion, or more than one, names an allowed test)", (args, flags) => {
     const ctx = ctxOf(flags);
     const t = work.load(ctx, args[0]);
     if (!t.parsed) throw new Error(`no contract for ${args[0]}`);
     const pin = guard.pinOf(t.parsed);
-    work.setRunState(ctx, args[0], { ac_pin: pin });
-    out({ ok: true, id: args[0], ac_pin: pin });
+    // Each allowed test change keeps a criterion the verifier and refuter judge: the one that names the test now
+    // (the owner may have reworded it). Without one the repin is refused, never a test change left unjudged.
+    const st = work.getRunState(ctx, args[0]) || {};
+    const r = guard.repinAllowed(st.allowed_tests || [], pin.texts);
+    if (r.error) throw new Error(r.error);
+    work.setRunState(ctx, args[0], { ac_pin: pin, ...(r.changed ? { allowed_tests: r.allowed } : {}) });
+    out({ ok: true, id: args[0], ac_pin: pin, ...(r.changed ? { allowed_tests: r.allowed } : {}) });
     return 0;
   });
 };
