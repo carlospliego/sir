@@ -1,6 +1,6 @@
 ---
 name: yolo
-description: Unattended, a whole initiative from its briefs to merged code. Takes an initiative /sir:plan initiative already wrote, then builds every roadmap feature in phase order with /sir:build from its brief, answers every question with its own recommendation (recorded as an assumption), merges each green PR, fast-forwards the default branch and starts the next. After the scaffold feature merges it re-runs init with the checks it detects, plus init's recommended extras. Asks nothing after it starts. Stops the initiative on any build stop or a merge GitHub refuses; typing /sir:yolo <initiative> again resumes it. Runs only when a person types it.
+description: Unattended, a whole initiative from its briefs to merged code. Takes an initiative /sir:plan initiative already wrote, then builds every roadmap feature in phase order with /sir:build from its brief, answers every question with its own recommendation and corrects a criterion it finds wrong before it is judged (each recorded as an assumption), merges each green PR, fast-forwards the default branch and starts the next. After the scaffold feature merges it re-runs init with the checks it detects, plus init's recommended extras. Asks nothing after it starts. Stops the initiative on any build stop or a merge GitHub refuses; typing /sir:yolo <initiative> again resumes it. Runs only when a person types it.
 argument-hint: "<initiative>"
 disable-model-invocation: true
 allowed-tools: Read, Glob, Grep, Write, Edit, Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *), Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *), Bash(git status*), Bash(git diff*), Bash(git log*), Bash(git show*), Bash(git ls-files*), Bash(git fetch*), Bash(git pull --ff-only*), Bash(git worktree*), Bash(git rev-parse*), Bash(git ls-remote*), Bash(git push -u origin *), Bash(gh auth status*), Bash(gh pr view*)
@@ -37,7 +37,7 @@ If a step ends and status names the same `next` and `detail` as before it, stop:
 
 ## Stop conditions
 The run stops for the reasons below; resolving one is a person's call.
-- A build that stops, for any of `/sir:build`'s stop conditions (its budget included). sir yolo status then reports `stopped`: later features usually depend on earlier ones, so the initiative stops with it.
+- A build that stops, for any of `/sir:build`'s stop conditions (its budget included) except the two yolo answers itself: a question with no clear recommendation and a wrong criterion `sir task amend` can correct. sir yolo status then reports `stopped`: later features usually depend on earlier ones, so the initiative stops with it.
 - A merge `sir yolo merge` refuses: a PR that is not green, not open, behind or conflicting, has a head that is not the local build branch, or that GitHub refuses (branch protection that requires a review). sir never merges with admin rights.
 - An init that fails to apply, verify or commit.
 - A policy deny it cannot route around: `sir yolo stop <initiative> --reason "<the deny>"`. Never retry a denied call in another form.
@@ -52,13 +52,13 @@ Merged: <merged>/<total>   <slug> #<pr> · …
 Now: <slug> <state> | none
 Init after scaffold: <checks> · extras: <extras> | skipped: <reason> | not reached
 Not applied: <skipped_extras, when init ran>
-Assumptions: <per merged build: count, from its PR> — read them in each PR
+Assumptions: <per merged build: count, from its PR; amended criteria are among them> — read them in each PR
 ```
 On a stop, say what to do about it, and that `/sir:yolo <initiative>` resumes. Never report `done` unless `sir yolo status` said `done`.
 
 ## Guardrails
 - **Only `sir yolo merge` merges.** Never merge with gh or the GitHub API yourself, never with admin rights, never a PR the status did not name.
-- **Never ask.** A question with a recommendation takes it and is recorded (`sir build assume`). A `/sir:do` question with no recommendation stops the build, as in `/sir:build`.
+- **Never ask; recommend.** Every question takes your recommendation and is recorded (`sir build assume`), including a `/sir:do` question with no clear one, which `/sir:build` alone would stop for. A criterion found wrong before it is judged is corrected with `sir task amend`, not stopped for ([/sir:do's build mode](../do/SKILL.md#build-mode)). What still stops: a judged criterion, an exhausted repair cap, a red→green proof that fails, the budget, a merge GitHub refuses, a policy deny.
 - **Every `/sir:build` guardrail holds** in every build: never commit or push yourself, never skip verification, a red→green proof or `sir ship verify`, never shorten a stage.
 - **Never edit `.sir/runs/yolo/`, `.sir/runs/yolo-marker.json` or `.sir/runs/build/`** by hand: the gate denies it. State changes go through `sir yolo …` and `sir build …`.
 - **Never switch branches yourself**: `sir build start` and `sir yolo merge` move the main checkout.

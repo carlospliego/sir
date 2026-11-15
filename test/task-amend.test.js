@@ -1,0 +1,124 @@
+'use strict';
+// `sir task amend` (5.14.0): under /sir:yolo nobody is there to repin, so the session corrects a pinned criterion
+// it found wrong and the PR lists the change. The cottonwood run (2026-11-15) stopped twice for this: CCGE-058's
+// quoted command and CCGE-079's DST boundary instant, each waiting hours for the owner to edit and repin.
+// It may never make a task pass by rewording what it must do: a judged criterion, an allow-test criterion and a
+// third amendment are refused, and only the main thread of the /sir:yolo session may run it.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { initRepo, git, cli } = require('./helpers');
+const policy = require('../lib/policy');
+const task = require('../lib/task');
+
+const SESSION = 'amend-s1';
+const CONTRACT = {
+  title: 'Weekly report counts missed calls',
+  goal: 'report counts missed calls by Denver date.',
+  acceptance_criteria: [
+    '`report --from 2026-11-01` counts a missed_call at 2026-11-01T07:00:00Z but not one at 2026-11-01T06:59:59Z',
+    '`report --to 2026-11-15` prints missed calls 1 for the fixture database',
+  ],
+};
+
+// A task implementing (criteria pinned) and, with `yolo`, an active /sir:yolo run for SESSION building `weekly`.
+function setup({ yolo = true } = {}) {
+  const dir = initRepo({ 'src/report.js': 'exports.report = () => 0;\n' });
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'base');
+  const add = cli(dir, ['task', 'add', '--json', JSON.stringify(CONTRACT)]);
+  assert.equal(add.code, 0, add.stdout + add.stderr);
+  const id = add.json.id;
+  const base = git(dir, 'rev-parse', 'HEAD');
+  assert.equal(cli(dir, ['task', 'state', id, '--json', JSON.stringify({ step: 'implementing', base_commit: base })]).code, 0);
+  const runs = path.join(dir, '.sir', 'runs');
+  fs.mkdirSync(path.join(runs, 'build', 'weekly'), { recursive: true });
+  fs.writeFileSync(path.join(runs, 'build', 'weekly', 'state.json'), JSON.stringify({ slug: 'weekly', branch: 'build/weekly', started: new Date().toISOString(), integrated: [], stopped: null }));
+  if (yolo) {
+    fs.mkdirSync(path.join(runs, 'yolo', 'growth'), { recursive: true });
+    fs.writeFileSync(path.join(runs, 'yolo', 'growth', 'state.json'), JSON.stringify({ initiative: 'growth', session: SESSION, started: new Date().toISOString(), queue: [{ slug: 'weekly', phase: '1', brief: 'work/briefs/weekly.md' }], merged: {}, stopped: null, done: null }));
+    fs.writeFileSync(path.join(runs, 'yolo-marker.json'), JSON.stringify({ skill: 'yolo', initiative: 'growth', session_id: SESSION, branch: 'build/weekly', set_at: new Date().toISOString(), expires: new Date(Date.now() + 3600e3).toISOString() }));
+  }
+  return { dir, id, file: path.join(dir, 'work', 'tasks', `${id}.md`) };
+}
+
+const FIX = { index: 1, text: '`report --from 2026-11-01` counts a missed_call at 2026-11-01T06:00:00Z but not one at 2026-11-01T05:59:59Z', reason: 'DST ends 2026-11-01T08:00Z, so 06:59:59Z is 00:59:59 MDT on Nov 1 (spec AC-1.2: the Denver date counts)' };
+const amend = (dir, id, inp, session = SESSION) => cli(dir, ['task', 'amend', id, '--session', session, '--json', JSON.stringify(inp)]);
+const pass = (n) => ({ results: Array.from({ length: n }, (_, i) => ({ index: i + 1, verdict: 'PASS', method: 'enumerate', evidence: 'e' })) });
+
+test('under /sir:yolo, task amend corrects a wrong criterion in the contract and the pin, and records it as an assumption', () => {
+  const { dir, id, file } = setup();
+  const r = amend(dir, id, FIX);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.json.assumption, 1);
+  const parsed = task.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(parsed.acceptance_criteria.length, 2);
+  assert.equal(parsed.acceptance_criteria[0].text, FIX.text);
+  assert.equal(parsed.acceptance_criteria[1].text, CONTRACT.acceptance_criteria[1], 'the other criterion is untouched');
+  const st = cli(dir, ['task', 'state', id]).json;
+  assert.equal(st.ac_pin.texts[0], FIX.text);
+  assert.equal(st.ac_amendments.length, 1);
+  assert.equal(st.ac_amendments[0].from, CONTRACT.acceptance_criteria[0]);
+  const assumptions = fs.readFileSync(path.join(dir, 'work', 'specs', 'weekly', 'assumptions.md'), 'utf8');
+  assert.match(assumptions, new RegExp(`${id} AC1 was wrong`));
+  assert.match(assumptions, /DST ends/);
+  // verify record expects the amended criteria, and the pin still holds against a later rewording.
+  const ok = cli(dir, ['verify', 'record', id, '--json', JSON.stringify(pass(2))]);
+  assert.doesNotMatch(ok.stdout + ok.stderr, /acceptance criteria changed/, ok.stdout + ok.stderr);
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('missed calls 1', 'missed calls 2'));
+  assert.match(cli(dir, ['verify', 'record', id, '--json', JSON.stringify(pass(2))]).stdout, /acceptance criteria changed .*: AC2/);
+});
+
+test('task amend refuses outside an active /sir:yolo run, or for another session', () => {
+  const a = setup({ yolo: false });
+  const r = amend(a.dir, a.id, FIX);
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout + r.stderr, /no \/sir:yolo run is active for this session/);
+  const b = setup();
+  assert.match(amend(b.dir, b.id, FIX, 'someone-else').stdout + amend(b.dir, b.id, FIX, 'someone-else').stderr, /no \/sir:yolo run is active/);
+  assert.equal(cli(b.dir, ['task', 'state', b.id]).json.ac_pin.texts[0], CONTRACT.acceptance_criteria[0], 'the pin is unchanged');
+});
+
+test('task amend never rewords a judged criterion: a logged verifier return or a recorded verdict refuses it', () => {
+  const { dir, id } = setup();
+  fs.appendFileSync(path.join(dir, '.sir', 'runs', 'verdicts.jsonl'), JSON.stringify({ ts: new Date().toISOString(), agent: 'ac-verifier', task_id: id, ac_index: 1, outcome: 'FAIL', evidence: 'counts 06:59:59Z' }) + '\n');
+  const r = amend(dir, id, FIX);
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout + r.stderr, /AC1 has been judged by a verifier or refuter/);
+  const t = setup();
+  const rec = cli(t.dir, ['verify', 'record', t.id, '--json', JSON.stringify({ results: [{ index: 1, verdict: 'PASS', method: 'enumerate', evidence: 'e' }, { index: 2, verdict: 'FAIL', method: 'enumerate', evidence: 'e' }] })]);
+  assert.deepEqual(rec.json.failing, [2], rec.stdout + rec.stderr);
+  const r2 = amend(t.dir, t.id, { index: 2, text: '`report --to 2026-11-15` prints missed calls 2 for the fixture database', reason: 'r' });
+  assert.match(r2.stdout + r2.stderr, /AC2 has been judged/);
+});
+
+test('task amend refuses an allow-test criterion, a third amendment, an empty reason and an unknown index', () => {
+  const { dir, id } = setup();
+  assert.match(amend(dir, id, { ...FIX, reason: ' ' }).stderr + amend(dir, id, { ...FIX, reason: ' ' }).stdout, /reason is required/);
+  assert.match(amend(dir, id, { ...FIX, index: 9 }).stdout + amend(dir, id, { ...FIX, index: 9 }).stderr, /has no pinned AC9/);
+  assert.equal(amend(dir, id, FIX).code, 0);
+  assert.equal(amend(dir, id, { index: 2, text: '`report --to 2026-11-15` prints missed calls 1 for the fixture database (fixture: two calls)', reason: 'r' }).code, 0);
+  const third = amend(dir, id, { index: 1, text: FIX.text + ' exactly', reason: 'r' });
+  assert.match(third.stdout + third.stderr, /already has 2 amended criteria/);
+  const g = require('../lib/test-guard');
+  const st = { ac_pin: { texts: ['a', 'The changes to existing test `t.js` keep every behavior'] }, allowed_tests: [{ path: 't.js', ac_text: 'The changes to existing test `t.js` keep every behavior' }] };
+  assert.match(g.amendIssue({ id, index: 2, text: 'x y z w', state: st }), /allow-test/);
+});
+
+test('task state never takes ac_amendments from --json', () => {
+  const { dir, id } = setup();
+  assert.notEqual(cli(dir, ['task', 'state', id, '--json', JSON.stringify({ ac_amendments: [] })]).code, 0);
+});
+
+test('the gate allows task amend only to the main thread of the /sir:yolo session', () => {
+  const { dir, id } = setup();
+  const cmd = `node "/p/sir/bin/sir.js" task amend ${id} --session ${SESSION} --json .sir/runs/input/amend.json`;
+  const ev = (sessionId, agentType = null) => policy.evaluate({ toolName: 'Bash', toolInput: { command: cmd }, cwd: dir, sessionId, agentType });
+  assert.notEqual(ev(SESSION).decision, 'deny', JSON.stringify(ev(SESSION)));
+  for (const d of [ev('other'), ev(SESSION, 'sir:implementer')]) {
+    assert.equal(d.decision, 'deny');
+    assert.equal(d.rule, 'owner-only');
+  }
+  fs.rmSync(path.join(dir, '.sir', 'runs', 'yolo-marker.json'));
+  assert.equal(ev(SESSION).decision, 'deny');
+});

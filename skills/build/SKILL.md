@@ -40,7 +40,7 @@ Between stages there is nothing to ask and nothing to wait for. If a stage ends 
 After the question round, the build stops only for these. Each stops with `sir build stop <slug> --reason "<text>" --stage <stage>` from the stage that hits it; the next status says `stopped`.
 - A `/sir:do` question with no recommendation (`--stage do`).
 - An exhausted repair cap: a task's AC after the exhaustion report (`--stage do`), or CI still red after the ship repair cap (`--stage ready`).
-- A contract found wrong or impossible (`--stage do`).
+- A contract found wrong or impossible (`--stage do`). Under `/sir:yolo`, a wrong criterion is corrected instead, and a question with no clear recommendation is answered ([/sir:do's build mode](../do/SKILL.md#build-mode)).
 - A `pre_existing` check failure with `build.on_pre_existing: stop` (`--stage do`).
 - A critical or high finding whose fix fails its red→green proof (`--stage fix`).
 - The budget exceeded (`build.budget` in `.sir/config.yaml`): nothing to run; `sir build status` reports `stopped` itself at the next stage boundary.
