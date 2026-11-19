@@ -1,5 +1,5 @@
 'use strict';
-// Seen case: built from two catches bracket's verifiers made (catch-param, catch-snapshot).
+// Seen case: built from two catches project A's verifiers made (catch-param, catch-snapshot).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const L = require('../../src/ledger');

@@ -14,6 +14,7 @@ This repo is one Claude Code plugin, **sir**, a software-development harness. Th
 - No stack literals in skills: call `checks.*` from `.sir/config.yaml` via `bin/sir.js checks run <name>`.
 - No dated model ids anywhere; use aliases (`sonnet`, `opus`, `haiku`, `inherit`).
 - Never write state into `${CLAUDE_PLUGIN_ROOT}` (wiped on update); repo state goes in `.sir/` and `work/`.
+- Nothing from another project in this repo: what a run elsewhere teaches arrives as aggregate numbers under a neutral label ("project A"), never its name, task ids, domain or code (`scripts/project-names.js`, checked by lint).
 - Every prose guardrail gets a mechanical check (test, lint rule, hook, schema, or eval).
 - Every bug fix starts with a failing test or eval case.
 - **Never weaken a check that produces a verdict** (the verifier, the refuter, plan review, phase review, the repair cap, the gate's destructive denials) to save money or time; save only on turns, context, gate friction and duplicated docs. `test/quality-floor.test.js` pins the verification floor; a branch touching verification runs the catch suite (`node scripts/catch-suite.js gate`), judged by `evals/thresholds.json`, which changes only through a PR the owner reviews.

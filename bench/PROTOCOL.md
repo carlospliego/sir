@@ -3,7 +3,7 @@
 Decides whether sir's ceremony buys quality over plain Claude Code (GAPS.md G2, docs/roadmap.md step 5). Written 2026-11-09, **before any run**: the cases, the runs, the scoring and the decision rule below are fixed now and change only through a PR the owner reviews.
 
 ## Cases
-The first bench (lru, inventory, invoice, 18 runs) hit a ceiling: both arms passed every hidden test. These cases are built from the misses sir's verifiers caught in bracket, so they hold traps a careful implementer can still walk into. Each one combines several traps in a small app.
+The first bench (lru, inventory, invoice, 18 runs) hit a ceiling: both arms passed every hidden test. These cases are built from the misses sir's verifiers caught in project A, so they hold traps a careful implementer can still walk into. Each one combines several traps in a small app.
 
 | Case | Split | Traps (from catch pairs) | Hidden tests |
 |---|---|---|---|
@@ -21,7 +21,7 @@ The first bench (lru, inventory, invoice, 18 runs) hit a ceiling: both arms pass
 3. **Expected cost:** sir about $3–5 a run (the first bench averaged $3.01 on smaller briefs), plain about $0.15. Total about **$30–50**, plus about $1 for the pilot.
 
 ## Pilot result (2026-11-09): stopped at the ceiling
-Plain Claude Code (sonnet) passed every hidden test in all 6 pilot runs: `orders` 13/13, `ledger` 12/12 and `toolkit` 13/13, twice each, at about $0.09 and 22 s a run ($0.55 in all). Under the rule above, the sir arm was not run. Small, fully specified features, even with the traps bracket's verifiers caught, are within plain Claude's reach, so they cannot show whether sir's ceremony buys quality. The question moves to large-codebase, multi-task work: the bracket replay in GAPS.md G28, once the code graph exists.
+Plain Claude Code (sonnet) passed every hidden test in all 6 pilot runs: `orders` 13/13, `ledger` 12/12 and `toolkit` 13/13, twice each, at about $0.09 and 22 s a run ($0.55 in all). Under the rule above, the sir arm was not run. Small, fully specified features, even with the traps project A's verifiers caught, are within plain Claude's reach, so they cannot show whether sir's ceremony buys quality. The question moves to large-codebase, multi-task work: the project A replay in GAPS.md G28, once the code graph exists.
 
 ## Scoring
 A run's score is the share of hidden tests it passes (`passed / reference total`). A run that left no branch is graded at HEAD and still counts. For each arm, report the mean score per case, the pooled mean, cost and wall time.

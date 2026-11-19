@@ -2,7 +2,7 @@
 // GAPS.md G6: the small-change path. A local, short task (`sir task begin` reports `quick.eligible`) skips the
 // surveyor and the size check in an interactive /sir:do; verification is unchanged. A session that already
 // holds a large context is told so before the task starts, because every turn of the task re-reads it
-// (bracket, 2026-11-09: a one-AC task started at 291K tokens and its main session cost $1.03 of $1.43).
+// (project A, 2026-11-09: a one-AC task started at 291K tokens and its main session cost $1.03 of $1.43).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

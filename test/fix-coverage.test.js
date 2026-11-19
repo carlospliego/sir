@@ -1,5 +1,5 @@
 'use strict';
-// sir fix and coverage findings. In bracket (review 20261111-163022, F-testing-1: "untested branch") there was
+// sir fix and coverage findings. In project A (review 20261111-163022, F-testing-1: "untested branch") there was
 // no code to fix: fix-author put the new test in the diff as well as in the .regression file, and `sir fix
 // apply` failed at apply, after its red step had already written the test where the diff then tried to create
 // it. A coverage test also passes on the current code, so the red step could never hold for it anyway.

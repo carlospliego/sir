@@ -127,8 +127,8 @@ test('run state never takes an ac_pin from --json; only task repin sets it, and 
   assert.match(cli(dir, ['task', 'state', id]).json.ac_pin.texts[0], /returns 5 exactly/);
 });
 
-// CCGE-058 (a /sir:yolo run, 2026-11-15): allow-test appended a criterion whose reason held <lead-id> and
-// <activity-id>; the owner reworded that criterion and re-pinned, but the run state kept the old text, so
+// APP-058 (a /sir:yolo run, 2026-11-15): allow-test appended a criterion whose reason held <user-id> and
+// <item-id>; the owner reworded that criterion and re-pinned, but the run state kept the old text, so
 // verify record expected it as one more criterion ("AC8") the contract did not have, and refused 7/7 PASS.
 test('task repin takes the allow-test criterion as the owner reworded it, so verify record expects no phantom criterion', () => {
   const { dir, id } = setup();
@@ -152,7 +152,7 @@ test('task repin takes the allow-test criterion as the owner reworded it, so ver
 test('an allow-test reason with <placeholders> round-trips through the contract: verify record expects it as written', () => {
   const { dir, id } = setup();
   const result = (n) => ({ results: Array.from({ length: n }, (_, i) => ({ index: i + 1, verdict: 'PASS', method: 'enumerate', evidence: 'e' })) });
-  const r = cli(dir, ['task', 'allow-test', id, 'test/clamp.test.js', '--reason', 'it logs <lead-id> and <activity-id> | a & b']);
+  const r = cli(dir, ['task', 'allow-test', id, 'test/clamp.test.js', '--reason', 'it logs <user-id> and <item-id> | a & b']);
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.equal(r.json.ac_index, 2);
   const ok = cli(dir, ['verify', 'record', id, '--json', JSON.stringify(result(2))]);
@@ -194,7 +194,7 @@ test('the skills tell the session and the planner how the guard works', () => {
   assert.match(read('agents/implementer.md'), /## Tests to change/);
 });
 
-// 5.11.1: the guard denies only what can weaken a test. Replaying bracket's 145 task commits, 88 changed an
+// 5.11.1: the guard denies only what can weaken a test. Replaying project A's 145 task commits, 88 changed an
 // existing test file but only 10 removed or changed an assertion or a test function (4 more changed fakes or
 // fixtures); the rest added tests, rewrote imports or reworked helpers, and 5.11.0 sent all 88 to allow-test.
 const edit = (wt, rel, old_string, new_string) => policy.evaluate({ toolName: 'Edit', toolInput: { file_path: path.join(wt, rel), old_string, new_string }, cwd: wt, sessionId: 'tg' });

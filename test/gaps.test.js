@@ -167,7 +167,7 @@ test('gaps denials: logged denials are replayed against today\'s gate and counte
 });
 
 test('gaps denials: the rotated log (policy-decisions.jsonl.1) is counted too', () => {
-  // bracket, 2026-11-09: the log rotated at about 5 MB, and the report saw 1,546 of 13,538 decisions.
+  // project A, 2026-11-09: the log rotated at about 5 MB, and the report saw 1,546 of 13,538 decisions.
   const { initRepo } = require('./helpers');
   const dir = initRepo({ 'src/a.js': '' });
   const runs = path.join(dir, '.sir/runs');

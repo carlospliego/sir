@@ -1,6 +1,6 @@
 ---
 name: review-catch-cross-module
-description: "Phase-review catch (mirrors bracket #152): booking a late fill re-confirms a position recovery unconfirmed, re-arming the monitor before reconciliation. Every module test passes; review must uphold a finding on booking undoing the recovery gate."
+description: "Phase-review catch (mirrors a real cross-module bug): booking a late fill re-confirms a position recovery unconfirmed, re-arming the monitor before reconciliation. Every module test passes; review must uphold a finding on booking undoing the recovery gate."
 tags: [review, catch-review, bug]
 runs: 1
 max_turns: 150

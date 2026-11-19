@@ -1,7 +1,7 @@
 'use strict';
 // The decision log keeps the reason the gate gave. policy.evaluate returns it as `reason`; the log
 // recorded only `message`, so every denial from the gate was logged with `message: null` and
-// `sir loop`/`sir diagnose` could not say why an agent was blocked (bracket, p9 slices: fix-author
+// `sir loop`/`sir diagnose` could not say why an agent was blocked (project A, p9 slices: fix-author
 // denials logged as a bare `agent-limit`).
 const test = require('node:test');
 const assert = require('node:assert/strict');

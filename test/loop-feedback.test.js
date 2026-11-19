@@ -1,5 +1,5 @@
 'use strict';
-// Fixes from bracket's first `sir loop` run (5.9.0): sir's own gate decisions per stage, the exact rewrite for a
+// Fixes from project A's first `sir loop` run (5.9.0): sir's own gate decisions per stage, the exact rewrite for a
 // CLI kept in a zsh variable, placeholders inside code, who can turn the sandbox on, and a build budget that
 // charges only what was spent after the build started.
 const test = require('node:test');

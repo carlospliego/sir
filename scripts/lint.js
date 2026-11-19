@@ -14,6 +14,7 @@
 //   - the one-plugin marketplace entry matches plugin.json and package.json
 //   - agent and skill guidance never gives a `cd … &&` chain
 //   - stack-agnostic: no stack literals outside lib/stack.js, review/ and packs/
+//   - no other project's name, task ids or the owner's local paths in any tracked file (scripts/project-names.js)
 //   - hygiene: no absolute user paths, no dated model ids, no BSD-only `sed -i ''`,
 //     and every relative markdown link resolves
 
@@ -274,6 +275,18 @@ function lintMarketplace() {
 }
 
 lintSkills();
+// Another project's name, task ids or the owner's local paths, in any tracked text file.
+function lintProjectNames() {
+  const { leaks } = require('./project-names');
+  const tracked = require('child_process').execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e8 }).split('\0').filter(Boolean);
+  for (const f of tracked) {
+    let text;
+    try { text = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch { continue; }
+    if (text.includes('\0')) continue;
+    for (const l of leaks(text)) problems.push(`${f}:${l.line}:${l.column}: names another project or the owner's machine; use a neutral label ("project A")`);
+  }
+}
+
 lintMarketplace();
 lintPacks();
 lintNeutral();
@@ -283,6 +296,7 @@ lintHooks();
 lintSchemas();
 lintPolicy();
 lintHygiene();
+lintProjectNames();
 
 if (problems.length) {
   console.error(`sir lint: ${problems.length} problem(s)`);

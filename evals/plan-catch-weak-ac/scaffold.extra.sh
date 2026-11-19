@@ -1,4 +1,4 @@
-# Catch: every task AC holds, but none covers US-1's rule that only reconciliation may confirm a position: T-02's booking path is free to re-confirm one (bracket #152's root, an AC weaker than its spec).
+# Catch: every task AC holds, but none covers US-1's rule that only reconciliation may confirm a position: T-02's booking path is free to re-confirm one (a real bug's root, an AC weaker than its spec).
 mkdir -p work/specs/restart-recovery src
 # The modules the plan changes, as they are before it: no recovery gate yet.
 cat > src/recovery.js <<'JS'

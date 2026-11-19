@@ -1,7 +1,7 @@
 'use strict';
 // `sir task amend` (5.14.0): under /sir:yolo nobody is there to repin, so the session corrects a pinned criterion
-// it found wrong and the PR lists the change. The cottonwood run (2026-11-15) stopped twice for this: CCGE-058's
-// quoted command and CCGE-079's DST boundary instant, each waiting hours for the owner to edit and repin.
+// it found wrong and the PR lists the change. a real /sir:yolo run (2026-11-15) stopped twice for this: APP-058's
+// quoted command and APP-079's DST boundary instant, each waiting hours for the owner to edit and repin.
 // It may never make a task pass by rewording what it must do: a judged criterion, an allow-test criterion and a
 // third amendment are refused, and only the main thread of the /sir:yolo session may run it.
 const test = require('node:test');
@@ -14,11 +14,11 @@ const task = require('../lib/task');
 
 const SESSION = 'amend-s1';
 const CONTRACT = {
-  title: 'Weekly report counts missed calls',
-  goal: 'report counts missed calls by Denver date.',
+  title: 'Weekly report counts events',
+  goal: 'report counts events by local date.',
   acceptance_criteria: [
-    '`report --from 2026-11-01` counts a missed_call at 2026-11-01T07:00:00Z but not one at 2026-11-01T06:59:59Z',
-    '`report --to 2026-11-15` prints missed calls 1 for the fixture database',
+    '`report --from 2026-11-01` counts a event at 2026-11-01T07:00:00Z but not one at 2026-11-01T06:59:59Z',
+    '`report --to 2026-11-15` prints events 1 for the fixture database',
   ],
 };
 
@@ -42,7 +42,7 @@ function setup({ yolo = true } = {}) {
   return { dir, id, file: path.join(dir, 'work', 'tasks', `${id}.md`) };
 }
 
-const FIX = { index: 1, text: '`report --from 2026-11-01` counts a missed_call at 2026-11-01T06:00:00Z but not one at 2026-11-01T05:59:59Z', reason: 'DST ends 2026-11-01T08:00Z, so 06:59:59Z is 00:59:59 MDT on Nov 1 (spec AC-1.2: the Denver date counts)' };
+const FIX = { index: 1, text: '`report --from 2026-11-01` counts a event at 2026-11-01T06:00:00Z but not one at 2026-11-01T05:59:59Z', reason: 'DST ends 2026-11-01T08:00Z, so 06:59:59Z is already Nov 1 local time (the spec counts the local date)' };
 const amend = (dir, id, inp, session = SESSION) => cli(dir, ['task', 'amend', id, '--session', session, '--json', JSON.stringify(inp)]);
 const pass = (n) => ({ results: Array.from({ length: n }, (_, i) => ({ index: i + 1, verdict: 'PASS', method: 'enumerate', evidence: 'e' })) });
 
@@ -65,7 +65,7 @@ test('under /sir:yolo, task amend corrects a wrong criterion in the contract and
   // verify record expects the amended criteria, and the pin still holds against a later rewording.
   const ok = cli(dir, ['verify', 'record', id, '--json', JSON.stringify(pass(2))]);
   assert.doesNotMatch(ok.stdout + ok.stderr, /acceptance criteria changed/, ok.stdout + ok.stderr);
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('missed calls 1', 'missed calls 2'));
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('events 1', 'events 2'));
   assert.match(cli(dir, ['verify', 'record', id, '--json', JSON.stringify(pass(2))]).stdout, /acceptance criteria changed .*: AC2/);
 });
 
@@ -88,7 +88,7 @@ test('task amend never rewords a judged criterion: a logged verifier return or a
   const t = setup();
   const rec = cli(t.dir, ['verify', 'record', t.id, '--json', JSON.stringify({ results: [{ index: 1, verdict: 'PASS', method: 'enumerate', evidence: 'e' }, { index: 2, verdict: 'FAIL', method: 'enumerate', evidence: 'e' }] })]);
   assert.deepEqual(rec.json.failing, [2], rec.stdout + rec.stderr);
-  const r2 = amend(t.dir, t.id, { index: 2, text: '`report --to 2026-11-15` prints missed calls 2 for the fixture database', reason: 'r' });
+  const r2 = amend(t.dir, t.id, { index: 2, text: '`report --to 2026-11-15` prints events 2 for the fixture database', reason: 'r' });
   assert.match(r2.stdout + r2.stderr, /AC2 has been judged/);
 });
 
@@ -97,7 +97,7 @@ test('task amend refuses an allow-test criterion, a third amendment, an empty re
   assert.match(amend(dir, id, { ...FIX, reason: ' ' }).stderr + amend(dir, id, { ...FIX, reason: ' ' }).stdout, /reason is required/);
   assert.match(amend(dir, id, { ...FIX, index: 9 }).stdout + amend(dir, id, { ...FIX, index: 9 }).stderr, /has no pinned AC9/);
   assert.equal(amend(dir, id, FIX).code, 0);
-  assert.equal(amend(dir, id, { index: 2, text: '`report --to 2026-11-15` prints missed calls 1 for the fixture database (fixture: two calls)', reason: 'r' }).code, 0);
+  assert.equal(amend(dir, id, { index: 2, text: '`report --to 2026-11-15` prints events 1 for the fixture database (fixture: two calls)', reason: 'r' }).code, 0);
   const third = amend(dir, id, { index: 1, text: FIX.text + ' exactly', reason: 'r' });
   assert.match(third.stdout + third.stderr, /already has 2 amended criteria/);
   const g = require('../lib/test-guard');

@@ -1,6 +1,6 @@
 'use strict';
 // B1 (docs/roadmap.md, Phase 2): the gate resolves `NAME=<literal path>` set earlier in the same command. Unresolved
-// shell variables were the largest single cause of gate denials in bracket (26 of 70) and long-light (28 of 104):
+// shell variables were the largest single cause of gate denials in project A (26 of 70) and project B (28 of 104):
 // `D=<temp dir>; rm -rf $D` was judged as `rm -rf ./$D`, a path in the repository. A resolved variable must get
 // exactly the decision its literal path gets, and anything the gate cannot be sure of stays unresolved, so it
 // fails closed as before: reassignment, subshells and groups, loops and conditionals, `$(...)`, globs, unset
