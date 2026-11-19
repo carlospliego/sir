@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.16.2] — 2026-11-19
+
 ### Fixed
 - **A sandboxed Node build can write npm's cache, and Playwright can fetch its browsers.** In a real `/sir:yolo` run, the npm registry was allowed and the scaffold still stopped. npm could not write `~/.npm` (EPERM), and Playwright could not download Chromium from `cdn.playwright.dev` (403) or write the folder it keeps browsers in. The run settings in `.claude/settings.local.json` now make `~/.npm` writable in a Node repo. That includes a repo with no code yet whose allow list names the npm registry. When the project depends on Playwright, they also make its browser folder writable (`~/Library/Caches/ms-playwright` on macOS, `~/.cache/ms-playwright` elsewhere), and sir's proposed allow list adds `cdn.playwright.dev`. A scaffold that is not written yet cannot show a Playwright dependency, so its owner adds that host. `test/sandbox-caches.test.js`.
 
