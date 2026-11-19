@@ -250,6 +250,24 @@ test('yolo merge merges the green PR, fast-forwards the default branch and moves
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/yolo-marker.json'), 'utf8')).branch, 'build/board');
 });
 
+// Inside the OS sandbox a checkout that changes .claude/skills exits 0 and leaves the old file on disk.
+test('yolo merge stops the run when the main checkout does not match the default branch after the pull', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  shippedScaffold(s);
+  const bin = tmpdir('sir-git-shim-');
+  const real = require('child_process').execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\n"${real}" "$@"; c=$?\nif [ "$1" = pull ]; then echo stale > README.md; fi\nexit $c\n`);
+  fs.chmodSync(path.join(bin, 'git'), 0o755);
+  const env = { ...s.env, PATH: `${bin}:${s.env.PATH}` };
+  const r = withEnv(env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => require('../lib/yolo').merge(s.dir, INIT, { session: SESSION })));
+  assert.equal(r.ok, false, JSON.stringify(r));
+  assert.equal(r.stopped, true);
+  assert.match(r.reason, /does not match main after the pull: README\.md/);
+  const st = JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json'), 'utf8'));
+  assert.ok(st.merged.scaffold, 'the merge that happened stays on record');
+});
+
 test('yolo merge refuses and stops the run when the PR is not safe to merge', () => {
   const cases = [
     [{ headRefOid: '0'.repeat(40) }, /exit 3|not the local/], // the PR head lags the pushed branch: not ready

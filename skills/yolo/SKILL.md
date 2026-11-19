@@ -59,6 +59,7 @@ On a stop, say what to do about it, and that `/sir:yolo <initiative>` resumes. N
 ## Guardrails
 - **Only `sir yolo merge` merges.** Never merge with gh or the GitHub API yourself, never with admin rights, never a PR the status did not name.
 - **Never ask; recommend.** Every question takes your recommendation and is recorded (`sir build assume`), including a `/sir:do` question with no clear one, which `/sir:build` alone would stop for. A criterion found wrong before it is judged is corrected with `sir task amend`, not stopped for ([/sir:do's build mode](../do/SKILL.md#build-mode)). What still stops: a judged criterion, an exhausted repair cap, a red→green proof that fails, the budget, a merge GitHub refuses, a policy deny.
+- **Stay inside the OS sandbox.** Never set `dangerouslyDisableSandbox` [sandbox-bypass]. If `sir yolo start` refuses because the sandbox protects its settings, report the command it names: the person who typed `/sir:yolo` runs it once in their own terminal.
 - **Every `/sir:build` guardrail holds** in every build: never commit or push yourself, never skip verification, a red→green proof or `sir ship verify`, never shorten a stage.
 - **Never edit `.sir/runs/yolo/`, `.sir/runs/yolo-marker.json` or `.sir/runs/build/`** by hand: the gate denies it. State changes go through `sir yolo …` and `sir build …`.
 - **Never switch branches yourself**: `sir build start` and `sir yolo merge` move the main checkout.

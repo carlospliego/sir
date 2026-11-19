@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.15.0] — 2026-11-19
+
+### Fixed
+- **A build stays inside the OS sandbox.** A session in a task worktree could not write sir's state in the main checkout, so it re-ran sir with the sandbox off, and the habit spread: in a real `/sir:yolo` run 1,075 of the main session's 1,692 shell commands ran unsandboxed, the project's tests among them. `sir build start`, `sir yolo start` and `sir yolo init` now write `.claude/settings.local.json` first (new `sir policy sandbox [--write]`): sir's state is writable, and only named commands run outside the sandbox (`gh`, `git push|fetch|pull|worktree`, and the sir commands that push, poll or move the main checkout). Commands that run the project's code are never listed. `test/sandbox-run.test.js`.
+- **The gate denies `dangerouslyDisableSandbox` during a build or a `/sir:yolo` run**, in every policy mode, when the sandbox is on [sandbox-bypass]. `sir build status` reports `sandbox: {enabled, bypass_denied}`, and the build report prints it.
+- **`sir yolo merge` no longer builds on a half-applied checkout.** Inside the sandbox, a checkout that changes `.claude/skills` exits 0 and leaves the old file on disk. The merge runs outside the sandbox now, and it stops the run if the main checkout does not match the default branch after the pull.
+- **A task's base commit is still checked inside the sandbox.** The sandbox never allows `git worktree add`, so a failing check could not be compared with its base commit. It now falls back to a plain copy of the base commit's files.
+- **uv works sandboxed.** In a uv project sir allows uv's cache and, on macOS, the system configuration service uv panics without.
+
 ### Fixed
 - **Other projects no longer appear in sir.** The `build start` help showed another project's task ids, shipped comments named it, and the docs, tests and eval labels named the projects sir was measured on. They now use neutral labels (project A, B, C; `APP-115`), and the owner's local paths are gone from tracked files. A comparison of the catch-suite and bench scenarios with the source project found no shared lines, so the scenarios are unchanged. `npm run lint` now fails on a listed project name in any tracked file; the names are stored as hashes (`scripts/project-names.js`). `test/project-names.test.js`.
 
