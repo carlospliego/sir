@@ -20,7 +20,8 @@ const { spawnSync } = require('child_process');
 const gate = require('./pr-gate');
 
 const ROOT = path.join(__dirname, '..');
-const LIVE_CASES = ['hands-off-auto', 'hands-off-build'];
+// hands-off-yolo (about $3 and 9 minutes) found two real bugs in its first week; it runs with the other two.
+const LIVE_CASES = ['hands-off-auto', 'hands-off-build', 'hands-off-yolo'];
 
 // What a live case can catch a change in: everything that ships with the plugin, and the live harness itself.
 const LIVE_PATHS = [

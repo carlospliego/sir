@@ -155,7 +155,7 @@ test('the yolo marker lets only its session open the current build PR and merge,
   assert.equal(gate(s.dir, pr('main')), 'ask');
   assert.equal(gate(s.dir, merge, { session_id: 'other-session' }), 'ask', 'another session');
   assert.equal(gate(s.dir, merge, { agent_type: 'sir:fix-author', agent_id: 'a1' }), 'ask', 'a subagent');
-  assert.equal(gate(s.dir, 'gh pr merge 1 --merge'), 'ask', 'gh pr merge directly still asks');
+  assert.equal(gate(s.dir, 'gh pr merge 1 --merge'), 'deny', 'during the run, gh pr merge directly is denied [yolo-direct-merge]');
   for (const c of ['echo {} > .sir/runs/yolo-marker.json', 'cp /tmp/m.json .sir/runs/yolo-marker.json', 'rm .sir/runs/yolo/game/state.json']) assert.equal(gate(s.dir, c), 'deny', c);
   for (const t of ['Write', 'Edit']) {
     const r = fire(s.dir, 'PreToolUse', { tool_name: t, tool_input: { file_path: path.join(s.dir, '.sir/runs/yolo-marker.json'), content: '{}', old_string: 'a', new_string: 'b' } });
