@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { leaks, leaksInLine, hash } = require('../scripts/project-names');
 
-const COMMON = ['brac', 'ket'].join('');
+const COMMON = ['bra', 'cket'].join('');
 const IDS = ['BR', 'AC'].join('');
 const HYPHENATED = ['long', 'light'].join('-');
 
