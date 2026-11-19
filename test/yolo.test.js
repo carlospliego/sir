@@ -138,6 +138,30 @@ test('yolo start refuses a second active run and a main checkout on an unrelated
   assert.match(yolo(t, ['start', INIT, '--session', SESSION]).json.reason, /main checkout is on feature\/x/);
 });
 
+test('yolo start sets up the sandbox exemptions before it asks gh anything', (t) => {
+  // A real /sir:yolo run in a repo that commits sandbox.enabled: `sir yolo start` ran sandboxed, gh could not verify
+  // TLS there (x509 OSStatus -26276) and reported its token invalid, and start refused on gh before it reached the
+  // step that writes the exemptions. Every retry refused the same way; the session sent the person after the token.
+  const s = setup();
+  fs.mkdirSync(path.join(s.dir, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, '.claude', 'settings.json'), JSON.stringify({ sandbox: { enabled: true } }));
+  const bad = tmpdir('sir-gh-bad-');
+  fs.writeFileSync(path.join(bad, 'gh'), '#!/bin/sh\necho "X Failed to log in to github.com account x (keyring)" >&2\nexit 1\n', { mode: 0o755 });
+  const readiness = require('../lib/readiness');
+  const y = require('../lib/yolo');
+  const env = { ...s.env, PATH: `${bad}:${process.env.PATH}` };
+  t.mock.method(readiness, 'insideSandbox', () => true);
+  const r = withEnv(env, () => y.start(s.dir, INIT, { session: SESSION }));
+  assert.equal(r.ok, false);
+  assert.doesNotMatch(r.reason, /gh cannot reach GitHub/, 'not blamed on gh: gh never ran outside the sandbox');
+  assert.match(r.reason, /alone in its own Bash call/);
+  const excluded = JSON.parse(fs.readFileSync(path.join(s.dir, '.claude', 'settings.local.json'), 'utf8')).sandbox.excludedCommands;
+  assert.ok(excluded.includes('node "*/bin/sir.js" yolo *'), 'the exemptions are written, so the next call runs outside');
+  assert.equal(fs.existsSync(path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json')), false, 'nothing queued');
+  t.mock.method(readiness, 'insideSandbox', () => false);
+  assert.match(withEnv(env, () => y.start(s.dir, INIT, { session: SESSION })).reason, /gh cannot reach GitHub/, 'outside the sandbox a real gh failure still refuses');
+});
+
 // ---------------------------------------------------------------- the gate
 
 test('the yolo marker lets only its session open the current build PR and merge, and only through sir', () => {
