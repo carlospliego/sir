@@ -58,12 +58,14 @@ Review: <review.run_id>, <review.upheld> upheld   Fixed: <fixed.fixed | none>
 Filed: <fixed.filed | none>
 Assumptions: <assumptions.count> in <assumptions.file>
 Budget: $<used.usd> · <used.tool_calls> tool calls · <used.tokens> tokens (<used.subagent_tokens> in subagents)
+Sandbox: <sandbox.enabled ? on : off> · <sandbox.bypass_denied> attempt(s) to leave it refused
 Lessons: <lessons.count> retro candidate(s): <lessons.top ids | none> — /sir:retro reviews and applies them
 ```
 The Lessons line comes from `sir build status` (`lessons`, what `sir retro signals` found since the build started); report it, never apply a lesson in the build. On a stop, add what to do about it and that `/sir:build <slug>` resumes. With `--once` and the build not done or stopped, end with the next stage and how to run the rest unattended, with the CLI's full path: `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" loop <slug>` in a terminal (one fresh session per stage), or `/sir:build <slug>` to go on here. Never report `done` unless `sir build status` said `done`.
 
 ## Guardrails
 - **One question round**, in plan. After it, a question with a recommendation is answered with it and recorded (`sir build assume`); one without stops the build.
+- **Stay inside the OS sandbox.** Never set `dangerouslyDisableSandbox`: the gate refuses it during a build [sandbox-bypass]. `sir build start` writes the settings a build needs. If the sandbox still blocks a step, stop the build and name the command.
 - **Never commit or push yourself.** Commits come from `sir task commit`, `sir fix apply --here` and `sir ship commit`; the push is `/sir:ship`'s. Never on the default branch, never a force-push.
 - **Never skip verification, a red→green proof or `sir ship verify`** to keep a build moving: stop it instead.
 - **Never shorten a stage.** Build mode overrides only the steps it names; every other step of the stage skill runs as written, however small the task (the survey, EnterWorktree, both verification rounds). No one is watching, so the steps are the only check.
