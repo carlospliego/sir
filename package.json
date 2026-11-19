@@ -26,6 +26,7 @@
     "pr-check": "node scripts/pr-check.js",
     "gaps": "node scripts/gaps.js",
     "bench:features": "node scripts/bench.js",
-    "catch:weekly": "node scripts/catch-suite.js weekly"
+    "catch:weekly": "node scripts/catch-suite.js weekly",
+    "catch:schedule": "node scripts/schedule-weekly.js install"
   }
 }
