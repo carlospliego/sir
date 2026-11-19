@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **A run whose sandbox cannot reach a package registry is refused before it starts.** In a real `/sir:yolo` run, a new repo committed a sandbox whose allow list reached only GitHub. That is the list sir proposes when it detects no stack. `sir yolo start` queued the initiative, and `sir build start` moved the main checkout to the scaffold's branch. Only then did the agent probe and find that npm was blocked (E403) and that it could not bind a local port (EPERM), so it stopped and suggested registry hosts from memory. With the sandbox on, `sir yolo start` and `sir build start` now refuse, before anything changes, when no settings layer allows a domain beyond the git host. A mirror counts. The refusal names the command to run in your own terminal: `sir policy suggest-settings --write`, which adds the detected stack's registries, or, in a repo with no code yet, `--stack <name>` for the scaffold's stack (new flag).
+- **Sandboxed test suites can listen on localhost.** sir's sandbox never set `network.allowLocalBinding`, so a dev server, Playwright or an HTTP test failed with EPERM. sir's proposal (`suggest-settings`, `/sir:init`, `sir yolo init`) and the run settings in `.claude/settings.local.json` now allow it. Local binding opens no outbound network. An owner's explicit `false` is kept.
+
 ## [5.16.0] — 2026-11-19
 
 ### Fixed
