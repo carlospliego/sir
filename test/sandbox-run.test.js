@@ -223,6 +223,52 @@ test('the weekly schedule runs the catch suite from the main checkout with the o
   assert.match(p, /<key>PATH<\/key><string>\/a:\/b<\/string>/);
 });
 
+// A replay of a real project's task found this: the project commits `sandbox.enabled` in .claude/settings.json, and a
+// fresh clone has no settings.local.json. The first `sir build start` ran inside the sandbox, could not write the
+// settings it needs (the sandbox protects settings files) and the hands-off build stopped at its first command. A
+// SessionStart hook runs outside the sandbox, so it writes them before any command runs.
+test('a session in a sir repo whose sandbox is on gets sir\'s sandbox settings before its first command', () => {
+  const spine = require('../hooks/bin/state-spine');
+  const on = initRepo(); sandboxOn(on);
+  const out = spine.decide({ cwd: on, source: 'startup' });
+  assert.ok(fs.existsSync(localFile(on)), 'settings.local.json written at session start');
+  assert.ok(local(on).sandbox.excludedCommands.includes('node "*/bin/sir.js" build start *'));
+  assert.match(out.hookSpecificOutput.additionalContext, /sandbox settings/);
+  assert.equal(git(on, 'status', '--short', '--', '.claude/settings.local.json'), '', 'never shows as a change');
+  const again = spine.decide({ cwd: on, source: 'resume' });
+  assert.doesNotMatch((again && again.hookSpecificOutput.additionalContext) || '', /sandbox settings/, 'written once');
+
+  const off = initRepo();
+  const home = process.env.HOME; process.env.HOME = tmpdir(); // the owner's own settings may turn the sandbox on
+  try { spine.decide({ cwd: off, source: 'startup' }); } finally { process.env.HOME = home; }
+  assert.ok(!fs.existsSync(localFile(off)), 'sandbox off: nothing written');
+
+  const plain = tmpdir(); git(plain, 'init', '-q'); sandboxOn(plain);
+  spine.decide({ cwd: plain, source: 'startup' });
+  assert.ok(!fs.existsSync(localFile(plain)), 'not a sir repo: nothing written');
+});
+
+// The same replay: the first task's `git worktree add` ran alone, matched excludedCommands and worked; the second task's
+// ran inside `S=...; node ... task begin ...; git worktree add ...`. A compound command stays sandboxed, where
+// git worktree can never write .git/worktrees, and the build stopped. The gate refuses that shape before it runs.
+test('with the sandbox on, git worktree runs only as its own plain call', () => {
+  const dir = initRepo(); sandboxOn(dir);
+  const deny = (c) => { const r = bash(dir, c); assert.equal(r.decision, 'deny', `${c}: ${JSON.stringify(r)}`); assert.equal(r.rule, 'sandbox-own-call', c); assert.match(r.reason, /own Bash call/); };
+  const passes = (c) => assert.notEqual(bash(dir, c).rule, 'sandbox-own-call', c);
+  deny('S=x; node /p/bin/sir.js task begin T-1 && git worktree add .claude/worktrees/t1 -b worktree-t1 abc123');
+  deny('cd /tmp && git worktree add .claude/worktrees/t1 -b w HEAD');
+  deny('git worktree add .claude/worktrees/t1 -b w HEAD | tail -1');
+  deny('git -C /repo worktree add .claude/worktrees/t1 -b w HEAD');
+  deny('git worktree remove --force .claude/worktrees/t1; echo ok');
+  passes('git worktree add .claude/worktrees/t1 -b worktree-t1 abc123');
+  passes('git worktree remove --force .claude/worktrees/t1');
+  passes('git worktree list | head -3');
+  passes('gh pr view 3 --json state | head -1');
+  const off = initRepo();
+  const home = process.env.HOME; process.env.HOME = tmpdir();
+  try { assert.notEqual(bash(off, 'cd /tmp && git worktree add x -b w HEAD').rule, 'sandbox-own-call', 'sandbox off: not sir\'s to judge'); } finally { process.env.HOME = home; }
+});
+
 test('a sir command run with no arguments is exempt too, not only one with arguments', () => {
   // A real /sir:yolo run: `sir ship cleanup` (no arguments) stayed sandboxed under `... ship cleanup *`, could not
   // delete a task worktree holding .claude/settings.json, and the session reached for dangerouslyDisableSandbox.
