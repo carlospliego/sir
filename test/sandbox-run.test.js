@@ -222,3 +222,26 @@ test('the weekly schedule runs the catch suite from the main checkout with the o
   assert.match(p, /<key>Weekday<\/key><integer>0<\/integer><key>Hour<\/key><integer>3<\/integer>/);
   assert.match(p, /<key>PATH<\/key><string>\/a:\/b<\/string>/);
 });
+
+test('a sir command run with no arguments is exempt too, not only one with arguments', () => {
+  // A real /sir:yolo run: `sir ship cleanup` (no arguments) stayed sandboxed under `... ship cleanup *`, could not
+  // delete a task worktree holding .claude/settings.json, and the session reached for dangerouslyDisableSandbox.
+  const x = readiness.SANDBOX_EXCLUDED;
+  for (const c of ['ship cleanup', 'build integrate', 'ship pr']) {
+    for (const p of [`node */bin/sir.js ${c}`, `node "*/bin/sir.js" ${c}`]) {
+      assert.ok(x.includes(p), `bare: ${p}`);
+      assert.ok(x.includes(`${p} *`), `with arguments: ${p} *`);
+    }
+  }
+  assert.ok(x.includes('git worktree prune'), 'git worktree prune alone');
+});
+
+test('sir ship cleanup refuses inside the sandbox before it removes anything', (t) => {
+  const dir = initRepo();
+  sandboxOn(dir);
+  t.mock.method(readiness, 'insideSandbox', () => true);
+  const r = require('../lib/ship').cleanup(dir);
+  assert.equal(r.sandboxed, true);
+  assert.match(r.reason, /sir ship cleanup .*alone in its own Bash call/);
+  assert.equal(r.removed, undefined, 'nothing attempted');
+});
