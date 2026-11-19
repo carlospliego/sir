@@ -5,6 +5,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ## [Unreleased]
 
 ### Fixed
+- **A fresh clone of a repo that commits `sandbox.enabled` builds hands-off.** A replay of a real project's tasks found every `/sir:build` stopped at its first command: the project turns the sandbox on in its tracked `.claude/settings.json`, a clone has no `.claude/settings.local.json`, and the sandboxed `sir build start` could not write the settings it needs. The SessionStart hook runs outside the sandbox, so in a sir repo whose sandbox is on it now writes them before the first command runs (`test/sandbox-run.test.js`).
+
+### Fixed
 - **An init re-run keeps CLAUDE.md current.** After the scaffold merged, init filled the checks in `.sir/config.yaml`, but the project's CLAUDE.md still said "No checks configured yet" and kept its "What this is" placeholder. A re-run now rewrites only the lines init generated and nobody edited: the checks block, and, under `/sir:yolo`, the placeholder, which points to the initiative's `project.md`. `test/init.test.js`.
 - **`/sir:retro` remembers what the owner declined.** A real retro proposed again the counts the owner had declined a week earlier. `sir retro record` now keeps every decision (`.sir/runs/retro/decisions.jsonl`), and `sir retro signals` leaves out a declined signal until its count grows (`declined_hidden`; `--all` shows it). `test/retro.test.js`.
 - **`/sir:retro` says whose fix it is.** It proposed only project edits for problems sir itself caused. Each signal now has a `scope`, `project` or `sir` (suggested from sir's own rules and commands, judged by the session). A `sir` finding changes nothing in the project: it is written for sir's developer to `.sir/runs/retro/for-sir.md`, without the project's code or data.

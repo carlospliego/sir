@@ -222,3 +222,28 @@ test('the weekly schedule runs the catch suite from the main checkout with the o
   assert.match(p, /<key>Weekday<\/key><integer>0<\/integer><key>Hour<\/key><integer>3<\/integer>/);
   assert.match(p, /<key>PATH<\/key><string>\/a:\/b<\/string>/);
 });
+
+// A replay of a real project's task found this: the project commits `sandbox.enabled` in .claude/settings.json, and a
+// fresh clone has no settings.local.json. The first `sir build start` ran inside the sandbox, could not write the
+// settings it needs (the sandbox protects settings files) and the hands-off build stopped at its first command. A
+// SessionStart hook runs outside the sandbox, so it writes them before any command runs.
+test('a session in a sir repo whose sandbox is on gets sir\'s sandbox settings before its first command', () => {
+  const spine = require('../hooks/bin/state-spine');
+  const on = initRepo(); sandboxOn(on);
+  const out = spine.decide({ cwd: on, source: 'startup' });
+  assert.ok(fs.existsSync(localFile(on)), 'settings.local.json written at session start');
+  assert.ok(local(on).sandbox.excludedCommands.includes('node "*/bin/sir.js" build start *'));
+  assert.match(out.hookSpecificOutput.additionalContext, /sandbox settings/);
+  assert.equal(git(on, 'status', '--short', '--', '.claude/settings.local.json'), '', 'never shows as a change');
+  const again = spine.decide({ cwd: on, source: 'resume' });
+  assert.doesNotMatch((again && again.hookSpecificOutput.additionalContext) || '', /sandbox settings/, 'written once');
+
+  const off = initRepo();
+  const home = process.env.HOME; process.env.HOME = tmpdir(); // the owner's own settings may turn the sandbox on
+  try { spine.decide({ cwd: off, source: 'startup' }); } finally { process.env.HOME = home; }
+  assert.ok(!fs.existsSync(localFile(off)), 'sandbox off: nothing written');
+
+  const plain = tmpdir(); git(plain, 'init', '-q'); sandboxOn(plain);
+  spine.decide({ cwd: plain, source: 'startup' });
+  assert.ok(!fs.existsSync(localFile(plain)), 'not a sir repo: nothing written');
+});
