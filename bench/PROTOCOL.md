@@ -38,6 +38,8 @@ The first round's cases were single small features, so plain Claude Code passed 
 2. **Bench (fresh runs only):** `node scripts/bench.js helpdesk scheduler --runs 3`, 6 sir runs and 6 plain runs, scored and decided by the rules below (held-out = `scheduler`, seen = `helpdesk`). Pilot rows are not counted.
 3. **Expected cost:** sir about $4–7 a run on these larger briefs, plain about $0.30. Total about **$25–45**, plus the pilot.
 
+**Pilot result (2026-11-19): stopped at the ceiling again.** Plain Claude Code (sonnet) passed every hidden test in all 4 pilot runs: `helpdesk` 36/36 and `scheduler` 38/38, twice each, at about $0.35 and 90 s a run ($1.41 in all). Under the rule above, the sir arm was not run. Ten-module apps with cross-module traps do not separate the arms either, as long as the brief states everything the hidden tests check: a capable model that reads the whole brief passes. What could separate them is work where that does not hold: a codebase too large to read whole, a brief that leaves real decisions open, or a long run of dependent tasks. That is the G28 replay of a real project's past tasks, scored by acceptance tests written blind from its spec.
+
 ## Scoring
 A run's score is the share of hidden tests it passes (`passed / reference total`). A run that left no branch is graded at HEAD and still counts. For each arm, report the mean score per case, the pooled mean, cost and wall time.
 
