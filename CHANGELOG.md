@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Added
+- **Three catch pairs from a second project's real runs** (GAPS.md G1): `catch-recorded-order`, `catch-local-day` and `catch-error-lists`, with twins, in generic code. The catch suite was calibrated on one project's catches only. In the second project's run, the verifier passed all 260 criteria it judged and the refuter refuted 2 of 258; these pairs mirror those catches and one contract error the session found. Baseline: 30/30 runs ($4.79). They join the pooled check only (`gating: false`), because gating them would loosen the per-case cut from 2 to 1 for 16 other cases; how they gate is the owner's call.
+
 ## [5.15.0] — 2026-11-19
 
 ### Fixed
