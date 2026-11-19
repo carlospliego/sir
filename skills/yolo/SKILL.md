@@ -19,6 +19,7 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
   - sir's hooks are not running in this session;
   - this session's transcript has no `/sir:yolo <initiative>` a person typed;
   - another run is active;
+  - the sandbox is on and its run settings cannot be written, or this call ran inside the sandbox (it checks both before gh, which fails there);
   - gh is not authenticated;
   - the main checkout is on a branch that is neither the default branch nor one of this initiative's build branches.
 
