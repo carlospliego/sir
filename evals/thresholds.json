@@ -1,6 +1,6 @@
 {
   "updated": "2026-11-09",
-  "note": "Computed by scripts/eval-thresholds.js calibrate from the baseline runs; change only through a PR the owner reviews.",
+  "note": "Computed by scripts/eval-thresholds.js calibrate from the baseline runs; change only through a PR the owner reviews. Cases added later join the pooled check only (gating: false) until the owner recalibrates: gating them would loosen every other case cut.",
   "rule": {
     "runs": 3,
     "rerun_runs": 3,
@@ -211,6 +211,66 @@
       "cut": 1,
       "false_fail": 0.00032,
       "power_at_0_3": 0.42
+    },
+    "catch-error-lists": {
+      "group": "catches",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "catch-error-lists-twin": {
+      "group": "twins",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "catch-local-day": {
+      "group": "catches",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "catch-local-day-twin": {
+      "group": "twins",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "catch-recorded-order": {
+      "group": "catches",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
+    },
+    "catch-recorded-order-twin": {
+      "group": "twins",
+      "n": 5,
+      "k": 5,
+      "p": 0.857,
+      "gating": false,
+      "cut": null,
+      "false_fail": null,
+      "power_at_0_3": null
     }
   }
 }
