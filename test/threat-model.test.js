@@ -37,7 +37,7 @@ test('sir build start warns when the sandbox is off, and not when it is on', () 
   assert.ok(w, JSON.stringify(r.json));
   assert.match(w, /sir policy suggest-settings --write/, 'it says how to turn it on');
   assert.match(w, /docs\/threat-model\.md/);
-  const on = initRepo({ 'src/a.js': '1;\n', '.claude/settings.json': JSON.stringify({ sandbox: { enabled: true } }) });
+  const on = initRepo({ 'src/a.js': '1;\n', '.claude/settings.json': JSON.stringify({ sandbox: { enabled: true, network: { allowedDomains: ['github.com', 'registry.npmjs.org'] } } }) });
   brief(on);
   const r2 = cli(on, ['build', 'start', 'feat-x', '--brief', 'work/briefs/feat-x.md'], undefined, { HOME: home });
   assert.equal(r2.code, 0, r2.stdout);

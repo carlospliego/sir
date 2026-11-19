@@ -21,7 +21,7 @@ function defaultBranch(cwd) {
   try { return config.load(cwd, { strict: false }).config.project.default_branch; } catch { return repo.detectDefaultBranch(cwd); }
 }
 
-const { readiness, suggestSettings } = require('../../lib/readiness');
+const { readiness, suggestSettings, REGISTRIES } = require('../../lib/readiness');
 
 module.exports = ({ cmd, out, cwdOf }) => {
   cmd('policy readiness', 'Is this repo ready to move warn → enforce? (from the decision log)', (args, flags) => {
@@ -64,7 +64,10 @@ module.exports = ({ cmd, out, cwdOf }) => {
   cmd('policy suggest-settings', 'Native permission baseline for .claude/settings.json: shows the merge; --write applies it', (args, flags) => {
     const cwd = cwdOf(flags);
     const root = repo.mainRoot(cwd) || cwd;
-    const res = suggestSettings(root, { write: !!flags.write, sandbox: !flags['no-sandbox'] });
+    const stacks = flags.stack ? String(flags.stack).split(',').map((x) => x.trim()).filter(Boolean) : [];
+    const unknown = stacks.find((k) => !REGISTRIES[k]);
+    if (unknown) { out({ error: `unknown stack "${unknown}": use one of ${Object.keys(REGISTRIES).join(', ')}` }); return 1; }
+    const res = suggestSettings(root, { write: !!flags.write, sandbox: !flags['no-sandbox'], stacks });
     out({ file: res.file, written: !!flags.write, added: res.added, note: 'git push is intentionally not an ask rule: outside /sir:ship the sir gate asks (enforce mode); during ship it is allowed for the shipped branch. The sandbox is Claude Code\'s OS-level Bash sandbox (writes confined to the project and temp dirs; network limited to allowedDomains); an existing sandbox.enabled: false is kept. Use --no-sandbox to skip it.' });
   });
 

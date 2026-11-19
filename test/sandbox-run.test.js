@@ -14,7 +14,8 @@ const { sandboxNeeds } = require('../lib/stack');
 const localFile = (dir) => path.join(dir, '.claude', 'settings.local.json');
 const local = (dir) => JSON.parse(fs.readFileSync(localFile(dir), 'utf8'));
 const put = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof o === 'string' ? o : JSON.stringify(o)); };
-const sandboxOn = (dir) => put(path.join(dir, '.claude', 'settings.json'), { sandbox: { enabled: true } });
+// A registry beyond the git host: a run whose sandbox reaches only GitHub is refused (test/sandbox-network.test.js).
+const sandboxOn = (dir) => put(path.join(dir, '.claude', 'settings.json'), { sandbox: { enabled: true, network: { allowedDomains: ['github.com', 'registry.npmjs.org'] } } });
 const bash = (dir, command, extra = {}, who = {}) => policy.evaluate({ toolName: 'Bash', toolInput: { command, ...extra }, cwd: dir, sessionId: 's1', ...who });
 const OFF = { dangerouslyDisableSandbox: true };
 

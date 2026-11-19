@@ -20,6 +20,7 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
   - this session's transcript has no `/sir:yolo <initiative>` a person typed;
   - another run is active;
   - the sandbox is on and its run settings cannot be written, or this call ran inside the sandbox (it checks both before gh, which fails there);
+  - the sandbox is on and its network allow list reaches only the git host, so no build could install packages. The person runs the command it names in their own terminal.
   - gh is not authenticated;
   - the main checkout is on a branch that is neither the default branch nor one of this initiative's build branches.
 

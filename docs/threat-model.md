@@ -24,7 +24,7 @@ sir's policy gate is a `PreToolUse` hook that judges each tool call before it ru
 - **The supply chain.** Plugins you install (sir included), their hooks and skills, MCP servers and your project's dependencies all run with your rights. A malicious skill or package is outside what the gate can judge (Snyk found 76 malicious payloads among about 4,000 public skills).
 
 ## What you provide
-1. **The OS sandbox.** Claude Code's sandbox confines Bash writes to the project and temp directories and limits the network to an allow list. `sir policy suggest-settings --write` (or `/sandbox`) turns it on in `.claude/settings.json`, allowing your git host and your stack's package registries. `sir build start` warns when it is off.
+1. **The OS sandbox.** Claude Code's sandbox confines Bash writes to the project and temp directories and limits the network to an allow list. `sir policy suggest-settings --write` (or `/sandbox`) turns it on in `.claude/settings.json`, allowing your git host and your stack's package registries, and local binding so tests can listen on localhost (it opens no outbound network). `sir build start` warns when it is off. With it on, `sir build start` and `sir yolo start` refuse a run whose allow list reaches only the git host: the build could not install packages.
 2. **Few credentials.** Don't keep production keys or broad cloud credentials in the environment of a session that builds code. Give `gh` a token scoped to the repository.
 3. **Branch protection on the forge.** Require a review before merge on the default branch. sir merges only under `/sir:yolo`, which never uses admin rights, so this protection also stops every `/sir:yolo` run at its first merge. Choose per repo.
 4. **Claude Code 2.1.319 or later.**
