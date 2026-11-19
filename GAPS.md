@@ -4,7 +4,7 @@ Where sir falls short of its own goal: **hand it a spec and let it run, and get 
 
 ## Score
 <!-- gaps:score:start -->
-**Score: 77/100** · open 4 · partial 5 · fixed 19 · weighted debt 14.5 of 63
+**Score: 79/100** · open 4 · partial 4 · fixed 20 · weighted debt 13.5 of 63
 <!-- gaps:score:end -->
 
 How it is computed: 100 × (1 − debt ÷ total). Each gap weighs **high 3, medium 2, low 1**; an **open** gap counts fully, **partial** half, **fixed** not at all. Fixed gaps stay in the table, so fixing raises the score and finding new gaps lowers it.
@@ -39,7 +39,7 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 | G14 | No skill that diagnoses a failed or expensive run from its traces | low | fixed | A `/sir:diagnose` (or metrics mode) explains one real failed run from `.sir/runs` |
 | G15 | No minimum Claude Code version, though recent releases fixed a worktree sandbox escape and auto-mode `-p` exiting 0 on refusals | medium | fixed | `sir init` and `sir build start` refuse (or warn) below a pinned minimum version, the README states it, and a test pins the check |
 | G16 | Live cases and evals load the user's own plugins and hooks, so results depend on whose machine runs them | medium | fixed | `scripts/e2e.js` runs sessions with `--setting-sources project,local` (or equivalent), a test checks the flag, and the live cases still pass |
-| G17 | Evals and live cases run only by hand, so they rot unnoticed | medium | partial | The eval suite and live cases run on a schedule (a routine or cron), regressions against `evals/baseline.json` are reported, and the baseline is never older than 7 days |
+| G17 | Evals and live cases run only by hand, so they rot unnoticed | medium | fixed | The eval suite and live cases run on a schedule (a routine or cron), regressions against `evals/baseline.json` are reported, and the baseline is never older than 7 days |
 | G18 | No way to see what sir will do before it does it, so adopting it means trusting a large skill library blind | low | fixed | A command or doc lists, for a given skill, the steps, agents, commands and permissions it will use, generated from the skill files and checked by a test |
 | G19 | Two parallel-build guardrails are prose only: the done-gate across a batch, and an implementer writing only its own worktree | medium | fixed | Tests show the done-gate blocks a Stop while any task of the batch is mid-run, and the gate denies an implementer a write to another task's worktree |
 | G20 | The main session's orchestration is 40–50% of a task's cost | medium | open | Project A's cost per task falls from about $6.60 to about $4.50 (and a small change to about $1) with the catch suite green and no drop on the G2 bench |
@@ -205,6 +205,8 @@ sir sits where three approaches meet: spec-driven development (Spec Kit, Kiro: s
 **Status (2026-11-08, second run): fixed** (PR #34). `scripts/e2e.js:114,209` pass `--setting-sources project,local` to the case session and the judge; `test/e2e-isolation.test.js` checks both; `hands-off-auto` and `hands-off-build` passed isolated in every pr-check since (PRs #35–#40).
 
 ### G17 — Evals run only by hand, so they rot
+
+**Status (2026-11-19): fixed.** `npm run catch:schedule` (scripts/schedule-weekly.js) installs a launchd agent that runs the whole catch suite (3 runs a case, recorded to the catch history and judged by evals/thresholds.json) and the three live cases every Sunday at 03:00, or at the next wake. A failure raises a notification and is logged to ~/Library/Logs/sir-catch-weekly.log. macOS only.
 **Evidence:** `evals/baseline.json` was last updated 2026-10-18. `verify-false-pass` and five other cases could not record results after the input-file convention, and nobody noticed until a new eval failed the same way (fixed in PR #32). There is no CI (removed in PR #27); pr-check runs only the two hands-off cases. Thoughtworks Radar Vol 35 ("harness quality evaluation", Assess): run the evals for the non-deterministic parts on a schedule, nightly or in CI.
 **Fix:**
 1. A scheduled routine (or cron) that runs `node scripts/e2e.js` over `evals/` and `scripts/eval-report.js --from-e2e` against the baseline, and reports regressions.
@@ -356,5 +358,5 @@ Not re-measured for 5.4.0 (2026-11-08): Project A's `.sir/runs/` and the full hi
 | 2026-11-07 | 0 | 14 | 0 | 0 | first review: 14 gaps from the harness landscape review |
 | 2026-11-08 | 55 | 11 | 4 | 10 | G19 fixed (5.3.x); 5.4.0: G22, G25 fixed, G17 partial, new G20–G25 (gate holes G23, G24); project A only; research skipped (same-day run); evidence not re-measured (other machine) |
 | 2026-11-09 | 77 | 4 | 5 | 19 | G28 partial: code graph v1; G26, G27, G21, G14, G13, G18 fixed; G4 partial |
-| 2026-11-18 | 77 | 4 | 5 | 19 |  |
+| 2026-11-18 | 79 | 4 | 4 | 20 |  |
 <!-- gaps:history:end -->

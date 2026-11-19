@@ -12,7 +12,8 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 ## Step 1 — Gather signals
 1. `sir retro signals [--since …]` — deterministic signals, each with `class`, `count`, `evidence`, `fix`, `target`.
 2. Add signals from this conversation that the records cannot see: user corrections ("no, do X"), clarifying questions you had to ask, repeated approvals, wasted tool calls. Classify each the same way.
-Keep the **top 5** by count and impact. Fewer, real fixes beat many speculative ones.
+3. Decide each signal's **scope**: `project` when the fix belongs in this repo, `sir` when sir itself caused it or should have caught it (one of sir's commands, rules, skills or settings misbehaved). `sir retro signals` suggests one; correct it when the evidence says otherwise.
+Keep the **top 5** by count and impact. Fewer, real fixes beat many speculative ones. A signal the owner declined before is left out until it grows (`declined_hidden`); never propose it again unasked. One with `previously` set was decided before: say so.
 
 ## Step 2 — One proposal per signal, one at a time
 For each signal show: evidence → class → the single proposed change, concretely (the file and the exact text/diff). Map:
@@ -26,10 +27,12 @@ For each signal show: evidence → class → the single proposed change, concret
 | lost-decision | record it in the task contract's Constraints or as a lesson |
 | unknown | a trace or check where it failed (describe; implement only on approval) |
 
+A `sir` signal gets no change in this repo. Propose instead the line for sir's developer: what sir did, in terms of sir's commands, rules and settings, and what it should do. Leave out this project's code, data, names and domain. It is recorded to `.sir/runs/retro/for-sir.md`.
+
 Ask: **apply / edit / skip?** Apply only on approval. Lessons are long-term memory: they need a human yes every time.
 
 ## Step 3 — Record
-`sir retro record --json '{"items": [{"id": "...", "class": "...", "decision": "applied|declined|deferred", "change": "..."}]}'` and summarize what changed and where. Suggest committing the changes with the next `/sir:ship`.
+`sir retro record --json '{"items": [{"id": "...", "class": "...", "scope": "project|sir", "count": <the signal's count>, "decision": "applied|declined|deferred", "change": "..."}]}'` and summarize what changed and where. Suggest committing the changes with the next `/sir:ship`.
 
 ## Guardrails
 - **Never write `.sir/policy.yaml`** (it is protected); propose, the human edits.

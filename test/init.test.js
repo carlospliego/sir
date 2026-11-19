@@ -74,3 +74,31 @@ test('init re-run fills checks that were unset when a scaffold adds them', () =>
   assert.equal(cfg.checks.lint, 'npm run lint');
   assert.equal(cfg.project.prefix, 'DEMO', 'existing values kept');
 });
+
+// After the scaffold, init filled the checks in the config but CLAUDE.md still said none were configured.
+test('an init re-run rewrites only its own lines in an existing CLAUDE.md', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { initRepo } = require('./helpers');
+  const init = require('../lib/init');
+  const detect = require('../lib/detect');
+  const dir = initRepo();
+  fs.rmSync(path.join(dir, 'CLAUDE.md'), { force: true });
+  fs.rmSync(path.join(dir, '.sir'), { recursive: true, force: true });
+  fs.rmSync(path.join(dir, 'package.json'), { force: true });
+  init.apply(dir, detect.detect(dir), {});
+  const name = require('../lib/config').load(dir, { strict: false }).config.project.name;
+  const md = path.join(dir, 'CLAUDE.md');
+  assert.match(fs.readFileSync(md, 'utf8'), /No checks configured yet/);
+  fs.appendFileSync(md, '\n## Owner notes\nKeep this.\n');
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'node --test' } }));
+  const r = init.apply(dir, detect.detect(dir), { about: `${name}: see work/initiatives/x/project.md.` });
+  assert.ok(r.updated.includes('CLAUDE.md'));
+  const text = fs.readFileSync(md, 'utf8');
+  assert.doesNotMatch(text, /No checks configured yet/);
+  assert.match(text, /- test: `npm test`/);
+  assert.match(text, /see work\/initiatives\/x\/project\.md\./);
+  assert.doesNotMatch(text, /one or two sentences/);
+  assert.match(text, /Keep this\./);
+  assert.ok(init.apply(dir, detect.detect(dir), {}).kept.includes('CLAUDE.md'), 'a second re-run changes nothing');
+});

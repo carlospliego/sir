@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **An init re-run keeps CLAUDE.md current.** After the scaffold merged, init filled the checks in `.sir/config.yaml`, but the project's CLAUDE.md still said "No checks configured yet" and kept its "What this is" placeholder. A re-run now rewrites only the lines init generated and nobody edited: the checks block, and, under `/sir:yolo`, the placeholder, which points to the initiative's `project.md`. `test/init.test.js`.
+- **`/sir:retro` remembers what the owner declined.** A real retro proposed again the counts the owner had declined a week earlier. `sir retro record` now keeps every decision (`.sir/runs/retro/decisions.jsonl`), and `sir retro signals` leaves out a declined signal until its count grows (`declined_hidden`; `--all` shows it). `test/retro.test.js`.
+- **`/sir:retro` says whose fix it is.** It proposed only project edits for problems sir itself caused. Each signal now has a `scope`, `project` or `sir` (suggested from sir's own rules and commands, judged by the session). A `sir` finding changes nothing in the project: it is written for sir's developer to `.sir/runs/retro/for-sir.md`, without the project's code or data.
+- **A direct merge during `/sir:yolo` is denied in every policy mode** [yolo-direct-merge]: `gh pr merge` and a merge through `gh api`, from the run's session or any of its agents. In warn mode it was only logged. Only `sir yolo merge` merges.
+
+### Added
+- **`npm run pr-check` runs the `/sir:yolo` live case** with the other two (about $3 more). In its first week it found two real bugs.
+- **The catch suite and the live cases run every week by themselves** (GAPS.md G17): `npm run catch:schedule` installs a launchd agent (macOS) that runs `catch-suite.js weekly` and the three live cases every Sunday at 03:00, logs to `~/Library/Logs/sir-catch-weekly.log`, and raises a notification when either fails. `node scripts/schedule-weekly.js status|uninstall`.
+
 ## [5.15.0] — 2026-11-19
 
 ### Fixed

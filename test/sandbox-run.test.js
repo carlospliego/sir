@@ -198,3 +198,27 @@ test('model routing fills in the model, but never rewrites a call in auto mode',
   assert.equal(auto.updatedInput, undefined);
   assert.match(auto.additionalContext, /model: "sonnet"/);
 });
+
+test('during /sir:yolo, the session can merge only through sir yolo merge, in any policy mode and from any agent', () => {
+  const dir = initRepo();
+  put(path.join(dir, '.sir/runs/yolo-marker.json'), { skill: 'yolo', initiative: 'game', session_id: 's1', branch: 'build/x', expires: new Date(Date.now() + 60000).toISOString() });
+  for (const c of ['gh pr merge 2 --squash', 'gh -R o/r pr merge 2', 'gh api -X PUT repos/o/r/pulls/2/merge']) {
+    for (const who of [{}, { agentType: 'sir:fix-author', agentId: 'a1' }]) {
+      const d = bash(dir, c, {}, who);
+      assert.equal(d.decision, 'deny', `${c} ${JSON.stringify(who)}`);
+      assert.equal(d.rule, 'yolo-direct-merge');
+    }
+  }
+  assert.notEqual(bash(dir, 'node "/p/bin/sir.js" yolo merge game --session s1').rule, 'yolo-direct-merge');
+  assert.notEqual(bash(dir, 'gh pr view 2').rule, 'yolo-direct-merge');
+  assert.notEqual(policy.evaluate({ toolName: 'Bash', toolInput: { command: 'gh pr merge 2' }, cwd: dir, sessionId: 'other' }).rule, 'yolo-direct-merge', 'outside the run it is the usual outward ask');
+});
+
+test('the weekly schedule runs the catch suite from the main checkout with the owner\'s PATH', () => {
+  const { plist, LABEL } = require('../scripts/schedule-weekly');
+  const p = plist({ weekday: 7, hour: 3, root: '/r', node: '/n/node', pathEnv: '/a:/b' });
+  assert.match(p, new RegExp(`<string>${LABEL.replace(/\./g, '\\.')}</string>`));
+  assert.match(p, /<string>\/n\/node<\/string><string>\/r\/scripts\/schedule-weekly\.js<\/string><string>run<\/string>/);
+  assert.match(p, /<key>Weekday<\/key><integer>0<\/integer><key>Hour<\/key><integer>3<\/integer>/);
+  assert.match(p, /<key>PATH<\/key><string>\/a:\/b<\/string>/);
+});
