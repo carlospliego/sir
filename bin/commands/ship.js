@@ -71,6 +71,8 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     const cwd = cwdOf(flags);
     const ctx = work.context(cwd);
     const root = repo.mainRoot(cwd) || cwd;
+    const alone = require('../../lib/readiness').needsOwnCall(root, 'sir ship pr');
+    if (alone) { out(alone); return 1; }
     const branch = flags.branch;
     if (!branch || !flags.title) throw new Error('--branch and --title are required');
     const base = flags.base || ctx.config.project.default_branch;

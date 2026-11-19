@@ -162,3 +162,39 @@ test('sir build status reports the sandbox and the bypasses the gate refused sin
   fs.appendFileSync(log, `${JSON.stringify({ ts: '2020-01-01T00:00:00.000Z', rule: 'sandbox-bypass', decision: 'deny' })}\n${JSON.stringify({ ts: new Date(Date.now() + 1000).toISOString(), rule: 'sandbox-bypass', decision: 'deny' })}\n`);
   assert.deepEqual(cli(dir, ['build', 'status', 'feat']).json.sandbox, { enabled: true, bypass_denied: 1 });
 });
+
+test('insideSandbox: only a sandbox refusal counts, and the probe leaves nothing behind', () => {
+  const dir = initRepo();
+  assert.equal(readiness.insideSandbox(dir), false);
+  assert.ok(!fs.existsSync(path.join(dir, '.sir/runs/sandbox-probe')));
+  const fail = (code) => () => { throw Object.assign(new Error(code), { code }); };
+  assert.equal(readiness.insideSandbox(dir, { write: fail('EPERM') }), true);
+  assert.equal(readiness.insideSandbox(dir, { write: fail('EROFS') }), true);
+  assert.equal(readiness.insideSandbox(dir, { write: fail('ENOSPC') }), false);
+});
+
+test('a command that cannot work sandboxed refuses before it does anything, and only with the sandbox on and inside it', (t) => {
+  const dir = initRepo();
+  assert.equal(readiness.needsOwnCall(dir, 'sir yolo merge'), null, 'sandbox off');
+  sandboxOn(dir);
+  assert.equal(readiness.needsOwnCall(dir, 'sir yolo merge'), null, 'exempt, so outside it');
+  t.mock.method(readiness, 'insideSandbox', () => true);
+  const r = readiness.needsOwnCall(dir, 'sir yolo merge');
+  assert.equal(r.sandboxed, true);
+  assert.match(r.reason, /alone in its own Bash call/);
+  const merged = require('../lib/yolo').merge(dir, 'game', { session: 's1' });
+  assert.equal(merged.sandboxed, true, 'refused first, whatever the run state');
+  assert.equal(fs.existsSync(path.join(dir, '.sir/runs/yolo/game/state.json')), false, 'no stop was recorded');
+});
+
+test('model routing fills in the model, but never rewrites a call in auto mode', () => {
+  const { decide } = require('../hooks/bin/model-route');
+  const dir = initRepo();
+  const cfg = path.join(dir, '.sir/config.yaml');
+  fs.appendFileSync(cfg, '\nmodels:\n  check: sonnet\n');
+  const input = { tool_name: 'Agent', cwd: dir, tool_input: { subagent_type: 'sir:ac-verifier', prompt: 'p' } };
+  assert.equal(decide(input).hookSpecificOutput.updatedInput.model, 'sonnet');
+  const auto = decide({ ...input, permission_mode: 'auto' }).hookSpecificOutput;
+  assert.equal(auto.updatedInput, undefined);
+  assert.match(auto.additionalContext, /model: "sonnet"/);
+});

@@ -11,6 +11,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - **The gate denies `dangerouslyDisableSandbox` during a build or a `/sir:yolo` run**, in every policy mode, when the sandbox is on [sandbox-bypass]. `sir build status` reports `sandbox: {enabled, bypass_denied}`, and the build report prints it.
 - **`sir yolo merge` no longer builds on a half-applied checkout.** Inside the sandbox, a checkout that changes `.claude/skills` exits 0 and leaves the old file on disk. The merge runs outside the sandbox now, and it stops the run if the main checkout does not match the default branch after the pull.
 - **A task's base commit is still checked inside the sandbox.** The sandbox never allows `git worktree add`, so a failing check could not be compared with its base commit. It now falls back to a plain copy of the base commit's files.
+- **A compound command can no longer break a merge.** Claude Code keeps `a; sir yolo merge` inside the sandbox even though `sir yolo merge` is exempt. `sir yolo merge`, `sir yolo init`, `sir build start`, `sir build integrate` and `sir ship pr` now detect that and refuse with `sandboxed: true` before they change anything, so running the command alone continues the run.
+- **Model routing no longer gets an agent spawn denied in auto mode.** Auto mode refuses a call a hook rewrote after its review, so a verifier spawn was denied once whenever routing filled in its model. In auto mode the hook now tells the session what to pass instead of rewriting the call.
 - **uv works sandboxed.** In a uv project sir allows uv's cache and, on macOS, the system configuration service uv panics without.
 
 ### Fixed
