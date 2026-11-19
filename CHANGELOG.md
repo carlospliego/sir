@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Fixed
 - **A fresh clone of a repo that commits `sandbox.enabled` builds hands-off.** A replay of a real project's tasks found every `/sir:build` stopped at its first command: the project turns the sandbox on in its tracked `.claude/settings.json`, a clone has no `.claude/settings.local.json`, and the sandboxed `sir build start` could not write the settings it needs. The SessionStart hook runs outside the sandbox, so in a sir repo whose sandbox is on it now writes them before the first command runs (`test/sandbox-run.test.js`).
+- **A sandboxed build no longer stops at its second task's worktree** [sandbox-own-call]. In the same replay, the first task's `git worktree add` ran as its own call and matched the sandbox's excluded commands; the second ran at the end of a compound command, which stays sandboxed, could not write `.git/worktrees`, and the build stopped. With the sandbox on, the gate now refuses `git worktree add/remove/prune` in any other shape, before it runs, and says to run it alone.
 
 ### Fixed
 - **An init re-run keeps CLAUDE.md current.** After the scaffold merged, init filled the checks in `.sir/config.yaml`, but the project's CLAUDE.md still said "No checks configured yet" and kept its "What this is" placeholder. A re-run now rewrites only the lines init generated and nobody edited: the checks block, and, under `/sir:yolo`, the placeholder, which points to the initiative's `project.md`. `test/init.test.js`.

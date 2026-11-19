@@ -247,3 +247,24 @@ test('a session in a sir repo whose sandbox is on gets sir\'s sandbox settings b
   spine.decide({ cwd: plain, source: 'startup' });
   assert.ok(!fs.existsSync(localFile(plain)), 'not a sir repo: nothing written');
 });
+
+// The same replay: the first task's `git worktree add` ran alone, matched excludedCommands and worked; the second task's
+// ran inside `S=...; node ... task begin ...; git worktree add ...`. A compound command stays sandboxed, where
+// git worktree can never write .git/worktrees, and the build stopped. The gate refuses that shape before it runs.
+test('with the sandbox on, git worktree runs only as its own plain call', () => {
+  const dir = initRepo(); sandboxOn(dir);
+  const deny = (c) => { const r = bash(dir, c); assert.equal(r.decision, 'deny', `${c}: ${JSON.stringify(r)}`); assert.equal(r.rule, 'sandbox-own-call', c); assert.match(r.reason, /own Bash call/); };
+  const passes = (c) => assert.notEqual(bash(dir, c).rule, 'sandbox-own-call', c);
+  deny('S=x; node /p/bin/sir.js task begin T-1 && git worktree add .claude/worktrees/t1 -b worktree-t1 abc123');
+  deny('cd /tmp && git worktree add .claude/worktrees/t1 -b w HEAD');
+  deny('git worktree add .claude/worktrees/t1 -b w HEAD | tail -1');
+  deny('git -C /repo worktree add .claude/worktrees/t1 -b w HEAD');
+  deny('git worktree remove --force .claude/worktrees/t1; echo ok');
+  passes('git worktree add .claude/worktrees/t1 -b worktree-t1 abc123');
+  passes('git worktree remove --force .claude/worktrees/t1');
+  passes('git worktree list | head -3');
+  passes('gh pr view 3 --json state | head -1');
+  const off = initRepo();
+  const home = process.env.HOME; process.env.HOME = tmpdir();
+  try { assert.notEqual(bash(off, 'cd /tmp && git worktree add x -b w HEAD').rule, 'sandbox-own-call', 'sandbox off: not sir\'s to judge'); } finally { process.env.HOME = home; }
+});
