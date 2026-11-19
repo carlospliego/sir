@@ -89,6 +89,8 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
   });
 
   cmd('ship cleanup', 'Remove task worktrees whose branches are merged (never forced)', (args, flags) => {
-    out(ship.cleanup(cwdOf(flags)));
+    const r = ship.cleanup(cwdOf(flags));
+    out(r);
+    return r.sandboxed ? 1 : 0;
   });
 };

@@ -102,3 +102,11 @@ test('an init re-run rewrites only its own lines in an existing CLAUDE.md', () =
   assert.match(text, /Keep this\./);
   assert.ok(init.apply(dir, detect.detect(dir), {}).kept.includes('CLAUDE.md'), 'a second re-run changes nothing');
 });
+
+test('init offers Opus as a checker model alongside Sonnet, Haiku and skip', () => {
+  const skill = fs.readFileSync(path.join(__dirname, '..', 'skills', 'init', 'SKILL.md'), 'utf8');
+  const step = skill.split('\n').find((l) => l.includes('**Model routing**'));
+  assert.ok(step, 'Step 5 has a model routing extra');
+  for (const alias of ['sonnet', 'opus', 'haiku', 'inherit']) assert.match(step, new RegExp('`check: ' + alias + '`'), `offers check: ${alias}`);
+  assert.match(step, /Sonnet checks \(Recommended\)/, 'Sonnet stays the recommended default');
+});

@@ -58,7 +58,7 @@ Once per repo, for a [New Project](#new-project).
 
 1. **Create the repo** (`git init`, or a new GitHub repo cloned locally).
 2. **Run `/sir:init`.** On an empty repo most checks are "not configured"; that's expected until the [scaffold](#step-3-plan) is built. Once there's code, check the commands it proposes for `test`, `build` and `lint` carefully: they are how sir judges every task.
-   - Say **yes** to the statusline (live context reading) and to model routing.
+   - Say **yes** to the statusline (live context reading) and to model routing: Sonnet checks by default, Opus checks if you will run `/sir:build` or `/sir:yolo` unattended and want a stronger judge.
 3. **CLAUDE.md:** keep the short map `/sir:init` writes, and add only project-wide rules (naming, architecture boundaries, "never touch X"). It loads on every turn.
 4. **Skills:** none up front. Add one only when a build shows sir missing project-specific *procedure* (booting the simulator, regenerating assets, signing a build). `/sir:retro` helps spot these.
 5. **Optional `.sir/config.yaml` settings:**

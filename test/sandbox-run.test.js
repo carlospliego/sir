@@ -268,3 +268,26 @@ test('with the sandbox on, git worktree runs only as its own plain call', () => 
   const home = process.env.HOME; process.env.HOME = tmpdir();
   try { assert.notEqual(bash(off, 'cd /tmp && git worktree add x -b w HEAD').rule, 'sandbox-own-call', 'sandbox off: not sir\'s to judge'); } finally { process.env.HOME = home; }
 });
+
+test('a sir command run with no arguments is exempt too, not only one with arguments', () => {
+  // A real /sir:yolo run: `sir ship cleanup` (no arguments) stayed sandboxed under `... ship cleanup *`, could not
+  // delete a task worktree holding .claude/settings.json, and the session reached for dangerouslyDisableSandbox.
+  const x = readiness.SANDBOX_EXCLUDED;
+  for (const c of ['ship cleanup', 'build integrate', 'ship pr']) {
+    for (const p of [`node */bin/sir.js ${c}`, `node "*/bin/sir.js" ${c}`]) {
+      assert.ok(x.includes(p), `bare: ${p}`);
+      assert.ok(x.includes(`${p} *`), `with arguments: ${p} *`);
+    }
+  }
+  assert.ok(x.includes('git worktree prune'), 'git worktree prune alone');
+});
+
+test('sir ship cleanup refuses inside the sandbox before it removes anything', (t) => {
+  const dir = initRepo();
+  sandboxOn(dir);
+  t.mock.method(readiness, 'insideSandbox', () => true);
+  const r = require('../lib/ship').cleanup(dir);
+  assert.equal(r.sandboxed, true);
+  assert.match(r.reason, /sir ship cleanup .*alone in its own Bash call/);
+  assert.equal(r.removed, undefined, 'nothing attempted');
+});
