@@ -1,5 +1,5 @@
 'use strict';
-// fix-author's working-copy recipe must pass the gate it runs under. In bracket's p9 builds the fix
+// fix-author's working-copy recipe must pass the gate it runs under. In project A's p9 builds the fix
 // stage lost turns to denials: fix-author built scratch copies with mktemp and /tmp and checked
 // patches with `git apply --check`, all outside its `.sir/runs/fix/` lane. The agent now gets a
 // recipe that stays inside the lane; this test runs each command of it through the real gate as

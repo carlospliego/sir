@@ -10,7 +10,7 @@ test('a usage limit hit mid-session counts even when later results in the same s
   // after the limit was hit is often empty — the step must still count as stopped by the limit.
   const out = [
     line({ type: 'result', subtype: 'success', result: 'All five specialists are running in the background.' }),
-    line({ type: 'result', subtype: 'success', result: "You've hit your session limit · resets 6am (America/Denver)" }),
+    line({ type: 'result', subtype: 'success', result: "You've hit your session limit · resets 6am (Etc/UTC)" }),
     line({ type: 'result', subtype: 'success', result: '' }),
   ].join('\n');
   assert.ok(usageLimited(out, ''));

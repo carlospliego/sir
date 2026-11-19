@@ -7,8 +7,8 @@ Each directory here is one eval case: `prompt.md` (frontmatter and the prompt), 
 The rule it guards (`.claude/CLAUDE.md`): never weaken a check that produces a verdict to save money or time.
 
 **Cases.** Each mirrors a real catch, in generic code, and has a twin with the bug fixed:
-- `catch-*` (tag `catch`): verification must FAIL (or UNCLEAR) a bug the producer's own green tests miss. The six main pairs come from the catches `bracket`'s records lost; `catch-heldout-*` were written blind by a fresh agent from one-paragraph descriptions, to show whether the suite is overfitted.
-- `review-catch-*` and `plan-catch-*` (tag `catch-review`): what verification cannot catch by design. Phase review must find an interaction across tasks (one module undoing another's safety gate), and plan review must find an AC weaker than its spec. Both mirror `bracket` #152.
+- `catch-*` (tag `catch`): verification must FAIL (or UNCLEAR) a bug the producer's own green tests miss. The six main pairs come from the catches project A's records lost; `catch-heldout-*` were written blind by a fresh agent from one-paragraph descriptions, to show whether the suite is overfitted.
+- `review-catch-*` and `plan-catch-*` (tag `catch-review`): what verification cannot catch by design. Phase review must find an interaction across tasks (one module undoing another's safety gate), and plan review must find an AC weaker than its spec. Both mirror a real cross-module bug.
 - A twin must PASS with the full verifier and refuter, or pass review without the finding. A verifier that refutes everything fails the twins.
 - **The two review twins are parked** (tag `catch-review-pending`, not in the gate). Their baseline failed 5/5 twice. Review upheld real gaps in the twins themselves, and their regex grader fails a twin on any upheld finding near booking and "confirm", which includes legitimate side findings. The fix is in `docs/roadmap.md`: an LLM judge asking the one precise question, plus closing the twins' real gaps, then a baseline.
 
@@ -22,7 +22,7 @@ The rule it guards (`.claude/CLAUDE.md`): never weaken a check that produces a v
 - A broad drop across the verification cases, from about 90% to 70%, is caught about 74% of the time by the pooled check.
 - A small drop in one case (90% to 75%) is **not** detectable at 3 runs.
 
-Most cases score 10/10, so they may be easier than real catches: `bracket`'s 6 catches came from about 360 checks. The suite catches a regression that breaks verification or review; it does not measure how subtle a catch sir can make. The G2 bench is for that.
+Most cases score 10/10, so they may be easier than real catches: Project A's 6 catches came from about 360 checks. The suite catches a regression that breaks verification or review; it does not measure how subtle a catch sir can make. The G2 bench is for that.
 
 **Weaknesses the baseline found** (cases below the per-case floor gate only through the pooled checks):
 - `catch-stale-ac` (7/10): in 3 runs the orchestrator recorded the AC's verdict itself, without a verifier.

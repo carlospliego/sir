@@ -81,7 +81,7 @@
           "method": "verifier+refuter",
           "refuter": "confirmed",
           "evidence": "First verifier was UNCLEAR (policy hook blocks read-only agents from running npm). Re-verified from the deterministic `sir checks run all --task SIR-008` logs in this worktree: npm test 251 pass / 0 fail, npm run lint 'sir lint: ok', 'policy docs: up to date', 'checklist: 15/15'; run state records exit_code 0 for both; logs newer than every changed file.",
-          "file": "/Users/carlos/src/sir/.sir/runs/logs/2026-11-07T03-18-29-715Z-test.log",
+          "file": "<repo>/.sir/runs/logs/2026-11-07T03-18-29-715Z-test.log",
           "line": 1,
           "quote": "ℹ tests 251\nℹ suites 0\nℹ pass 251\nℹ fail 0"
         }

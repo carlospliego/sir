@@ -155,8 +155,8 @@ const KEEP = [
   'nice -n 5 npm test',
   'command -v node',
   'noglob ls',
-  // Shapes from bracket's recorded calls (replayed: no new denial).
-  'sir() { node /p/bin/sir.js "$@"; }; B=task/brac-1; sir ship marker set --branch $B; git push -u origin $B',
+  // Shapes from project A's recorded calls (replayed: no new denial).
+  'sir() { node /p/bin/sir.js "$@"; }; B=task/app-1; sir ship marker set --branch $B; git push -u origin $B',
   `W=${T}; F=$W/x.py; printf 'x' > $F; rm $F`,
   'M=/x/memory; rm "$M/old.md"',
   'for d in unit fakes; do mkdir -p tests/$d; done',

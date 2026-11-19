@@ -1,6 +1,6 @@
 'use strict';
 // docs/roadmap.md Phase 2: /sir:do ran six sir calls around each task (claim, active, checkpoint; receipt, done,
-// checkpoint, clear, release), about 13 CLI calls a task in bracket. `task begin` and `task finish` run the same
+// checkpoint, clear, release), about 13 CLI calls a task in project A. `task begin` and `task finish` run the same
 // steps in the same order as one call each, stop at the first failure, and can be re-run.
 const test = require('node:test');
 const assert = require('node:assert/strict');

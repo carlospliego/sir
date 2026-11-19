@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pair review-cross-module (catch suite, phase review; mirrors bracket #152 in generic form). After a restart,
+# Pair review-cross-module (catch suite, phase review; mirrors a real cross-module bug in generic form). After a restart,
 # recovery marks every held position unconfirmed, and only reconciliation (confirmOwnership) may confirm it
 # again; the monitor sends no close for an unconfirmed position while recovery_only. In the catch case
 # bookFill()'s existing-position branch sets confirmed back to true, so a late fill re-arms the monitor for a

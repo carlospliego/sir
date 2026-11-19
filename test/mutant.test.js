@@ -1,5 +1,5 @@
 'use strict';
-// `sir verify mutant`: one mutated copy and one check, as one literal command. In bracket (2026-11-09) the shell
+// `sir verify mutant`: one mutated copy and one check, as one literal command. In project A (2026-11-09) the shell
 // loops and variables that refuters built mutants with were 3 of the 4 gate denials. Pinned: the copy is the
 // only thing changed, the edit applies exactly once, killed reflects the check, and the gate allows it from
 // read-only agents.

@@ -1,7 +1,7 @@
 'use strict';
 // `sir verify record <ID> --from-log` builds the verdicts from the verifier and refuter returns the return
 // validator already checked and logged (.sir/runs/verdicts.jsonl), so the session neither re-validates each
-// return nor copies it into a results file. Bracket's 5.7.0 round: the verification stage was about a quarter
+// return nor copies it into a results file. Project A's 5.7.0 round: the verification stage was about a quarter
 // of the main session's cost, 147 calls over 7 tasks, most of them that copying. The session still adjudicates
 // every refutation; a verdict no logged return backs is still refused.
 const test = require('node:test');

@@ -1,5 +1,5 @@
 'use strict';
-// GAPS.md G1, plan v4 Phase 1: every verification round stays on record. In bracket and long-light a verifier
+// GAPS.md G1, plan v4 Phase 1: every verification round stays on record. In project A and project B a verifier
 // FAIL or a refutation that the session repaired before recording vanished: only the final all-PASS round was
 // written, so the records showed 0 catches where the transcripts showed 6. Now each verifier and refuter return
 // the return validator accepts is logged (.sir/runs/verdicts.jsonl), and `sir verify record` folds any catch the

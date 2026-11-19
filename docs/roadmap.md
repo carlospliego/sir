@@ -1,6 +1,6 @@
 # Roadmap: near-perfect solutions at a justified cost
 
-Written 2026-11-08 as a hand-off, so another machine or Claude session can continue. The owner (carlospliego) approved this plan after review by the `bracket` and `long-light` sessions. Read this file, then `evals/README.md`, before changing anything.
+Written 2026-11-08 as a hand-off, so another machine or Claude session can continue. The owner approved this plan after review by the project A and project B sessions. Read this file, then `evals/README.md`, before changing anything.
 
 ## Goal and rule
 
@@ -10,18 +10,18 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
 
 **Targets.**
 - Quality: the catch suite stays green; sir matches or beats plain Claude on the G2 bench; real repos record their catches.
-- Cost: `bracket` from about $6.60 to about $4.50 per task (−30%); a small change at about $1 instead of $3.
+- Cost: Project A from about $6.60 to about $4.50 per task (−30%); a small change at about $1 instead of $3.
 
 ## What the evidence says (aggregate numbers only)
 
-- **Where bracket's money went** (74 tasks, about $490 of sir spend):
+- **Where project A's money went** (74 tasks, about $490 of sir spend):
   - orchestration (main-session context, CLI calls, subagent traffic): 40–50%;
   - implementers: about 18%;
   - phase and plan review: about 15%, which found the worst bugs (#152, #154);
   - verifier and refuter: about 10%, which made 6 catches on 5 tasks, mostly tests weaker than their AC.
 - **Main-session context** averaged 236–273k tokens per call. Subagent traffic (handbacks, completion events, prompts) is 28–35% of it; tool output is only 13–17%. There were about 13 sir CLI calls per task.
-- **Records erased the catches.** bracket's records showed 0 FAIL and 0 refuted, against 6 catches in its transcripts; long-light showed the same pattern. Sessions repaired, re-verified, and recorded only the final all-PASS round.
-- **Gate denials, by root cause** (`node scripts/gaps.js denials --repos ../bracket,../long-light`): unresolved shell variables are 26 of bracket's 70 and 28 of long-light's 104. About 30 in each repo already pass with today's gate.
+- **Records erased the catches.** Project A's records showed 0 FAIL and 0 refuted, against 6 catches in its transcripts; project B showed the same pattern. Sessions repaired, re-verified, and recorded only the final all-PASS round.
+- **Gate denials, by root cause** (`node scripts/gaps.js denials --repos ../project-a,../project-b`): unresolved shell variables are 26 of project A's 70 and 28 of project B's 104. About 30 in each repo already pass with today's gate.
 - **Bench:** small features cost 25× more through sir than plain Claude, with equal results. Whether the ceremony buys quality is unproven; that's the G2 bench (step 5).
 
 ## Status
@@ -34,7 +34,7 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
 | `feat/phase2-friction` (this file) | Phase 2, the rest | `sir task begin`/`finish`, the `cd … &&` lint, the venv bug. |
 
 **Phase 0 contents:**
-- 9 verification catch pairs: 6 from bracket's catches and 3 held out, written blind.
+- 9 verification catch pairs: 6 from project A's catches and 3 held out, written blind.
 - 2 review pairs (#152's two halves).
 - `test/catch-pairs.test.js`, which proves each pair with a hidden oracle.
 - `scripts/eval-thresholds.js`, which computes the pass rule; `evals/thresholds.json` is calibrated from `evals/baselines/`.
@@ -79,7 +79,7 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
    - **The `PATH`/venv bug:** `lib/checks.js` runs checks with the inherited env, so a project's `.venv/bin` tools aren't found. That's a failing test first.
    - **A lint against `cd … &&`** in agent and worktree guidance (`agents/implementer.md:11`).
    - **`sir task begin` and `sir task finish`:** the same steps in the same order, stop on the first failure, safe to re-run. About −8%.
-   - Leave alone: correct destructive denials (`git checkout --`, `reset --hard`, `update-ref -d`), `ci_local`, and `set-gate` (those two are bracket's own scripts).
+   - Leave alone: correct destructive denials (`git checkout --`, `reset --hard`, `update-ref -d`), `ci_local`, and `set-gate` (those two are project A's own scripts).
    - **Status:** all of Phase 2 is built. B1+B2 are merged (#48); the rest is `feat/phase2-friction`.
    - **Follow-ups the B1 reviews found, all on `main` before B1 (not caused by it):**
      - a command word taken from a variable is never judged (`E=rm; $E -rf /x` is allowed);
@@ -87,12 +87,12 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
      - in bash 5.3, `compgen -V` assigns a variable (now treated as a setter, but untested without bash 5.3).
      The first two belong in `GAPS.md` at step 4's `/gaps` run.
    - **Flaky:** `test/ship-ready.test.js` "--wait: a PR with no checks keeps polling…" failed once under load (a parallel `pr-check`) and passed 3/3 alone.
-4. **Release 5.4.0.** Released 2026-11-08. **long-light is dropped** (the owner works only on bracket from now on), so the rollout and the comparison are bracket's alone.
-   - Roll it out to bracket. Done 2026-11-09 (5.1.0 → 5.4.0; bracket is on this machine after all), then 5.4.1.
-   - **5.6.0** (2026-11-09): G28 v1, the code graph (`sir graph`, `graph.enabled`), and `sir verify mutant`, one mutated copy and check per command for verifiers and refuters; the catch suite compares with `origin/main`. bracket's next round measures 5.5.0 and 5.6.0 together, with `graph.enabled` and `do.quick` as switches.
-   - **5.5.0** (2026-11-09, PR #56): G6, the small-change path (a local, short task skips the surveyor in an interactive `/sir:do`; verification unchanged) and a fresh-session notice. bracket's small tasks cost $1.43–2.81 on 5.4.1; its tracking file shows whether 5.5.0 lowers that.
-   - **5.4.1** (2026-11-09, PR #52): G23 and G24 fixed, and verifier and refuter returns are logged when they are handed back. 5.4.0's stop-time logging lost 7 of 10 returns in a `pr-check` run, so bracket's catch counts are only trustworthy from 5.4.1. The pre-5.4.0 baseline: 74 tasks, about $6.60 a task, 353 verdicts (0 non-PASS), 70 denials (37 already allowed by today's gate, 19 unresolved-variable), 12.1 main-session sir CLI calls a task. bracket tracks each task in `work/sir-upgrade-tracking.md`.
-   - Compare bracket's next phase on four numbers: cost per task, catches recorded, denials by root cause (`node scripts/gaps.js denials --repos ../bracket`), and CLI calls per task. That too runs on the other machine, where bracket's `.sir/runs/` is.
+4. **Release 5.4.0.** Released 2026-11-08. **project B is dropped** (the owner works only on project A from now on), so the rollout and the comparison are project A's alone.
+   - Roll it out to project A. Done 2026-11-09 (5.1.0 → 5.4.0; project A is on this machine after all), then 5.4.1.
+   - **5.6.0** (2026-11-09): G28 v1, the code graph (`sir graph`, `graph.enabled`), and `sir verify mutant`, one mutated copy and check per command for verifiers and refuters; the catch suite compares with `origin/main`. Project A's next round measures 5.5.0 and 5.6.0 together, with `graph.enabled` and `do.quick` as switches.
+   - **5.5.0** (2026-11-09, PR #56): G6, the small-change path (a local, short task skips the surveyor in an interactive `/sir:do`; verification unchanged) and a fresh-session notice. Project A's small tasks cost $1.43–2.81 on 5.4.1; its tracking file shows whether 5.5.0 lowers that.
+   - **5.4.1** (2026-11-09, PR #52): G23 and G24 fixed, and verifier and refuter returns are logged when they are handed back. 5.4.0's stop-time logging lost 7 of 10 returns in a `pr-check` run, so project A's catch counts are only trustworthy from 5.4.1. The pre-5.4.0 baseline: 74 tasks, about $6.60 a task, 353 verdicts (0 non-PASS), 70 denials (37 already allowed by today's gate, 19 unresolved-variable), 12.1 main-session sir CLI calls a task. Project A tracks each task in `work/sir-upgrade-tracking.md`.
+   - Compare project A's next phase on four numbers: cost per task, catches recorded, denials by root cause (`node scripts/gaps.js denials --repos ../project-a`), and CLI calls per task. That too runs on the other machine, where project A's `.sir/runs/` is.
    - Then run `/gaps` to recalibrate `GAPS.md`. The owner asked for this. Add these new gaps: main-session cost; the eval sandbox breaking git; self-judged verdicts, now fixed.
 5. **G2 bench** (ask the owner for the cost first; now estimated at $30–50 plus a $1 pilot).
    - **Prepared 2026-11-09:** cases `orders`, `ledger` (seen) and `toolkit` (held-out) in `bench/`, and the runs, scoring and decision rule in `bench/PROTOCOL.md`. A plain-only pilot runs first; if plain aces every case, the sir arm is not run.
@@ -109,7 +109,7 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
 7. **G7, a behavioural verifier** that drives the running app against each requirement. This is the lever toward near-perfect.
 8. **Upkeep:**
    - G17: schedule `npm run catch:weekly`.
-   - G1: audit a sample of real bracket tasks against acceptance tests the build never saw.
+   - G1: audit a sample of real project A tasks against acceptance tests the build never saw.
 
 ## Rules for whoever continues
 
@@ -117,6 +117,6 @@ Written 2026-11-08 as a hand-off, so another machine or Claude session can conti
 - **Owner merges:** Phase 0, B1+B2, and any change to a destructive gate rule. **Ask the owner before any paid bench.**
 - **Never edit a case, grader or threshold to make a run pass.** A twin may be fixed only when review or verification shows it isn't correct work, and must then be re-baselined, with the reason in the commit.
 - **Run evals through `scripts/e2e.js`, or `node scripts/catch-suite.js run …`, never `claude plugin eval` on macOS.** Its sandbox can't run git (the xcrun shim), so sir's review and change sizing see an empty repo there.
-- **Other repos (`bracket`, `long-light`):** read only `.sir/runs/` and `work/`, and transcripts only to measure context. Put only aggregate numbers in sir, never excerpts or their code.
+- **Other repos (project A, project B):** read only `.sir/runs/` and `work/`, and transcripts only to measure context. Put only aggregate numbers in sir, never excerpts or their code.
 - **Attribution:** commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; PR bodies end with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - **Local state doesn't travel.** `.sir/runs/` (the gate's drift history and pass hashes) and `evals/results/` are gitignored, so on a new machine the first gated `pr-check` runs in full.

@@ -12,10 +12,10 @@ test('thresholds: the conservative estimate counts 5/5 as 0.86, not 1', () => {
   assert.equal(Math.round(T.estimate(5, 5) * 100) / 100, 0.86);
 });
 
-test('thresholds: the v3 rule bracket flagged really fails sound cases too often, and the computed rule does not', () => {
+test('thresholds: the v3 rule project A flagged really fails sound cases too often, and the computed rule does not', () => {
   // v3: 3/3 passes; 2/3 needs 5/6 after a rerun; 1/3 or worse fails.
   const v3 = (p) => T.binom(3, 2, p) * (1 - p ** 3) + T.binom(3, 0, p) + T.binom(3, 1, p);
-  assert.ok(v3(0.9) > 0.09 && v3(0.8) > 0.28, 'the flaw bracket found');
+  assert.ok(v3(0.9) > 0.09 && v3(0.8) > 0.28, 'the flaw project A found');
   const cut = T.caseCut(0.86, 0.01 / 10);
   assert.notEqual(cut, null);
   assert.ok(T.caseFailProb(0.86, cut) <= 0.001);

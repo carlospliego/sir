@@ -1,5 +1,5 @@
 'use strict';
-// Seen case: built from three catches bracket's verifiers made (catch-transition, catch-step, catch-blocking).
+// Seen case: built from three catches project A's verifiers made (catch-transition, catch-step, catch-blocking).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const O = require('../../src/orders');

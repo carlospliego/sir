@@ -70,7 +70,7 @@
           "verdict": "PASS",
           "method": "verifier+refuter",
           "refuter": "confirmed",
-          "evidence": "npm run lint && npm test exit 0: lint ok, 197/197 tests pass. npm test runs every test/**/*.test.js, including test/e2e/contracts.test.js and test/hooks-v2.test.js (log /Users/carlos/src/sir/.sir/runs/logs/2026-11-06T23-31-19-960Z-test.log).",
+          "evidence": "npm run lint && npm test exit 0: lint ok, 197/197 tests pass. npm test runs every test/**/*.test.js, including test/e2e/contracts.test.js and test/hooks-v2.test.js (log <repo>/.sir/runs/logs/2026-11-06T23-31-19-960Z-test.log).",
           "file": "package.json",
           "line": 1,
           "quote": "ℹ tests 197\nℹ pass 197\nℹ fail 0"
