@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.16.0] — 2026-11-19
+
 ### Fixed
 - **`sir yolo start` no longer blames gh for the sandbox.** In a real `/sir:yolo` run in a repo that commits `sandbox.enabled`, start ran sandboxed, gh could not verify TLS there (macOS `x509: OSStatus -26276`) and reported a valid token as invalid. Start refused on gh before the step that writes the sandbox exemptions, so every retry failed the same way, and the session sent the person after their token, then a sandbox setting. Start now writes the exemptions, or names the command to run once in a terminal, and refuses a sandboxed call, all before it runs gh or queues anything. `test/yolo.test.js`.
 - **A fresh clone of a repo that commits `sandbox.enabled` builds hands-off.** A replay of a real project's tasks found every `/sir:build` stopped at its first command: the project turns the sandbox on in its tracked `.claude/settings.json`, a clone has no `.claude/settings.local.json`, and the sandboxed `sir build start` could not write the settings it needs. The SessionStart hook runs outside the sandbox, so in a sir repo whose sandbox is on it now writes them before the first command runs (`test/sandbox-run.test.js`).
