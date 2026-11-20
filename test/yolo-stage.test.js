@@ -1,0 +1,206 @@
+'use strict';
+// `sir yolo stage` (lib/yolo-stage.js): the /sir:yolo session conducts and each build stage runs in a fresh headless
+// session the run is handed to, so the conductor's context stays small. A /sir:yolo that built in its own session
+// reached ~121k tokens mid-run, re-read on every turn of every later task. The unit tests inject the steps; the CLI
+// test puts a stub `claude` on SIR_CLAUDE that only fires sir's SessionStart hook.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { initRepo, cli, git, hook, tmpdir, ROOT } = require('./helpers');
+const { stage } = require('../lib/yolo-stage');
+
+const INIT = 'game';
+const CONDUCTOR = 'conductor-1';
+const ok = (over = {}) => ({ exit: 0, error: null, usd: 1, permission_denials: [], denied: [], session: null, seconds: 1, ...over });
+const S = (extra = {}) => ({ ok: true, next: 'build', detail: 'resume scaffold at do (T-1)', slug: 'scaffold', brief: 'work/briefs/scaffold.md', started: true, ...extra });
+
+function fake({ status = S(), spawn = ok(), traced = true, handTo = null } = {}) {
+  const calls = [];
+  const deps = {
+    status: () => status,
+    handTo: (cwd, init, s, o) => { calls.push(['handTo', s, o.conductor]); return handTo || { ok: true }; },
+    handBack: (cwd, init, s) => { calls.push(['handBack', s]); return { ok: true }; },
+    stop: (cwd, init, o) => calls.push(['stop', o.reason]),
+    buildStatus: () => ({ ok: true, budget: { used: { usd: 2 }, limits: { max_usd: 10 } } }),
+    spawn: (cwd, args) => { calls.push(['spawn', args]); return spawn; },
+    traced: () => traced,
+    log: () => {},
+    uuid: () => 'uuid-1',
+  };
+  return { deps, calls };
+}
+
+test('yolo stage hands the run to a fresh headless session for one /sir:build stage, then back to the conductor', () => {
+  const { deps, calls } = fake();
+  const r = stage('/x', INIT, { session: CONDUCTOR, deps });
+  assert.equal(r.ok, true, r.reason);
+  assert.deepEqual(calls.map((c) => c[0]), ['handTo', 'spawn', 'handBack'], 'handed over before the session starts, back after it ends');
+  assert.deepEqual(calls[0], ['handTo', 'uuid-1', CONDUCTOR]);
+  const a = calls[1][1];
+  assert.deepEqual(a.slice(0, 2), ['-p', '/sir:build scaffold --once']);
+  assert.equal(a[a.indexOf('--session-id') + 1], 'uuid-1', 'the session handed the run is the one that runs');
+  assert.equal(a[a.indexOf('--permission-mode') + 1], 'auto');
+  assert.equal(a[a.indexOf('--permission-prompts') + 1], 'none');
+  assert.equal(a[a.indexOf('--max-budget-usd') + 1], '8', 'capped at what is left of the build budget');
+  assert.ok(!a.includes('--bare'), '--bare skips sir\'s hooks: the gate would be off');
+  assert.equal(r.session, 'uuid-1');
+
+  const fresh = fake({ status: S({ started: false }) });
+  stage('/x', INIT, { session: CONDUCTOR, deps: fresh.deps });
+  const b = fresh.calls[1][1];
+  assert.deepEqual(b.slice(0, 2), ['-p', '/sir:build work/briefs/scaffold.md --once'], 'a build not started yet starts from its brief');
+  assert.ok(!b.includes('--max-budget-usd'));
+});
+
+test('yolo stage: a failed session or one sir\'s hooks never traced stops the run; it hands the run back either way', () => {
+  const failed = fake({ spawn: ok({ exit: 1, error: 'usage limit reached' }) });
+  const a = stage('/x', INIT, { session: CONDUCTOR, deps: failed.deps });
+  assert.equal(a.ok, false);
+  assert.equal(a.stopped, true);
+  assert.deepEqual(failed.calls.map((c) => c[0]), ['handTo', 'spawn', 'handBack', 'stop']);
+  assert.match(a.reason, /stage session failed \(exit 1: usage limit reached\)/);
+
+  const blind = fake({ traced: false });
+  const b = stage('/x', INIT, { session: CONDUCTOR, deps: blind.deps });
+  assert.equal(b.stopped, true);
+  assert.match(b.reason, /hooks did not run.*gate and done-gate were off/);
+
+  const thrown = fake();
+  thrown.deps.spawn = () => { throw new Error('spawn EACCES'); };
+  assert.throws(() => stage('/x', INIT, { session: CONDUCTOR, deps: thrown.deps }));
+  assert.deepEqual(thrown.calls.map((c) => c[0]), ['handTo', 'handBack']);
+});
+
+test('yolo stage refuses without a conductor, when no build stage is next, and when the run will not be handed over', () => {
+  assert.equal(stage('/x', INIT, { deps: fake().deps }).ok, false);
+  const merge = fake({ status: S({ next: 'merge', detail: 'scaffold: PR #1 is green' }) });
+  assert.match(stage('/x', INIT, { session: CONDUCTOR, deps: merge.deps }).reason, /next is merge/);
+  assert.equal(merge.calls.length, 0);
+  const notOwner = fake({ handTo: { ok: false, reason: 'this session does not own the /sir:yolo game run' } });
+  assert.match(stage('/x', INIT, { session: 'other', deps: notOwner.deps }).reason, /does not own/);
+  assert.deepEqual(notOwner.calls.map((c) => c[0]), ['handTo']);
+});
+
+// ---------------------------------------------------------------- the real run state, the gate and the hooks
+
+const GH = path.join(__dirname, 'fixtures', 'gh-merge-stub');
+const ROADMAP = '# Roadmap\n\n| Phase | Goal | Features | Exit criteria | Depends on |\n|---|---|---|---|---|\n| 1 | Skeleton | scaffold | checks run | |\n| 2 | Play | board | playable | 1 |\n';
+const fire = (dir, event, session, extra = {}) => hook('sir-hook.js', { hook_event_name: event, session_id: session, cwd: dir, ...extra });
+const typed = { type: 'user', isSidechain: false, origin: { kind: 'human' }, message: { role: 'user', content: `<command-message>sir:yolo</command-message>\n<command-name>/sir:yolo</command-name>\n<command-args>${INIT}</command-args>` } };
+
+// A repo with the initiative, a bare origin, and a conductor session that typed /sir:yolo and started the run.
+function started() {
+  const dir = initRepo({ 'README.md': '# game\n' });
+  fs.mkdirSync(path.join(dir, 'work/initiatives', INIT), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'work/initiatives', INIT, 'roadmap.md'), ROADMAP);
+  fs.mkdirSync(path.join(dir, 'work/briefs'), { recursive: true });
+  for (const b of ['scaffold', 'board']) fs.writeFileSync(path.join(dir, 'work/briefs', `${b}.md`), `# Brief: ${b}\n`);
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'sir and the initiative');
+  const origin = path.join(tmpdir(), 'origin.git');
+  git(path.dirname(origin), 'init', '-q', '--bare', '-b', 'main', origin);
+  git(dir, 'remote', 'add', 'origin', origin);
+  git(dir, 'push', '-q', '-u', 'origin', 'main');
+  const env = { PATH: `${GH}:${process.env.PATH}`, GH_STUB_DIR: tmpdir('sir-gh-stub-'), GH_STUB_ORIGIN: origin };
+  const tx = path.join(tmpdir('sir-yolo-tx-'), 'session.jsonl');
+  fs.writeFileSync(tx, JSON.stringify(typed) + '\n');
+  assert.equal(fire(dir, 'SessionStart', CONDUCTOR, { source: 'startup', transcript_path: tx }).code, 0);
+  const r = cli(dir, ['yolo', 'start', INIT, '--session', CONDUCTOR], undefined, env);
+  assert.equal(r.code, 0, r.stdout);
+  return { dir, env };
+}
+const marker = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/yolo-marker.json'), 'utf8'));
+const runState = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/yolo', INIT, 'state.json'), 'utf8'));
+const stopHook = (dir, session) => fire(dir, 'Stop', session, { stop_hook_active: false }).json;
+
+test('while a stage is out the stage session holds the run: the marker, the guard, the done-gate; then it goes back', () => {
+  const s = started();
+  const yolo = require('../lib/yolo');
+  assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: 'someone-else' }).ok, false, 'only the session that owns the run hands it over');
+  assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: CONDUCTOR }).ok, true);
+  assert.equal(marker(s.dir).session_id, 'stage-1');
+  assert.equal(marker(s.dir).branch, 'build/scaffold');
+  assert.equal(yolo.handTo(s.dir, INIT, 'stage-2', { conductor: 'stage-1' }).ok, false, 'a stage session cannot start a stage of its own');
+  assert.equal(cli(s.dir, ['yolo', 'merge', INIT, '--session', CONDUCTOR], undefined, s.env).json.ok, false, 'the conductor holds nothing while the stage is out');
+  assert.equal(stopHook(s.dir, 'stage-1'), null, 'a stage session ends after its stage');
+  assert.equal(stopHook(s.dir, CONDUCTOR), null, 'the conductor may end its turn while it waits for the stage');
+
+  assert.equal(yolo.handBack(s.dir, INIT, 'stage-9').ok, false, 'only the session holding the run hands it back');
+  assert.equal(yolo.handBack(s.dir, INIT, 'stage-1').ok, true);
+  assert.equal(marker(s.dir).session_id, CONDUCTOR);
+  assert.equal(runState(s.dir).session, CONDUCTOR);
+  assert.equal(stopHook(s.dir, CONDUCTOR).decision, 'block', 'back with the conductor, the run holds it again');
+});
+
+test('a secret-guard denial in a stage session stops the run after it is handed back', () => {
+  const s = started();
+  const yolo = require('../lib/yolo');
+  assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: CONDUCTOR }).ok, true);
+  const d = fire(s.dir, 'PreToolUse', 'stage-1', { tool_name: 'Bash', tool_input: { command: 'gh auth token' } });
+  assert.equal(d.json.hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(yolo.handBack(s.dir, INIT, 'stage-1').ok, true);
+  const st = yolo.status(s.dir, INIT);
+  assert.equal(st.next, 'stopped');
+  assert.match(st.detail, /credential-print/);
+});
+
+test('a typed /sir:yolo after a stage that never handed back takes the run back', () => {
+  const s = started();
+  const yolo = require('../lib/yolo');
+  assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: CONDUCTOR }).ok, true);
+  const r = cli(s.dir, ['yolo', 'start', INIT, '--session', CONDUCTOR], undefined, s.env);
+  assert.equal(r.code, 0, r.stdout);
+  assert.ok(r.json.steps.some((x) => /stage-1/.test(x)), JSON.stringify(r.json.steps));
+  assert.equal(runState(s.dir).stage_active, null);
+  assert.equal(marker(s.dir).session_id, CONDUCTOR);
+});
+
+test('sir yolo stage CLI: the stub stage session is traced and logged, and the run comes back to the conductor', () => {
+  const s = started();
+  const stubDir = tmpdir('claude-stub-');
+  const argsFile = path.join(stubDir, 'args.json');
+  const stub = path.join(stubDir, 'claude');
+  // A session that only starts: sir's SessionStart hook traces the id it was given, and it reads the marker.
+  fs.writeFileSync(stub, `#!/usr/bin/env node
+const fs = require('fs');
+const a = process.argv.slice(2);
+const id = a[a.indexOf('--session-id') + 1];
+const m = JSON.parse(fs.readFileSync('.sir/runs/yolo-marker.json', 'utf8'));
+fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ args: a, marker: m.session_id }));
+require('child_process').spawnSync(process.execPath, [${JSON.stringify(path.join(ROOT, 'hooks', 'bin', 'sir-hook.js'))}, 'session-start'], { input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: id, cwd: process.cwd() }) });
+process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0.3, permission_denials: [{ tool_name: 'Write', tool_use_id: 't1', tool_input: { file_path: '/elsewhere' } }], session_id: id }) + '\\n');
+`);
+  fs.chmodSync(stub, 0o755);
+  assert.equal(cli(s.dir, ['yolo', 'stage'], undefined, s.env).code, 2);
+  const r = cli(s.dir, ['yolo', 'stage', INIT, '--session', CONDUCTOR], undefined, { ...s.env, SIR_CLAUDE: stub });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  const seen = JSON.parse(fs.readFileSync(argsFile, 'utf8'));
+  assert.deepEqual(seen.args.slice(0, 2), ['-p', '/sir:build work/briefs/scaffold.md --once']);
+  const id = seen.args[seen.args.indexOf('--session-id') + 1];
+  assert.match(id, /^[0-9a-f-]{36}$/, 'claude takes a UUID');
+  assert.equal(seen.marker, id, 'the stage session held the marker while it ran');
+  assert.equal(marker(s.dir).session_id, CONDUCTOR, 'and the conductor holds it after');
+  assert.deepEqual(r.json.permission_denials, ['Write']);
+  const log = fs.readFileSync(path.join(s.dir, '.sir/runs/yolo', INIT, 'stages.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(log.length, 1);
+  assert.equal(log[0].session, id);
+  assert.deepEqual(log[0].denied, [{ tool_name: 'Write', tool_use_id: 't1', tool_input: { file_path: '/elsewhere' } }], 'the e2e graders read a stage session\'s denials here');
+
+  // A stage session that never ran sir's hooks stops the run.
+  const blind = path.join(stubDir, 'blind');
+  fs.writeFileSync(blind, `#!/usr/bin/env node\nprocess.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0.1, permission_denials: [] }) + '\\n');\n`);
+  fs.chmodSync(blind, 0o755);
+  const b = cli(s.dir, ['yolo', 'stage', INIT, '--session', CONDUCTOR], undefined, { ...s.env, SIR_CLAUDE: blind });
+  assert.equal(b.code, 1);
+  assert.match(b.json.reason, /hooks did not run/);
+  assert.equal(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.next, 'stopped');
+});
+
+test('/sir:yolo conducts and never builds in its own session', () => {
+  const s = fs.readFileSync(path.join(__dirname, '..', 'skills', 'yolo', 'SKILL.md'), 'utf8');
+  assert.match(s, /sir yolo stage <initiative> --session \$\{CLAUDE_SESSION_ID\}/);
+  assert.match(s, /run_in_background: true/);
+  assert.match(s, /Never build in this session/);
+  assert.doesNotMatch(s, /follow its Steps 0 to 2/, 'the conductor no longer runs /sir:build itself');
+});

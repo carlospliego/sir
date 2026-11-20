@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.21.0] — 2026-11-20
+
+### Changed
+- **`/sir:yolo` conducts; every build stage runs in a fresh headless session.** The owner wants the run in a Claude Code session they can watch, not a terminal command, so the session that typed `/sir:yolo` now only conducts: it reads `sir yolo status`, merges and re-runs init itself, and runs each build stage with `sir yolo stage <initiative> --session <id>` in the background. That hands the run to a new session (`claude -p "/sir:build <brief|slug> --once"`, auto mode, nobody answering prompts, its id chosen by sir), runs one stage with every check it has, and hands the run back, so the marker binds the gate's yolo exemptions and secret guard to whichever session is working, and no stage re-reads the context of the ones before it. Only the session that owns the run hands it over, never while a stage is out (a stage session cannot start one of its own); a guard denial in a stage session stops the run; a failed stage session, or one sir's hooks did not trace, stops it; the done-gate lets a stage session end, and lets the conductor end its turn while it waits; a typed `/sir:yolo` takes back a run a dead stage never handed back. Each stage is logged to `.sir/runs/yolo/<initiative>/stages.jsonl` with its denied calls. The e2e harness folds every stage session's transcript and denials into the case's trace, so the `tool_used` and `no_denials` graders still judge the whole run, and it reports the stage sessions' peak context. `test/yolo-stage.test.js`.
+
+### Removed
+- **`sir yolo run`** (5.20.0), the terminal driver: the conductor gives the same fresh session per stage from inside `/sir:yolo`, with one code path and one live case. Its live run (both features of the hands-off-yolo fixture merged, $3.17, stage peaks 34–86k tokens) proved the per-stage hand-off that `sir yolo stage` reuses.
+
 ## [5.20.0] — 2026-11-19
 
 ### Added

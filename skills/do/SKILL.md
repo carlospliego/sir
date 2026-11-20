@@ -16,7 +16,7 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
 Tasks run one at a time: `/sir:do <ID>` works that task, `/sir:do next` works the next ready one.
 - `next`: run `sir task next --session ${CLAUDE_SESSION_ID}` and take the first `pick` (tasks leased by other sessions are excluded). If nothing is ready, show `needs_plan`/`blocked` and stop.
 - `sir task show <ID> --session ${CLAUDE_SESSION_ID}`. If `run_state.step` exists and is not `done`, say where it stopped and ask once: **resume from `<step>`** (recommended) or restart.
-- If `session.fresh_advised` is true, say in one line that this session already holds `session.context_tokens` tokens, which every turn of the task re-reads, and that `/clear` then `/sir:do <ID>` runs it cheaper. Under /sir:yolo (`sir build status` reports `yolo`) say instead that `sir yolo run <initiative>` in a terminal runs each stage in a fresh session; never suggest `/clear` mid-run. Then go on; it is not a question.
+- If `session.fresh_advised` is true, say in one line that this session already holds `session.context_tokens` tokens, which every turn of the task re-reads, and that `/clear` then `/sir:do <ID>` runs it cheaper. Under /sir:yolo (`sir build status` reports `yolo`) skip it: the stage already runs in a fresh session, and a `/clear` would end the run. Then go on; it is not a question.
 
 ## Step 1 — Contract gate (plan mode)
 Run `sir task validate <ID>`.
