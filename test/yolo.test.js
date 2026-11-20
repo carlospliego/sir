@@ -349,7 +349,7 @@ test('yolo init re-runs init on the next build branch with the scaffold\'s check
   assert.equal(cfg.checks.test, 'npm test');
   assert.equal(cfg.models.check, 'sonnet');
   const settings = JSON.parse(git(s.dir, 'show', 'HEAD:.claude/settings.json'));
-  assert.equal(settings.sandbox.enabled, true);
+  assert.equal(settings.sandbox, undefined, 'an unattended run does not turn the OS sandbox on (5.18.0)');
   assert.ok(settings.permissions.deny.includes('Bash(git reset --hard*)'));
   assert.equal(git(s.dir, 'rev-parse', 'main'), git(s.origin, 'rev-parse', 'main'), 'nothing committed on main');
   const st = withBuilds({}, () => y.status(s.dir, INIT));

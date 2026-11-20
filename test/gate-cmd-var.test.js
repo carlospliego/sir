@@ -139,8 +139,10 @@ test('G23: every command a rule judges by name is a candidate for a hidden comma
   for (const m of src.matchAll(/\b(?:cmd|seg\.cmd|a\.seg\.cmd) === '([^']+)'/g)) names.add(m[1]);
   for (const m of src.matchAll(/\[([^\]]*)\]\.includes\((?:cmd|seg\.cmd|a\.seg\.cmd)\)/g)) for (const n of m[1].matchAll(/'([^']+)'/g)) names.add(n[1]);
   // set, wait, cd, pushd, popd, chdir and exit are judged by B1's variable scopes and by cwd tracking, not by a rule.
+  // printenv, export, declare and typeset dump the environment with no arguments: as candidates they would deny every
+  // command word the gate cannot read (./scripts/*.sh), so secret-env judges them only when written literally.
   const c = new Set(policy.CANDIDATE_COMMANDS);
-  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'cd', 'pushd', 'popd', 'chdir', 'exit'].includes(n)), []);
+  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'cd', 'pushd', 'popd', 'chdir', 'exit', 'printenv', 'export', 'declare', 'typeset'].includes(n)), []);
 });
 
 // Found while building G23: xargs appends targets from its input, which the gate never sees, so
