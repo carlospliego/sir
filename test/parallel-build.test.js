@@ -816,3 +816,15 @@ test('the skills describe the whole-change pick and the append merge, and the bu
   const src = fs.readFileSync(path.join(root, 'lib/build.js'), 'utf8');
   assert.match(src, /\/\/ Safety: `insertion` proves each side is exactly the base plus one inserted block/);
 });
+
+test('batch: an append-only hot file keeps no tasks apart; integrate merges their appends, and other hot files still do', () => {
+  const { selectBatch } = require('../lib/build');
+  const t = (id, files) => ({ id, files, depends_on: [], integrated: false });
+  const tasks = [t('A-1', ['src/a.js', 'tests/matrix.json']), t('A-2', ['src/b.js', 'tests/matrix.json']), t('A-3', ['src/c.js'])];
+  const hot = ['tests/matrix.json'];
+  assert.deepEqual(selectBatch(tasks, { parallel: 3, hot }).map((x) => x.id), ['A-1'], 'a hot file counts as every task\'s');
+  const why = [];
+  assert.deepEqual(selectBatch(tasks, { parallel: 3, hot, hot_append: [{ file: 'tests/matrix.json' }] }, why).map((x) => x.id), ['A-1', 'A-2', 'A-3']);
+  assert.ok(!why.some((w) => /tests\/matrix\.json/.test(w)), why.join(' | '));
+  assert.deepEqual(selectBatch([t('A-1', ['Makefile']), t('A-2', ['Makefile'])], { parallel: 3, hot: ['Makefile'], hot_append: [{ file: 'tests/matrix.json' }] }).map((x) => x.id), ['A-1']);
+});

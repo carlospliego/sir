@@ -108,6 +108,23 @@ test('the acceptance criteria are pinned at implementing; verify record refuses 
   assert.match(bad.stdout + bad.stderr, /acceptance criteria changed since DEMO-001 started implementing \(pinned [^)]+\): AC1\. Restore them/);
 });
 
+// The pin held only the criteria's text, so a session could add `- after: commit` with `- enumerate: \`true\`` under a
+// pinned criterion after the pin: no verifier would judge it, and the command it chose would pass it (5.25.0).
+test('the pin covers each criterion\'s enumerate and after lines: adding or changing one after the pin is refused', () => {
+  const { dir, id } = setup();
+  const file = path.join(dir, 'work', 'tasks', `${id}.md`);
+  const pin = cli(dir, ['task', 'state', id]).json.ac_pin;
+  assert.ok(Array.isArray(pin.gates), 'the pin records each criterion\'s gate');
+  const md = fs.readFileSync(file, 'utf8');
+  const line = md.split('\n').find((l) => l.includes('returns 5'));
+  fs.writeFileSync(file, md.replace(line, `${line}\n  - enumerate: \`true\`\n  - after: commit`));
+  const bad = cli(dir, ['verify', 'record', id, '--json', JSON.stringify({ results: [] })]);
+  assert.notEqual(bad.code, 0);
+  assert.match(bad.stdout + bad.stderr, /acceptance criteria changed since DEMO-001 started implementing \(pinned [^)]+\): AC1 \(its enumerate or after line\)/);
+  fs.writeFileSync(file, md);
+  assert.doesNotMatch(cli(dir, ['verify', 'record', id, '--json', JSON.stringify({ results: [] })]).stdout, /acceptance criteria changed/);
+});
+
 test('run state never takes an ac_pin from --json; only task repin sets it, and the gate denies repin to every session', () => {
   const { dir, id, wt } = setup();
   const before = cli(dir, ['task', 'state', id]).json.ac_pin;

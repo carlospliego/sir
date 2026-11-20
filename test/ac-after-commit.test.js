@@ -210,6 +210,10 @@ test('task commit: a failing after-commit criterion undoes the commit, keeps the
   assert.equal(st.step, 'implementing');
   assert.equal(st.commit, null);
   assert.deepEqual(st.last_verification.after_commit_failed, [2]);
+  // A failure after the commit is a repair attempt like any failing criterion: the cap counts it.
+  assert.equal(st.attempts, 1);
+  assert.equal(r.json.attempts, 1);
+  assert.equal(r.json.repair_cap, 3);
   const last = acsOf(dir).runs.at(-1);
   assert.equal(last.source, 'after-commit');
   const ac2 = last.results.find((x) => x.index === 2);
@@ -227,6 +231,20 @@ test('task commit: a failing after-commit criterion undoes the commit, keeps the
   assert.equal(again.json.after_commit[0].ok, true);
   assert.equal(git(wt, 'rev-parse', 'HEAD~1'), base, 'one task commit');
   assert.ok(task.parse(md(dir)).verified_on);
+});
+
+test('task commit: after-commit failures count toward verify.repair_cap; past it the refusal says to stop', () => {
+  const failing = { text: 'The committed revision contains src/missing.js (`git cat-file -e HEAD:src/missing.js`)', enumerate: 'git ls-tree --name-only HEAD src/missing.js | grep -q .', after: 'commit' };
+  const { dir, wt } = verifiedTask(['src/health.js exports a function returning {"ok": true}', failing]);
+  let r;
+  for (let n = 1; n <= 4; n++) {
+    assert.equal(cli(dir, ['receipt', 'write', 'DEMO-001']).code, 0);
+    r = cli(dir, ['task', 'commit', 'DEMO-001', '--cwd', wt]);
+    assert.equal(r.code, 1, r.stdout);
+    assert.equal(r.json.attempts, n);
+  }
+  assert.equal(r.json.exhausted, true);
+  assert.match(r.json.reason, /out of repair attempts/);
 });
 
 test('task finish --commit stops at the commit when an after-commit criterion fails, before marking the task done', () => {
