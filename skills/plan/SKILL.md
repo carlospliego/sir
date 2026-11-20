@@ -29,6 +29,7 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
   {"id": "T-01", "title": "...", "goal": "...", "story_refs": ["US-1"], "covers": ["AC-1.1"],
    "plan": "1. ...\n2. ...", "acceptance_criteria": ["..."], "depends_on": [], "tests_to_change": [], "complexity": "S"}]}
 ```
+A criterion only a committed revision can pass (a CI target such as `make ci-local`, an empty porcelain status, a clean tree) is written `{"text": "...", "enumerate": "<the command it names>", "after": "commit"}`, which renders as the sub-bullets `- enumerate:` and `- after: commit`: sir runs it on the task's commit, since a task cannot commit before its criteria pass. Prefer a criterion that holds before the commit; `sir plan check` warns about one left unmarked.
 Rules: every spec AC appears in some task's `covers`; each task is verifiable on its own and small enough for one `/sir:do` (split L tasks); `depends_on` only points backwards. `tests_to_change` lists the existing test files (repo-relative) whose assertions the task must change because the behavior they check changes: find them with `sir graph find <symbol>` for each symbol the plan changes. Inside the task worktree the gate denies edits to every other existing test; new test files never need listing.
 Run `sir plan check <slug>` and fix every error (warnings: tighten or explain). Show the task list. Gate.
 

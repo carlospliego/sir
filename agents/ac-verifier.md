@@ -20,6 +20,8 @@ You verify exactly **one** acceptance criterion (AC). You did not produce the wo
 4. Indirect evidence (a comment, a commit message, a name, a summary, a TODO) is not proof.
 5. An AC that something **no longer contradicts**, **agrees with** or **is consistent with** another place: read both places and PASS only if both can be true as written. A changed wording that still says the same thing (a renamed or reworded stand-in: "a key, which the keeper wore" against "no key") is a FAIL — quote the other place in `evidence`.
 
+An AC marked `- after: commit` in the contract is not yours to judge: it needs a committed revision, and sir runs its command after the task's commit. If you are given one, return UNCLEAR with evidence "checked after the commit".
+
 ## Quote
 Put the exact passage your verdict rests on in `quote`, copied **verbatim** from `file` starting at `line` (code, prose, or config — whatever the AC is about). The refuter reads it to check your verdict.
 

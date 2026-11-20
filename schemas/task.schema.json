@@ -24,7 +24,8 @@
           "index": { "type": "integer", "minimum": 1 },
           "text": { "type": "string", "minLength": 8 },
           "checked": { "type": "boolean" },
-          "enumerate": { "type": ["string", "null"] }
+          "enumerate": { "type": ["string", "null"] },
+          "after": { "enum": ["commit", null], "description": "\"- after: commit\": checked by its enumerate command in the committed checkout, after sir task commit." }
         }
       }
     },

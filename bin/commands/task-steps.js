@@ -49,8 +49,14 @@ module.exports = ({ cmd, out, cwdOf }) => {
     const ctx = work.context(cwdOf(flags));
     const t = work.load(ctx, id);
     const last = (work.getRunState(ctx, id) || {}).last_verification;
-    if (!t.parsed || !t.parsed.verified_on || !last || last.all_pass !== true) {
-      out({ ok: false, id, reason: `${id} is not verified: \`sir verify record\` must report all_pass: true before the task is finished` });
+    // Criteria marked `- after: commit` are still to run until the task's commit: only `--commit` (sir task commit)
+    // runs them, so without it the task cannot finish.
+    const pending = t.parsed ? t.parsed.acceptance_criteria.filter((a) => a.after === 'commit' && !a.checked).map((a) => a.index) : [];
+    if (!t.parsed || !last || last.all_pass !== true || (!t.parsed.verified_on && !(pending.length && flags.commit))) {
+      const why = pending.length && !flags.commit && last && last.all_pass === true
+        ? `AC${pending.join(', AC')} ${pending.length > 1 ? 'are' : 'is'} checked after the commit: finish with --commit --cwd <worktree>, whose sir task commit runs ${pending.length > 1 ? 'them' : 'it'} on the commit`
+        : '`sir verify record` must report all_pass: true before the task is finished';
+      out({ ok: false, id, reason: `${id} is not verified: ${why}`, ...(pending.length ? { after_commit: pending } : {}) });
       return 1;
     }
     const main = ctx.root;

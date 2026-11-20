@@ -19,13 +19,14 @@ Interview **one question at a time**, in this order. Skip any question the user 
 3. **Constraints** — scope limits, areas not to touch, allowed actions. "None" is fine.
 4. **Acceptance criteria** — draft 2–5 ACs yourself from the goal and inputs, then ask the user to accept or edit. Each AC must name an observable result: a command outcome, a value, a file state, a response, a behavior a test can check. Reject vague wording ("works well", "is clean").
    - An AC may carry a deterministic gate line `- enumerate: \`<command>\`` (exit 0 = pass). **Only add one when the user writes it or explicitly approves the exact command.**
+   - A criterion that only a committed revision can pass (a CI target such as `make ci-local`, an empty porcelain status, a clean tree, a command that stashes or archives the tree) can never pass before the task commits. Mark it with a second sub-bullet `- after: commit` under its `- enumerate:` line (in the JSON, `"after": "commit"` next to `"enumerate"`): sir runs that command on the task's commit (`sir task commit`), and a failure undoes the commit, keeping the changes. It needs an enumerate command, the one the criterion names; without one it is a lint error, and `sir task add` warns about such a criterion left unmarked. Or reword it to hold before the commit.
 5. **Plan** — draft numbered steps yourself (you may read code); show them; the user may edit.
 6. **Depends on** — ask only if other open tasks look related (`sir task list --open`).
 
 Then write it: save the contract with the Write tool to `.sir/runs/input/task.json`:
 ```json
 {"title": "...", "goal": "...", "inputs": "...", "constraints": "...", "plan": "1. ...\n2. ...",
- "acceptance_criteria": ["...", {"text": "...", "enumerate": "..."}], "depends_on": []}
+ "acceptance_criteria": ["...", {"text": "...", "enumerate": "..."}, {"text": "...", "enumerate": "...", "after": "commit"}], "depends_on": []}
 ```
 and run `sir task add --json .sir/runs/input/task.json`.
 - If the result has `errors`, fix them with the user and retry. Never pass `--force` unless the user explicitly wants a draft.

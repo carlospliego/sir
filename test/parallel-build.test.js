@@ -368,6 +368,53 @@ test('reverify: verdicts recorded before the pick do not count', () => {
   assert.match(r.json.reason, /AC1/);
 });
 
+// A criterion checked after the commit (`- after: commit`) runs on the build branch too, which is a committed tree;
+// an enumerate gate's verdict is read from `verdict` (5.25.0: reverify read a field enumerate never returns, so
+// every gate counted as failing).
+function withAfterCommit(dir, id, command, { after = true } = {}) {
+  const f = path.join(dir, 'work/tasks', `${id}.md`);
+  const md = fs.readFileSync(f, 'utf8').replace(/(\n- \[ \] [^\n]*\n)/, `$1- [ ] The build branch commit passes \`${command}\`\n  - enumerate: \`${command}\`\n${after ? '  - after: commit\n' : ''}`);
+  fs.writeFileSync(f, md);
+}
+
+test('reverify: an after-commit criterion runs on the build branch and passes, then the task integrates', () => {
+  const { dir, a, b } = pickedPair();
+  withAfterCommit(dir, b, 'git cat-file -e HEAD:src/b.js');
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  assert.equal(recordFromLog(dir, b, 'PASS').code, 0, 'the agent-judged AC1 only');
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.integrated, true);
+  assert.deepEqual(readState(dir).integrated, [a, b]);
+  const acs = JSON.parse(fs.readFileSync(path.join(dir, 'work/tasks', `${b}.acs.json`), 'utf8'));
+  assert.deepEqual(acs.runs.at(-1).results.map((x) => [x.index, x.verdict, x.method]), [[1, 'PASS', 'verifier+refuter'], [2, 'PASS', 'enumerate']]);
+});
+
+test('reverify: a passing enumerate gate counts as a pass on the build branch', () => {
+  const { dir, a, b } = pickedPair();
+  withAfterCommit(dir, b, 'test -f src/b.js', { after: false });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  logReturns(dir, b, [{ index: 1, verdict: 'PASS', refuter: 'confirmed', method: 'verifier+refuter', evidence: 'cited' }]);
+  const rec = cli(dir, ['verify', 'record', b, '--from-log', '--json', jsonFile({ results: [{ index: 2, verdict: 'PASS', method: 'enumerate', evidence: 'exit 0' }] })]);
+  assert.equal(rec.code, 0, rec.stdout + rec.stderr);
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(readState(dir).integrated, [a, b]);
+});
+
+test('reverify: a failing after-commit criterion undoes the pick and requeues the task', () => {
+  const { dir, b } = pickedPair();
+  const prev = git(dir, 'rev-parse', 'HEAD');
+  withAfterCommit(dir, b, 'git ls-tree --name-only HEAD src/nope.js | grep -q .');
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  assert.equal(recordFromLog(dir, b, 'PASS').code, 0);
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.equal(r.json.requeued, true);
+  assert.match(r.json.reason, /AC2 \(after-commit criterion: FAIL\)/);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), prev);
+});
+
 test('reverify: a criterion failing on the build branch restores the branch and requeues the task', () => {
   const { dir, b } = pickedPair();
   const prev = git(dir, 'rev-parse', 'HEAD');
