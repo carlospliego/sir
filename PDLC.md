@@ -68,7 +68,12 @@ Once per repo, for a [New Project](#new-project).
       version: keep       # or a version bump when it ships
       parallel: 3         # 1 to 4 (default 3): independent tasks (no shared files) run at once, one implementer agent each
       budget: { max_tool_calls: null, max_tokens: null, max_usd: null }   # max_usd: e.g. 20; subagents included
+    checks:
+      e2e:                # a check that needs something only one run may use at a time
+        run: npm run e2e:ios
+        resources: [simulator]   # each run holds an exclusive lock per resource; parallel tasks wait their turn
    ```
+   A check that uses a machine-wide resource (an iOS simulator, a Docker daemon port) names it under `resources`. Every run of that check, in any worktree, takes a lock per resource in the main checkout's `.sir/runs/locks/` and waits for it up to the check's timeout; its result reports `resources` and `waited_sec`, and a run that never gets the lock is an error naming the holder, not a test failure. Checks without `resources` run in parallel as before. No lock script of your own is needed.
 
 ---
 

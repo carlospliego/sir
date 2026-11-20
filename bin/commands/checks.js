@@ -1,8 +1,20 @@
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const work = require('../../lib/work');
 const checks = require('../../lib/checks');
 const { CHECKS } = require('../../lib/stack');
+const repo = require('../../lib/repo');
+
+// The resource locks: the main checkout of the --cwd repository. A --cwd copy in no repository (a mutant under
+// $TMPDIR, with its own copy of .sir/config.yaml) locks in the main checkout of the session that runs it.
+function locksDirFor(ctx, flags) {
+  if (flags.cwd && !repo.mainRoot(path.resolve(flags.cwd))) {
+    const main = repo.mainRoot(process.cwd());
+    if (main && fs.existsSync(path.join(main, '.sir', 'config.yaml'))) return checks.locksDirOf(repo.runsDir(process.cwd()));
+  }
+  return checks.locksDirOf(ctx.runs);
+}
 
 // The standard check names are defaults (null = not configured); .sir/config.yaml wins.
 function configuredOf(ctx) { return { ...Object.fromEntries(CHECKS.map((c) => [c, null])), ...(ctx.config.checks || {}) }; }
@@ -13,7 +25,7 @@ module.exports = ({ cmd, out, cwdOf }) => {
     const ctx = work.context(cwd);
     const baseCommit = flags.task ? (work.getRunState(ctx, flags.task) || {}).base_commit : null;
     const results = checks.runWithBaseline({
-      root: ctx.root, cwd, runsDir: ctx.runs, configured: configuredOf(ctx), names: args, task: flags.task || null, baseCommit,
+      root: ctx.root, cwd, runsDir: ctx.runs, configured: configuredOf(ctx), resources: ctx.config.check_resources || {}, locksDir: locksDirFor(ctx, flags), names: args, task: flags.task || null, baseCommit,
       timeoutSec: flags.timeout ? parseInt(flags.timeout, 10) : undefined,
     });
     if (flags.task) {
