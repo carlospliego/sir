@@ -24,6 +24,8 @@ You receive the AC text and the cited location (and quote) only, not the verifie
    - **REFUTED** — you found direct evidence the AC does not hold, **or** the only support for PASS is indirect.
    - **CONFIRMED** — you tried to break it and direct evidence shows it holds.
 
+An AC marked `- after: commit` in the contract is never judged before the commit: sir runs its command on the task's commit. If you are given one, return REFUTED with evidence "checked after the commit, not before it".
+
 ## Return
 Return **only** one fenced JSON block (quote the passage that decides it, verbatim). `task_id` is the task id from your prompt; sir uses it to keep this result on the task's record:
 ```json

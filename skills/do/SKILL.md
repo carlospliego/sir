@@ -65,6 +65,7 @@ When an item exhausts the cap → write the [exhaustion report](../_shared/exhau
 Only when `sir verify record` reports `all_pass: true`:
 1. Write the receipt input with the Write tool to `.sir/runs/input/receipt-<id>.json`: `{"decisions": [...], "human_corrections": [...], "context_sources": [<files you relied on>]}`.
 2. `sir task finish <ID> --session ${CLAUDE_SESSION_ID}`: it marks the task done, checkpoints `done`, clears the active task and releases the lease, in that order, and refuses a task whose last verification is not all PASS. With `--json .sir/runs/input/receipt-<id>.json` it writes the receipt first (`sir receipt write`). It stops at the first step that fails (`stopped_at`) and is safe to run again.
+   - **After-commit criteria.** When `sir verify record` lists ACs in `after_commit` (marked `- after: commit`: they need a committed revision), finish with `--commit --cwd <worktree>`, even outside a build: without it `sir task finish` refuses, since only `sir task commit` runs them, on the task's commit. Its `after_commit` lists `{index, ok, output_tail}`. A failure (`stopped_at: "commit"`) undoes the commit, keeps the changes and puts the task back to `implementing`: it is a failing AC for Step 7, so repair from `output_tail`, re-run the checks, and finish again.
 3. In a worktree: leave it with **ExitWorktree** using `keep` (never discard work).
 
 ## Step 9 — Hand off
@@ -78,7 +79,7 @@ Before the next task, recommend `/clear`: a task run in a fresh session re-reads
 Then **wait**.
 
 ## Guardrails
-- **Never push, stash, or merge**, and never commit — that is `/sir:ship` (in build mode, `sir task commit` and `sir build integrate` do both for the task).
+- **Never push, stash, or merge**, and never commit — that is `/sir:ship` (in build mode, `sir task commit` and `sir build integrate` do both for the task; a task with after-commit criteria commits through `sir task finish --commit` in any mode).
 - **Never judge your own work**: never check an AC box by hand, never add `enumerate:` lines, never skip verification.
 - **Never exceed the repair cap**; never report a task done without `all_pass: true` from `sir verify record`.
 - **Never edit outside the task's scope** — file each follow-up with a draft contract so `/sir:do next` can pick it up: write `{"title", "goal", "inputs" (where you saw it), "acceptance_criteria": [at least one falsifiable acceptance criterion]}` to `.sir/runs/input/followup-<n>.json` and run `sir task add --json .sir/runs/input/followup-<n>.json`; fix any lint errors it reports (never `--force`). Name the new ids in the hand-off.
