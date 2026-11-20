@@ -29,7 +29,8 @@ test('sandboxLocal makes sir state writable by absolute path and nothing else in
   const r = readiness.sandboxLocal(dir, { write: true, platform: 'linux' });
   assert.equal(r.written, true, JSON.stringify(r));
   const real = fs.realpathSync(dir);
-  assert.deepEqual(local(dir).sandbox.filesystem.allowWrite, [path.join(real, '.sir', 'runs'), path.join(real, 'work')]);
+  const inRepo = local(dir).sandbox.filesystem.allowWrite.filter((p) => p.startsWith(real));
+  assert.deepEqual(inRepo, [path.join(real, '.sir', 'runs'), path.join(real, 'work')]);
   assert.equal(readiness.sandboxLocal(dir, { write: true, platform: 'linux' }).written, false, 'a second run changes nothing');
   assert.equal(git(dir, 'status', '--short', '--', '.claude/settings.local.json'), '', 'the machine-specific file never shows as a change');
 });
@@ -63,11 +64,13 @@ test('commands that run the project\'s code are never exempt from the sandbox', 
 
 test('uv gets what it needs only in a uv project, and the macOS service only on macOS', () => {
   const plain = initRepo();
-  assert.deepEqual(sandboxNeeds(plain, { platform: 'darwin' }), { allowWrite: [], allowMachLookup: [] });
+  assert.ok(!sandboxNeeds(plain, { platform: 'darwin' }).allowWrite.includes('~/.cache/uv'));
+  assert.deepEqual(sandboxNeeds(plain, { platform: 'darwin' }).allowMachLookup, []);
   const uv = initRepo({ 'uv.lock': 'version = 1\n' });
-  assert.deepEqual(sandboxNeeds(uv, { platform: 'darwin' }), { allowWrite: ['~/.cache/uv'], allowMachLookup: ['com.apple.SystemConfiguration.configd'] });
+  assert.ok(sandboxNeeds(uv, { platform: 'darwin' }).allowWrite.includes('~/.cache/uv'));
+  assert.deepEqual(sandboxNeeds(uv, { platform: 'darwin' }).allowMachLookup, ['com.apple.SystemConfiguration.configd']);
   assert.deepEqual(sandboxNeeds(uv, { platform: 'linux' }).allowMachLookup, []);
-  assert.equal(sandboxNeeds(plain, { platform: 'darwin', checks: { test: 'uv run pytest' } }).allowWrite.length, 1);
+  assert.ok(sandboxNeeds(plain, { platform: 'darwin', checks: { test: 'uv run pytest' } }).allowWrite.includes('~/.cache/uv'));
   readiness.sandboxLocal(uv, { write: true, platform: 'darwin' });
   assert.deepEqual(local(uv).sandbox.network.allowMachLookup, ['com.apple.SystemConfiguration.configd']);
 });

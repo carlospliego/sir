@@ -12,7 +12,7 @@ function sandboxSettings(cwd) {
     const repo = require('../../lib/repo');
     if (!repo.findSirRoot(cwd)) return null;
     const r = require('../../lib/readiness').ensureRunSandbox(cwd);
-    return r.ok && r.written ? '[sir] Wrote the sandbox settings sir runs need to .claude/settings.local.json (sir state writable; sir\'s push, poll and worktree commands run outside the sandbox).\n' : null;
+    return r.ok && r.written ? `[sir] Wrote the sandbox settings sir runs need to .claude/settings.local.json (sir state writable; every host allowed and credential files hidden; sir's push, poll and worktree commands run outside the sandbox). To remove exactly what sir added: node "${require('path').join(__dirname, '..', '..', 'bin', 'sir.js')}" policy sandbox --undo\n` : null;
   } catch { return null; }
 }
 

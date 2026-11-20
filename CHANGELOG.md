@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- **`/sir:yolo` runs to the end of the initiative.** A real run stopped five times before its scaffold had a line of code: one blocked host at a time, unwritable npm and Playwright caches, a browser download cut off at 90%, and a settings change left uncommitted. Each time the person fixed one thing and typed `/sir:yolo` again. What changed:
+  - **The run's sandbox protects secrets, not a host list.** Probes of Claude Code 2.1.329's sandbox found that the GitHub-only allow list sir proposed let sandboxed code read `~/.ssh` and gh's `hosts.yml` and reach github.com, so it protected little and stopped everything else. The run settings in `.claude/settings.local.json` now deny reading credential stores, allow every host and localhost, and make npm's cache and Playwright's browser folder writable in every repo. The git-host refusal from 5.16.1 is gone: a run's sandbox can no longer be in that state.
+  - **Credentials in the environment are settled at start.** The sandbox does not hide environment variables, so a sandboxed `sir yolo start` refuses while `GH_TOKEN`, cloud keys, `NPM_TOKEN` and the like are set. That is the one moment a person is there.
+  - **Browsers install outside the sandbox, without project code.** The sandbox's proxy cuts large downloads (Chromium failed at 90% inside it and downloaded in full outside). The new `sir tools playwright-install` installs the project's exact `playwright-core` version into `.sir/runs/tools/` with install scripts off and runs that copy outside the sandbox. The gate sends `npx playwright install` there [sandbox-download].
+  - **An uncommitted change is committed, not a stop.** Under `/sir:yolo`, `sir build start` (fresh or resumed) commits tracked changes outside sir state onto the build branch and records an assumption. Outside a run it still refuses.
+  - **A stopped feature blocks only what depends on it.** `sir yolo status` goes on with every feature whose phase does not depend on a stopped one, cutting each new branch from the default branch, and reports `stopped` only when nothing is left to build. Typing `/sir:yolo` again resumes every stopped build.
+  - **The gate no longer tells a run to stop for the sandbox** [sandbox-bypass]. Its message names what the run's sandbox allows and `sir tools playwright-install`.
+  - **Browsers under the macOS sandbox.** Probes found the sandbox refuses a browser registering its own Mach port, and no setting allows it: only Chromium with `--single-process --no-zygote` starts. A failing check now carries a `sandbox_hint` that names the change (Chromium single-process when `SANDBOX_RUNTIME` is set), and `npx playwright test --project=firefox` and `--project=webkit` run outside the sandbox by name, with full rights: a trade the owner accepted for those two.
+  - **Undo.** `sir policy sandbox --undo` removes exactly what sir added to `.claude/settings.local.json`, and the SessionStart hook names it when it writes. `sir yolo abandon <initiative> [--reset]` (owner-only) removes a run's branches, task worktrees, state, and review runs with their ledger rows; `--reset` puts the default branch back where the run started, only when nothing merged.
+  - New live case `hands-off-yolo-sandboxed`: a greenfield initiative whose committed sandbox allows only GitHub, a scaffold that installs `@playwright/test` and passes a Playwright test against a localhost server, merged to done with no stop. `test/yolo-unattended.test.js`.
+
 ## [5.16.2] — 2026-11-19
 
 ### Fixed

@@ -16,27 +16,21 @@ const put = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.w
 const local = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.claude', 'settings.local.json'), 'utf8'));
 const PW = JSON.stringify({ devDependencies: { '@playwright/test': '1.50.0' } });
 
-test('npm\'s cache is writable in a Node repo, and in one with no code yet whose allow list names the npm registry', () => {
-  assert.ok(sandboxNeeds(initRepo({ 'package.json': '{}' }), { platform: 'linux' }).allowWrite.includes('~/.npm'));
-  const empty = initRepo();
-  assert.ok(!sandboxNeeds(empty, { platform: 'linux' }).allowWrite.includes('~/.npm'), 'no Node, no npm cache');
-  assert.ok(sandboxNeeds(empty, { platform: 'linux', domains: ['github.com', 'registry.npmjs.org'] }).allowWrite.includes('~/.npm'));
-});
-
-test('the run settings take the npm registry from the committed allow list', () => {
+test('npm\'s cache and Playwright\'s browser folder are writable in every repo, including one with no code yet', () => {
+  for (const dir of [initRepo(), initRepo({ 'package.json': '{}' })]) {
+    assert.ok(sandboxNeeds(dir, { platform: 'darwin' }).allowWrite.includes('~/.npm'));
+    assert.ok(sandboxNeeds(dir, { platform: 'darwin' }).allowWrite.includes('~/Library/Caches/ms-playwright'));
+    assert.ok(sandboxNeeds(dir, { platform: 'linux' }).allowWrite.includes('~/.cache/ms-playwright'));
+  }
   const dir = initRepo();
-  put(path.join(dir, '.claude', 'settings.json'), { sandbox: { enabled: true, network: { allowedDomains: ['github.com', 'registry.npmjs.org'] } } });
   readiness.sandboxLocal(dir, { write: true, platform: 'linux' });
-  assert.ok(local(dir).sandbox.filesystem.allowWrite.includes('~/.npm'), JSON.stringify(local(dir).sandbox.filesystem));
+  assert.ok(local(dir).sandbox.filesystem.allowWrite.includes('~/.npm'));
 });
 
-test('a project that depends on Playwright gets its browser folder and download host', () => {
+test('a project that depends on Playwright gets its download host in the proposed allow list', () => {
   const pw = initRepo({ 'package.json': PW });
-  assert.ok(sandboxNeeds(pw, { platform: 'darwin' }).allowWrite.includes('~/Library/Caches/ms-playwright'));
-  assert.ok(sandboxNeeds(pw, { platform: 'linux' }).allowWrite.includes('~/.cache/ms-playwright'));
   assert.deepEqual(sandboxDomains(pw), ['cdn.playwright.dev']);
   assert.ok(readiness.sandboxProposal(pw).network.allowedDomains.includes('cdn.playwright.dev'));
   const plain = initRepo({ 'package.json': '{}' });
   assert.deepEqual(sandboxDomains(plain), []);
-  assert.ok(!sandboxNeeds(plain, { platform: 'darwin' }).allowWrite.some((p) => /ms-playwright/.test(p)));
 });

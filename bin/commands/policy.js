@@ -71,8 +71,9 @@ module.exports = ({ cmd, out, cwdOf }) => {
     out({ file: res.file, written: !!flags.write, added: res.added, note: 'git push is intentionally not an ask rule: outside /sir:ship the sir gate asks (enforce mode); during ship it is allowed for the shipped branch. The sandbox is Claude Code\'s OS-level Bash sandbox (writes confined to the project and temp dirs; network limited to allowedDomains); an existing sandbox.enabled: false is kept. Use --no-sandbox to skip it.' });
   });
 
-  cmd('policy sandbox', 'The settings a build needs to stay inside the OS sandbox (sir state writable, named commands outside it), for .claude/settings.local.json: shows the merge; --write applies it', (args, flags) => {
+  cmd('policy sandbox', 'The settings a build needs to stay inside the OS sandbox (sir state writable, named commands outside it), for .claude/settings.local.json: shows the merge; --write applies it; --undo removes exactly what sir added', (args, flags) => {
     const cwd = cwdOf(flags);
+    if (flags.undo) { out(require('../../lib/readiness').undoLocal(cwd)); return 0; }
     const res = require('../../lib/readiness').sandboxLocal(cwd, { write: !!flags.write });
     out(res);
     return res.error ? 1 : 0;
