@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.21.1] — 2026-11-20
+
+### Fixed
+- **A verifier could not check a build criterion in a temp copy.** In project C, a criterion read "after `npm ci`, `npm run build` exits 0 and leaves compiled files in each package's `dist`". The verifier and refuter tried to check it the way their prompts say, in a copy under `$TMPDIR`, and the gate denied all 10 attempts, so a sound criterion went UNCLEAR and stopped the build. Two causes. A `( … )` subshell or any loop anywhere in a command switched variable resolution off for all of it, so `D=$TMPDIR/…; rm -rf $D; …; cd $D && (npm ci && npm run build) > /tmp/out; for p in …; do find …; done` read `rm -rf $D` as a path in the repository. Now a variable set once at the top level stays resolved across a subshell, which cannot change it, and across a plain `for NAME in …; do …; done` loop with nothing assigned in its body; an assignment inside a subshell and the loop variable itself never resolve, and `{ }` groups, other loops, conditionals, nested loops and `(( ))` arithmetic still switch resolution off. And a read-only agent's denial said only "report what you found instead", so the agents gave up rather than rephrase. It now names the write it blocked and the forms that pass: the copy's path written out or a variable set once at the top level (not a loop variable, `$$` or `$(…)`), `&&` after a `cd` into the copy, `sir checks run <name> --cwd <copy>`, `sir verify mutant`, and UNCLEAR only when none of these can check the criterion. Replayed through the gate, the verifier's build attempt now passes; the other nine still fail, each on a write the gate cannot place, now with the fix in the message. `test/gate-vars.test.js`.
+
 ## [5.21.0] — 2026-11-20
 
 ### Changed
