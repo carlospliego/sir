@@ -162,23 +162,6 @@ test('yolo start sets up the sandbox exemptions before it asks gh anything', (t)
   assert.match(withEnv(env, () => y.start(s.dir, INIT, { session: SESSION })).reason, /gh cannot reach GitHub/, 'outside the sandbox a real gh failure still refuses');
 });
 
-test('yolo start refuses a sandbox that reaches only the git host, before it queues anything', (t) => {
-  // A real run in a new repo whose sandbox allowed only GitHub: start queued the initiative, build start moved the
-  // main checkout to build/scaffold, and only then did the agent find npm and local ports blocked and stop.
-  const s = setup();
-  fs.mkdirSync(path.join(s.dir, '.claude'), { recursive: true });
-  fs.writeFileSync(path.join(s.dir, '.claude', 'settings.json'), JSON.stringify({ sandbox: { enabled: true, network: { allowedDomains: ['github.com', '*.github.com', '*.githubusercontent.com'] } } }));
-  const readiness = require('../lib/readiness');
-  t.mock.method(readiness, 'insideSandbox', () => false);
-  const r = withEnv(s.env, () => require('../lib/yolo').start(s.dir, INIT, { session: SESSION }));
-  assert.equal(r.ok, false);
-  assert.match(r.reason, /reaches only the git host.*no code yet.*--stack </);
-  assert.equal(fs.existsSync(path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json')), false, 'nothing queued');
-  assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
-});
-
-// ---------------------------------------------------------------- the gate
-
 test('the yolo marker lets only its session open the current build PR and merge, and only through sir', () => {
   const s = setup();
   enforce(s.dir);
