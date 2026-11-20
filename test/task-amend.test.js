@@ -122,3 +122,21 @@ test('the gate allows task amend only to the main thread of the /sir:yolo sessio
   fs.rmSync(path.join(dir, '.sir', 'runs', 'yolo-marker.json'));
   assert.equal(ev(SESSION).decision, 'deny');
 });
+
+// A verifier's UNCLEAR on a clear criterion whose check the gate blocked led the stop report to suggest rewording it
+// to inspect the implementer's build output (project C): a weaker check. The shared procedure now tells the two
+// kinds apart, and an UNCLEAR is a judgement amend refuses.
+test('an UNCLEAR stop never proposes weakening a clear criterion, and amend refuses an UNCLEAR one', () => {
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'skills', '_shared', 'ac-verification.md'), 'utf8');
+  const six = doc.slice(doc.indexOf('## 6. UNCLEAR stops'));
+  assert.match(six, /\*\*The criterion is vague\*\*/);
+  assert.match(six, /\*\*The criterion is clear, but the check could not run\*\*/);
+  assert.match(six, /never to the criterion/);
+  assert.match(six, /Never suggest rewording it into something weaker/);
+  assert.doesNotMatch(six, /^Any UNCLEAR:[^\n]*Suggest a sharper wording\./m, 'no blanket rewording advice');
+  const { dir, id } = setup();
+  fs.appendFileSync(path.join(dir, '.sir', 'runs', 'verdicts.jsonl'), JSON.stringify({ ts: new Date().toISOString(), agent: 'ac-verifier', task_id: id, ac_index: 1, outcome: 'UNCLEAR', evidence: 'the gate denied the build in a temp copy' }) + '\n');
+  const r = amend(dir, id, FIX);
+  assert.notEqual(r.code, 0);
+  assert.match(r.stdout + r.stderr, /AC1 has been judged/);
+});

@@ -3,7 +3,7 @@
 // shell variables were the largest single cause of gate denials in project A (26 of 70) and project B (28 of 104):
 // `D=<temp dir>; rm -rf $D` was judged as `rm -rf ./$D`, a path in the repository. A resolved variable must get
 // exactly the decision its literal path gets, and anything the gate cannot be sure of stays unresolved, so it
-// fails closed as before: reassignment, subshells and groups, loops and conditionals, `$(...)`, globs, unset
+// fails closed as before: reassignment, assignments inside subshells, groups, loops and conditionals, `$(...)`, globs, unset
 // variables, builtins that can set a variable, arithmetic, quoting that makes `$` literal, and zsh modifiers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -103,6 +103,60 @@ test('B1: anything the gate cannot be sure of stays unresolved and denied', () =
     // second adversarial pass: zsh's nocorrect and - precommand modifiers hid eval
     `D=${T}; N=D=/Users; nocorrect eval "$N"; rm -rf $D/`, `D=${T}; N=D=/Users; - eval "$N"; rm -rf $D/`, `D=${T}; N=D=; nocorrect eval "$N"; rm -rf $D/`,
   ]) assert.equal(rmHit(c), true, c);
+});
+
+// A verifier checking "after npm ci, npm run build exits 0" in a temp copy was denied 10 times (project C): any subshell
+// in the command switched variable resolution off, so its `rm -rf $D` read as a path in the repository, and the deny
+// told it only to report, so a sound criterion went UNCLEAR.
+const verifier = (command) => evaluate(command, { agentType: 'sir:ac-verifier' });
+test('B1: a subshell between the assignment and the use keeps the variable resolved; its own assignments never leak', () => {
+  const copy = `D=${T}/probe; rm -rf $D; mkdir -p $D; cp -R . $D; `;
+  for (const c of [
+    copy + 'cd $D && (npm ci && npm run build) > /tmp/ac.txt 2>&1; echo exit=$?',
+    copy + '(cd $D && npm ci) > /tmp/ci.txt 2>&1; rm -rf $D',
+    `D=${T}; (true); rm -rf $D`,
+    `D=${T}; (cd src; ls) && rm -rf $D/sub`,
+  ]) {
+    assert.equal(rmHit(c), false, c);
+    assert.notEqual(verifier(c).decision, 'deny', c);
+  }
+  for (const c of [
+    `(D=${T}); rm -rf $D`, `(D=${T}; true); rm -rf $D`, `D=src; (D=${T}); rm -rf $D`, `D=${T}; (D=src); rm -rf $D`,
+    `D=${T}; (( D = 5 )); rm -rf $D`, `D=${T}; ((D=5)); rm -rf $D`,
+    `D=${T}; (cd $D) && rm -rf src`, `D=${T}; { cd $D; }; rm -rf $D`,
+  ]) assert.equal(rmHit(c), true, c);
+  assert.equal(verifier(`D=${T}; (cd $D; echo x > ${path.join(repoDir, 'src', 'a.js')})`).decision, 'deny', 'a repo write inside the subshell stays denied');
+});
+
+test('B1: a plain for loop with nothing assigned in its body keeps earlier variables resolved; its own never does', () => {
+  for (const c of [
+    `D=${T}; rm -rf $D; mkdir -p $D; cd $D && npm ci; for p in a b; do echo $p; find $D/$p -name '*.js' | head -3; done`,
+    `D=${T}; for p in a b; do ls $D/$p; done; rm -rf $D`,
+    `D=${T}; for p in a b; do ls $p; done > /tmp/o.txt; rm -rf $D/sub`,
+  ]) {
+    assert.equal(rmHit(c), false, c);
+    assert.notEqual(verifier(c).decision, 'deny', c);
+  }
+  for (const c of [
+    `D=${T}; for p in a; do D=src; done; rm -rf $D`, `for p in a; do D=${T}; done; rm -rf $D`,
+    `D=${T}; for D in src; do :; done; rm -rf $D`, `D=${T}; for p in a; do for q in b; do :; done; done; rm -rf $D`,
+    `D=${T}; for p in a; do rm -rf $p; done`, `D=${T}; for p in a; do if true; then D=src; fi; done; rm -rf $D`,
+    `D=${T}; while false; do :; done; rm -rf $D`, `D=${T}; for p in a; do read D; done; rm -rf $D`,
+    `D=${T}; for p; do :; done; rm -rf $D`,
+  ]) assert.equal(rmHit(c), true, c);
+  assert.equal(verifier(`cd ${T} && for p in a b; do echo x >> pkg/$p/i.ts; done`).decision, 'deny', 'a write through the loop variable stays unplaced');
+});
+
+test('a read-only agent\'s denial names the write it blocked and the forms that pass, not just "report instead"', () => {
+  const r = verifier(`cd ${T} && for p in a b; do echo x >> pkg/$p/i.ts; done`);
+  assert.equal(r.decision, 'deny');
+  assert.match(r.reason, /write: /, 'names the blocked write');
+  assert.match(r.reason, /\$TMPDIR or \/tmp/);
+  assert.match(r.reason, /not a loop variable, \$\$, \$\(…\)/);
+  assert.match(r.reason, /chain with &&/);
+  assert.match(r.reason, /sir checks run <name> --cwd <copy>/);
+  assert.match(r.reason, /sir verify mutant/);
+  assert.doesNotMatch(r.reason, /Report what you found instead/);
 });
 
 // G23 reversed this: a command word set once to a literal now resolves, and gets exactly the literal's decision.

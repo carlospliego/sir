@@ -40,4 +40,8 @@ It refuses an AC with no logged verifier return and a PASS with no refuter retur
 The CLI flips the AC checkboxes, writes `<ID>.acs.json`, and stamps `All criteria verified <date>.` only when every AC passes. It rejects a PASS without evidence or without a refuter outcome.
 
 ## 6. UNCLEAR stops
-Any UNCLEAR: stop and ask the user, showing the AC and why it could not be checked. Suggest a sharper wording. Never treat UNCLEAR as PASS.
+Any UNCLEAR: stop and ask the user, showing the AC and why it could not be checked. Say which kind it is, from the verifier's evidence:
+- **The criterion is vague**: no command, value or file decides it. Suggest a sharper wording that keeps everything it demands.
+- **The criterion is clear, but the check could not run**: the gate denied the verifier's commands, a tool or service was missing, or the environment failed. Name what blocked it, quoting the denial or the error, and say that the fix belongs to the checking environment or to sir, never to the criterion. Never suggest rewording it into something weaker (inspecting output the implementer left instead of producing it, dropping a step such as a clean install), replacing it with a configured check, or amending it: `sir task amend` refuses a criterion a verifier has judged.
+
+Never treat UNCLEAR as PASS.
