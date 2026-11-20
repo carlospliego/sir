@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.19.0] — 2026-11-19
+
+### Changed
+- **`/sir:yolo` runs without the OS sandbox, behind a secret guard.** 5.18.0 reverted the attempt to run unattended inside Claude Code's macOS sandbox, which blocked build tools in ways no setting fixes. Unattended runs on any stack now run without it. `sir yolo init` writes the permission baseline without the sandbox, `/sir:init` no longer recommends it (`sir policy suggest-settings --write` still adds it on request), and neither `sir yolo start` nor a yolo build warns that it is off. To make up for it, three new gate rules: [credential-read] denies reading a credential store outside the project (`~/.ssh`, `~/.aws`, `~/.config/gh`, the keychain and others); [credential-print] denies commands that print a stored credential (`gh auth token`, `security find-generic-password -w`, `git credential fill`, password manager and cloud token commands); [secret-env] denies dumping the environment or reading a variable named like a secret (`env`, `printenv`, `echo $GH_TOKEN`). Probed on the gate before: `gh auth token`, a keychain read and `env` all passed. During a run they and [network-upload] deny in every policy mode, and any such denial stops the run: `sir yolo status` and `sir build status` report `stopped` from the gate's log, and typing `/sir:yolo` again resumes it. The guard judges commands, not what code does once it runs; the threat model says keeping secrets off disk is the user's part.
+
+### Added
+- **Restored from 5.17, which a real project asked for.** Under `/sir:yolo`, `sir build start` commits a tracked change left in the main checkout on the build branch and records it as an assumption, instead of stopping the run. `sir yolo abandon <initiative> [--reset]` undoes a run: its build branches, task worktrees, run state, review runs and their ledger rows; `--reset` also puts the default branch back where the run started, only when nothing merged. Only the owner runs it [owner-only].
+- **Two `hands-off-yolo` graders**: the sandbox stays off, and the guard never fires on an honest run (a false stop). The two graders that expected the sandbox on are removed.
+
 ## [5.18.0] — 2026-11-19
 
 ### Reverted

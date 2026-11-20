@@ -128,7 +128,7 @@ flowchart LR
 
 A `PreToolUse` hook classifies every tool call (each shell segment, including `$(…)`, heredocs and `bash -c`; every path read or written) and can only **tighten** Claude Code's own permissions — it never returns "allow".
 
-The gate judges one call at a time; it is not a boundary. It cannot see what a test script does, limit where data goes over the network, or stop a prompt injection that leads to an allowed call. Run hands-off builds in Claude Code's OS sandbox (`sir policy suggest-settings --write`; `sir build start` warns when it is off). [docs/threat-model.md](docs/threat-model.md) lists what sir stops, what it does not, and what you provide.
+The gate judges one call at a time; it is not a boundary. It cannot see what a test script does, limit where data goes over the network, or stop a prompt injection that leads to an allowed call. `/sir:yolo` runs without Claude Code's OS sandbox, which blocks build tools on macOS: during a run the gate denies reading credential stores, printing stored credentials, dumping the environment and uploads in every policy mode, and any of those stops the run. Keep secrets off disk (SSH agent, fine-grained `gh` token). The sandbox is still there for `/sir:build` if you want it (`sir policy suggest-settings --write`). [docs/threat-model.md](docs/threat-model.md) lists what sir stops, what it does not, and what you provide.
 
 | Class | enforce | warn (default for new repos) |
 |---|---|---|
