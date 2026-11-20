@@ -79,6 +79,9 @@ test('exit 0: a PR with no checks 120 s after its last push and update is ready,
   assert.equal(r.code, 0, r.stdout + r.stderr);
   assert.deepEqual(r.json.checks, []);
   assert.ok(r.json.notes.some((n) => /no checks ran/i.test(n)), JSON.stringify(r.json.notes));
+  // A stage session once refused to merge this as "vacuous" green: the output says plainly that it is ready.
+  assert.equal(r.json.ci, 'none');
+  assert.ok(r.json.notes.some((n) => /ready to merge/.test(n)), JSON.stringify(r.json.notes));
 });
 
 test('exit 3: a PR with no checks within 120 s of its head commit push or its last update is still running', () => {

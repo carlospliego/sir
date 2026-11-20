@@ -153,7 +153,7 @@ test('gaps denials: logged denials are replayed against today\'s gate and counte
   const row = (input, agent_type = null) => JSON.stringify({ tool: 'Bash', input, agent_type, decision: 'deny', class: 'destructive', rule: 'rm-recursive' });
   fs.mkdirSync(path.join(dir, '.sir/runs'), { recursive: true });
   fs.writeFileSync(path.join(dir, '.sir/runs/policy-decisions.jsonl'), [
-    row('S=$(mktemp -d); rm -rf $S; mkdir -p $S'), // filed as rm-recursive; the cause is the variable
+    row('S=$(cat dir.txt); rm -rf $S; mkdir -p $S'), // filed as rm-recursive; the cause is the variable
     row('S=/private/tmp/x/s; rm -rf $S; mkdir -p $S'), // a literal path the gate resolves now (B1)
     row("sed -i 's/a/b/' src/a.js", 'sir:ac-refuter'), // a read-only agent editing the repo
     row('git reset --hard main'), // a real destructive action

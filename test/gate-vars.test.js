@@ -70,7 +70,8 @@ test('B1: anything the gate cannot be sure of stays unresolved and denied', () =
     // pipelines and background jobs run the assignment in a subshell
     `D=${T} | cat; rm -rf $D`, `cat /dev/null | D=${T}; rm -rf $D`, `D=${T} & rm -rf $D`, `D=${T} &\nrm -rf $D`, `D=${T} && sleep 0 & rm -rf $D`,
     // values that are not a literal path
-    'D=$(mktemp -d); rm -rf $D', 'D=`mktemp -d`; rm -rf $D', `D=${T}/*; rm -rf $D`, `D="${T} src"; rm -rf $D`, 'D=~/x; rm -rf $D',
+    // ($(mktemp -d) resolves since 5.24.0: test/gate-yolo-box.test.js; as does its backtick form)
+    `D=${T}/*; rm -rf $D`, `D="${T} src"; rm -rf $D`, 'D=~/x; rm -rf $D',
     `D='$TMPDIR/x'; rm -rf $D`, `X=${T}; D=$X/y; rm -rf $D`, 'D=; rm -rf $D/src',
     // quoting that makes $ literal
     `D=${T}; rm -rf '$D'`, `D=${T}; rm -rf \\$D`, `D=${T}; rm -rf "\\$D"`, `D=${T}; rm -rf "$"D`, `D=${T}; rm -rf $'D'`,

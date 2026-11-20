@@ -276,6 +276,30 @@ test('yolo merge merges the green PR, fast-forwards the default branch and moves
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/yolo-marker.json'), 'utf8')).branch, 'build/board');
 });
 
+// Project A: `sir build assume` run after ship rewrote the build's tracked assumptions record, and git refused the
+// switch back to main ("would be overwritten by checkout"), so the run stopped. sir state is the run's own: the
+// change is carried across the switch.
+test('yolo merge carries a changed sir-state file across the switch to the default branch', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  shippedScaffold(s);
+  const rec = path.join(s.dir, 'work', 'specs', 'scaffold', 'assumptions.md');
+  fs.mkdirSync(path.dirname(rec), { recursive: true });
+  fs.writeFileSync(rec, '# Assumptions\n- one\n');
+  git(s.dir, 'add', 'work/specs/scaffold/assumptions.md');
+  git(s.dir, 'commit', '-q', '-m', 'assumptions');
+  git(s.dir, 'push', '-q', 'origin', 'build/scaffold');
+  const head = git(s.dir, 'rev-parse', 'HEAD');
+  const pf = path.join(s.stub, 'pr-1.json');
+  fs.writeFileSync(pf, JSON.stringify({ ...JSON.parse(fs.readFileSync(pf, 'utf8')), headRefOid: head }));
+  fs.writeFileSync(rec, '# Assumptions\n- one\n- two, after ship\n');
+  const r = withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => require('../lib/yolo').merge(s.dir, INIT, { session: SESSION })));
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+  assert.equal(git(s.dir, 'merge-base', '--is-ancestor', head, 'main'), '');
+  assert.equal(fs.readFileSync(rec, 'utf8'), '# Assumptions\n- one\n- two, after ship\n', 'the newer record is kept');
+});
+
 // Inside the OS sandbox a checkout that changes .claude/skills exits 0 and leaves the old file on disk.
 test('yolo merge stops the run when the main checkout does not match the default branch after the pull', () => {
   const s = setup();
