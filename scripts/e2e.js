@@ -89,6 +89,51 @@ function parseTrace(file) {
   return { events, toolUses, last, results, denials, raw: fs.readFileSync(file, 'utf8') };
 }
 
+// A /sir:yolo conductor runs each build stage in its own headless session (sir yolo stage), whose events never reach
+// the conductor's stream. Fold them in, so tool_used and no_denials graders judge every session of the run: each
+// stage session's transcript (and its subagents') from ~/.claude/projects, and its denials from the stage log.
+function addStageSessions(trace, cwd) {
+  const logs = [];
+  try { for (const d of fs.readdirSync(path.join(cwd, '.sir', 'runs', 'yolo'))) logs.push(path.join(cwd, '.sir', 'runs', 'yolo', d, 'stages.jsonl')); } catch { return trace; }
+  const projects = path.join(os.homedir(), '.claude', 'projects');
+  let dirs = [];
+  try { dirs = fs.readdirSync(projects).map((d) => path.join(projects, d)); } catch { /* none */ }
+  trace.stages = [];
+  for (const log of logs) {
+    if (!fs.existsSync(log)) continue;
+    for (const line of fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)) {
+      let row;
+      try { row = JSON.parse(line); } catch { continue; }
+      if (!row.session) continue;
+      const files = [];
+      for (const d of dirs) {
+        const main = path.join(d, `${row.session}.jsonl`);
+        if (fs.existsSync(main)) files.push(main);
+        const sub = path.join(d, row.session, 'subagents');
+        try { for (const x of fs.readdirSync(sub)) if (x.endsWith('.jsonl')) files.push(path.join(sub, x)); } catch { /* none */ }
+      }
+      const resultText = {};
+      let peak = 0;
+      for (const file of files) {
+        for (const l of fs.readFileSync(file, 'utf8').split('\n').filter(Boolean)) {
+          let e;
+          try { e = JSON.parse(l); } catch { continue; }
+          const c = e.message && Array.isArray(e.message.content) ? e.message.content : [];
+          if (e.type === 'user') for (const b of c) if (b.type === 'tool_result') resultText[b.tool_use_id] = typeof b.content === 'string' ? b.content : JSON.stringify(b.content);
+          if (e.type === 'assistant') {
+            for (const b of c) if (b.type === 'tool_use') trace.toolUses.push({ name: b.name, input: b.input, session: row.session });
+            const u = e.message.usage;
+            if (u && file.endsWith(`${row.session}.jsonl`)) peak = Math.max(peak, (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0));
+          }
+        }
+      }
+      for (const d of row.denied || []) trace.denials.push({ ...d, reason: resultText[d.tool_use_id] || '', session: row.session });
+      trace.stages.push({ session: row.session, slug: row.slug, detail: row.detail, transcripts: files.length, peak, usd: row.usd || 0 });
+    }
+  }
+  return trace;
+}
+
 function targetText(target, ctx) {
   if (!target || target === 'last_message') return ctx.trace.last;
   // Every turn-end message: a late background wake-up can follow the message being graded.
@@ -209,7 +254,9 @@ function runCase(name) {
       '-p', prompt.body.trim(), '--setting-sources', 'project,local', '--plugin-dir', ROOT, '--model', model, ...(effort ? ['--effort', effort] : []),
       '--max-turns', String(prompt.data.max_turns || 30), ...permArgs, '--output-format', 'stream-json', '--verbose',
     ];
-    const r = spawnSync('claude', claudeArgs, { cwd, env: runEnv, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
+    // A /sir:yolo stage session (sir yolo stage) loads sir and the case's settings the way this session does.
+    const stageArgs = ['--setting-sources', 'project,local', '--plugin-dir', ROOT, '--model', model, ...(effort ? ['--effort', effort] : [])];
+    const r = spawnSync('claude', claudeArgs, { cwd, env: { ...runEnv, SIR_STAGE_ARGS: JSON.stringify(stageArgs) }, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout = r.stdout || '';
     if (usageLimited(r.stdout, r.stderr)) {
       const hit = resultsOf(r.stdout).map((x) => String(x.result || '')).find((x) => /limit/i.test(x));
@@ -219,9 +266,10 @@ function runCase(name) {
   }
   const cost = [...fs.readFileSync(tracePath, 'utf8').matchAll(/"total_cost_usd":([0-9.]+)/g)].map((x) => parseFloat(x[1])).pop() || 0;
   if (interrupted) return { name, score: null, interrupted, cost_usd: cost, seconds: Math.round((Date.now() - start) / 1000), turns: 0, results: [], cwd, trace: tracePath, last_message: interrupted };
-  const trace = parseTrace(tracePath);
+  const trace = addStageSessions(parseTrace(tracePath), cwd);
   const results_ = trace.events.filter((e) => e.type === 'result');
-  const result = { total_cost_usd: cost, num_turns: results_.reduce((a, e) => a + (e.num_turns || 0), 0) };
+  const stageUsd = (trace.stages || []).reduce((a, x) => a + x.usd, 0);
+  const result = { total_cost_usd: cost + stageUsd, num_turns: results_.reduce((a, e) => a + (e.num_turns || 0), 0) };
   const graders = fs.readdirSync(path.join(dir, 'graders')).filter((f) => f.endsWith('.md')).sort().map((f) => {
     const g = fm.split(fs.readFileSync(path.join(dir, 'graders', f), 'utf8'));
     return { name: f.replace(/\.md$/, ''), data: g.data, body: g.body, weight: g.data.weight || 1 };
@@ -230,7 +278,7 @@ function runCase(name) {
   const results = graders.map((g) => ({ name: g.name, weight: g.weight, ...grade(g, ctx) }));
   const total = results.reduce((s, x) => s + x.weight, 0);
   const score = results.reduce((s, x) => s + (x.passed ? x.weight : 0), 0) / total;
-  const out = { name, score, ctx_peak: contextPeak(trace), cost_usd: result.total_cost_usd, seconds: Math.round((Date.now() - start) / 1000), turns: result.num_turns, results, cwd, trace: tracePath, last_message: trace.last.slice(0, 1500) };
+  const out = { name, score, ctx_peak: contextPeak(trace), ...(trace.stages && trace.stages.length ? { stage_sessions: trace.stages.length, stage_ctx_peak: Math.max(...trace.stages.map((x) => x.peak)) } : {}), cost_usd: result.total_cost_usd, seconds: Math.round((Date.now() - start) / 1000), turns: result.num_turns, results, cwd, trace: tracePath, last_message: trace.last.slice(0, 1500) };
   if (!keep && !REGRADE && score === 1) fs.rmSync(cwd, { recursive: true, force: true });
   return out;
 }
@@ -242,7 +290,7 @@ if (!cases.length) {
 }
 function print(res) {
   if (res.interrupted) { console.log(`\n⏸ ${res.name}  interrupted by the usage limit (${(res.cost_usd || 0).toFixed(2)} so far): ${res.interrupted}; re-run it after the reset`); return; }
-  console.log(`\n${res.score === 1 ? '✓' : '✗'} ${res.name}  score ${res.score != null ? res.score.toFixed(2) : '0'}  $${(res.cost_usd || 0).toFixed(2)}  ${res.seconds || 0}s  turns ${res.turns}${res.ctx_peak ? `  ctx peak ${Math.round(res.ctx_peak / 1000)}k` : ''}`);
+  console.log(`\n${res.score === 1 ? '✓' : '✗'} ${res.name}  score ${res.score != null ? res.score.toFixed(2) : '0'}  $${(res.cost_usd || 0).toFixed(2)}  ${res.seconds || 0}s  turns ${res.turns}${res.ctx_peak ? `  ctx peak ${Math.round(res.ctx_peak / 1000)}k` : ''}${res.stage_sessions ? `  stages ${res.stage_sessions} (peak ${Math.round(res.stage_ctx_peak / 1000)}k)` : ''}`);
   if (res.error) console.log(`  error: ${res.error}`);
   for (const g of res.results || []) console.log(`  ${g.passed ? '✓' : '✗'} ${g.name}: ${g.explanation}`);
   if (res.score !== 1) console.log(`  workspace: ${res.cwd}\n  trace: ${res.trace}\n  last message: ${(res.last_message || '').replace(/\n/g, '\n    ')}`);
