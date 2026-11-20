@@ -83,6 +83,13 @@ Moves files out of the repository, which removes them from it like a delete.
 - Matches: `mv src /tmp/gone`, `mv lib/ship.js /tmp/x.js`, `mv -t /tmp/x src`, `mv --target-directory=/tmp/x src`, `mv -f a.txt ~/x`, `rsync -a --remove-source-files src/ /tmp/x`
 - Does not match: `mv a.js b.js`, `mv src/a.js lib/`, `mv /tmp/x.js src/x.js`, `mv .sir/runs/x /tmp/y`, `mv /tmp/a /tmp/b`, `rsync -a src/ /tmp/x`, `cp -r src /tmp/x`
 
+#### `registry-exec`
+
+A package runner (npx, npm exec, pnpm dlx, yarn dlx, bunx) would fetch a package this project has not installed and run it. A bare name npx cannot find in node_modules/.bin is looked up on the registry, so a missing install runs whatever package has that name (`npx biome` once ran biome@0.3.3, not @biomejs/biome). Install the project's dependencies with `sir checks install` (checks.setup, or the lockfile's install) and run it again, or run the project's own script (`npm run …`). A tool the project lacks goes into package.json first, so the lockfile pins it.
+
+- Matches: `npx biome format --write src`, `npx -y node@22.13.0 --version`, `npm exec biome -- lint .`, `pnpm dlx @biomejs/biome lint .`, `yarn dlx x`, `bunx biome`, `npx -p eslint eslint .`
+- Does not match: `npx --no biome lint .`, `npx ./scripts/tool.js`, `npm run lint`, `pnpm exec biome lint .`, `npm ci`
+
 #### `infra-destroy`
 
 Destroys infrastructure or cluster resources.

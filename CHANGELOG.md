@@ -4,6 +4,13 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.22.0] — 2026-11-20
+
+### Fixed
+- **A `/sir:yolo` run stopped because nothing had installed the project's dependencies in the main checkout.** In project C, the scaffold's fix stage ran `npx biome format …` in the main checkout, which had no `node_modules`. npx found no local `biome`, fetched the unrelated registry package `biome@0.3.3` (about 100 old dependencies, one with a postinstall script) and ran it. The stage caught it and stopped the run, and fix apply could not have run its red-green proof there anyway. An earlier stage of the same run had run `npx -y node@22.13.0`. `checks.setup` ran only in throwaway base worktrees, never in the main checkout, where stages, fix apply and integration checks run the project's tools. The owner's rule for yolo is that it finishes an initiative unattended, so the fix is sir installing, never a question:
+  - **sir installs dependencies itself, with no prompt.** Before each `sir yolo stage`, before fix apply, and before a build's integration checks, `lib/deps.js` runs `checks.setup` (unless it uses `{task}`) or the lockfile's own install (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`/`--immutable`, `bun install --frozen-lockfile`, `uv sync --frozen`) in the main checkout. It runs when no dependencies are installed, or when sir installed them before and the lockfile has changed since, so a scaffold's first lockfile is picked up after its pick. It never replaces dependencies a person installed. A failed install is logged and reported in the stage's JSON (`deps`), never thrown, and tried again next time. `sir checks install` runs the same thing when an agent needs it. `test/deps.test.js`.
+  - **The gate denies a package runner that would fetch a package the project has not installed** [registry-exec], in every mode: `npx`/`npm exec`/`bunx` when the name is not in `node_modules/.bin` (or the `-p`/`--package` package is not installed at that exact version), and `pnpm dlx`/`pnpx`/`yarn dlx` always. `--no`/`--no-install`, `-c` and local paths pass. The deny tells the agent to run `sir checks install` and try again, or the project's own script, so the stage goes on rather than stopping; a tool the project lacks goes into `package.json` first, where the lockfile pins it. The rule judges package runners only when they are written literally: as candidates for an unreadable command word, `npx` would deny every one. `test/gate-registry-exec.test.js`.
+
 ## [5.21.1] — 2026-11-20
 
 ### Fixed

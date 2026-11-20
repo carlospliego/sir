@@ -103,7 +103,9 @@ for (const mode of Object.keys(REPOS)) {
 
   test(`G23 (${mode}): every destructive rule example stays denied with its command word hidden`, () => {
     const doc = yaml.parse(fs.readFileSync(policy.DEFAULT_POLICY, 'utf8'));
-    for (const r of doc.rules.filter((x) => x.class === 'destructive' && x.id !== 'hidden-command')) {
+    // registry-exec judges what a package runner would fetch: as a candidate, npx would deny every unreadable command word
+    // (`$E biome` could be `npx biome`), so it judges package runners only when written literally.
+    for (const r of doc.rules.filter((x) => x.class === 'destructive' && !['hidden-command', 'registry-exec'].includes(x.id))) {
       for (const ex of r.examples.match) {
         if (/^\S+=/.test(ex)) continue;
         const lit = decide(mode, ex);
@@ -140,10 +142,11 @@ test('G23: every command a rule judges by name is a candidate for a hidden comma
   for (const m of src.matchAll(/\[([^\]]*)\]\.includes\((?:cmd|seg\.cmd|a\.seg\.cmd)\)/g)) for (const n of m[1].matchAll(/'([^']+)'/g)) names.add(n[1]);
   // set, wait, cd, pushd, popd, chdir and exit are judged by B1's variable scopes and by cwd tracking, not by a rule;
   // so is for (a plain for loop keeps variables resolved), a keyword no expansion can produce.
+  // npx, pnpx and bunx: registry-exec judges them only when written literally (see above).
   // printenv, export, declare and typeset dump the environment with no arguments: as candidates they would deny every
   // command word the gate cannot read (./scripts/*.sh), so secret-env judges them only when written literally.
   const c = new Set(policy.CANDIDATE_COMMANDS);
-  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'for', 'cd', 'pushd', 'popd', 'chdir', 'exit', 'printenv', 'export', 'declare', 'typeset'].includes(n)), []);
+  assert.deepEqual([...names].filter((n) => !c.has(n) && !['set', 'wait', 'for', 'cd', 'pushd', 'popd', 'chdir', 'exit', 'npx', 'pnpx', 'bunx', 'printenv', 'export', 'declare', 'typeset'].includes(n)), []);
 });
 
 // Found while building G23: xargs appends targets from its input, which the gate never sees, so

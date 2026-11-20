@@ -27,6 +27,12 @@ module.exports = ({ cmd, out, cwdOf }) => {
     return failed.length ? 1 : 0;
   });
 
+  cmd('checks install', 'Install the project\'s dependencies in the main checkout: checks.setup, else the lockfile\'s install, once per lockfile', () => {
+    const r = require('../../lib/deps').ensure(work.context(cwdOf({})), { force: true });
+    out({ ok: !r.ran || r.result === 'pass', ...r });
+    return r.ran && r.result !== 'pass' ? 1 : 0;
+  });
+
   cmd('enumerate', 'Run an AC\'s human-authored enumerate gate from the contract: enumerate <ID> <index> [--cwd DIR]', (args, flags) => {
     const ctx = work.context(cwdOf(flags));
     const [id, idxRaw] = args;
