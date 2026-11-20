@@ -71,7 +71,7 @@ test('deps: yolo stage installs before it starts the stage session', () => {
   const r = stage('/x', 'i', {
     session: 'c',
     deps: {
-      status: () => ({ ok: true, next: 'build', started: false, brief: 'b', slug: 's' }),
+      status: () => ({ ok: true, next: 'build', actions: [{ kind: 'build', slug: 's', brief: 'b', started: false }] }), checkout: () => '/x',
       handTo: () => ({ ok: true }), handBack: () => {}, stop: () => {}, traced: () => true, log: () => {}, uuid: () => 'u', retry: () => 0,
       ensureDeps: () => { order.push('deps'); return { ran: true, result: 'pass', command: 'npm ci' }; },
       spawn: () => { order.push('spawn'); return { exit: 0 }; },

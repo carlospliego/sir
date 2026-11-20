@@ -37,7 +37,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     }
     const add = () => {
       const { id, link } = todo.addEntry(ctx.workDir, {
-        prefix: ctx.config.project.prefix, digits: ctx.config.project.id_digits, title: inp.title, lockDir: lockDir(ctx), withFile: hasContract,
+        prefix: ctx.config.project.prefix, digits: ctx.config.project.id_digits, title: inp.title, lockDir: lockDir(ctx), withFile: hasContract, shared: require('../../lib/checks').sharedRuns(ctx.runs),
       });
       let file = null;
       let lint = null;
@@ -90,7 +90,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
       if (unknown.length) throw new Error(`${t.key}: depends on unknown key(s) ${unknown.join(', ')} (dependencies must come first)`);
       const already = open.get(t.title.trim().toLowerCase());
       if (already) { map[t.key] = already; existing.push(already); continue; }
-      const { id, link } = todo.addEntry(ctx.workDir, { prefix: ctx.config.project.prefix, digits: ctx.config.project.id_digits, title: t.title, lockDir: lockDir(ctx), withFile: true });
+      const { id, link } = todo.addEntry(ctx.workDir, { prefix: ctx.config.project.prefix, digits: ctx.config.project.id_digits, title: t.title, lockDir: lockDir(ctx), withFile: true, shared: require('../../lib/checks').sharedRuns(ctx.runs) });
       const file = path.join(ctx.workDir, link);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       const { key, ...contract } = t;

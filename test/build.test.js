@@ -482,7 +482,7 @@ test('ship prepare: no Assumptions section off a build branch or without the fil
 });
 
 test('lib/build NEXT lists every value status can return', () => {
-  assert.deepEqual(build.NEXT, ['stopped', 'plan', 'do', 'review', 'fix', 'ship', 'ready', 'done']);
+  assert.deepEqual(build.NEXT, ['stopped', 'sync', 'plan', 'do', 'review', 'fix', 'ship', 'ready', 'done']);
 });
 
 // G12: a hands-off build must not run without sir's hooks (policy gate, done-gate, return validator).

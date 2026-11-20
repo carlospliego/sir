@@ -52,6 +52,18 @@ test('during a yolo run, what reaches outside the task worktree still denies', (
   assert.equal(bash(wt, `cd ${dir} && git restore a.js`).decision, 'deny');
 });
 
+// In a feature checkout Claude Code does not enter a nested task worktree, so a session works on it by path from
+// the checkout: git -C <worktree>, and absolute paths. The box is where the targets are, not where the shell is.
+test('during a yolo run, a task worktree worked on by its path from the checkout is the same box', () => {
+  const { dir, wt } = setup();
+  marker(dir);
+  for (const c of [`git -C ${wt} restore a.js`, `git -C ${wt} checkout -- a.js`, `git -C ${wt} clean -fd`, `rm -rf ${wt}/packages/site/dist`, `find ${wt}/packages -name "*.map" -delete`]) {
+    const d = bash(dir, c);
+    assert.notEqual(d.decision, 'deny', `${c}: ${d.reason}`);
+  }
+  for (const c of [`rm -rf ${wt}/packages ${dir}/a.js`, `rm -rf ${wt}`, `rm -rf ${wt}/.git`, `git -C ${wt} reset --hard HEAD~1`, `git -C ${wt}/.git restore a.js`, `git -C ${dir} restore a.js`]) assert.equal(bash(dir, c).decision, 'deny', c);
+});
+
 test('outside a yolo run, or in another session, or for a checker agent, nothing changes', () => {
   const { dir, wt } = setup();
   for (const c of ['git restore a.js', 'rm -rf packages/site/dist']) assert.equal(bash(wt, c).decision, 'deny', `no run: ${c}`);

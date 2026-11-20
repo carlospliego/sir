@@ -197,9 +197,60 @@ test('the yolo marker lets only its session open the current build PR and merge,
   assert.equal(gate(s.dir, merge), 'ask', 'stopped');
 });
 
+// Parallel features (5.26.0): a stage session works in its feature's checkout, reads the run's marker from the main
+// checkout, and holds the run only for its own feature's branch. The run's state stays protected from there.
+test('a stage session in a feature checkout holds the run for its feature only, and the run state stays protected', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const y = mergedScaffold(s);
+  const F = withEnv(s.env, () => require('../lib/yolo-stage').checkoutOf(s.dir, 'board'));
+  enforce(F);
+  assert.equal(y.handTo(s.dir, INIT, 'stage-b', { conductor: SESSION, slug: 'board' }).ok, true);
+  const pr = (b, sess) => `node "${SIR}" ship pr --branch ${b} --base main --title t --body-file .sir/runs/b.md --session ${sess}`;
+  assert.equal(gate(F, pr('build/board', 'stage-b'), { session_id: 'stage-b' }), 'none', 'its own feature\'s PR');
+  assert.equal(gate(F, pr('build/moves', 'stage-b'), { session_id: 'stage-b' }), 'ask', 'not another feature\'s');
+  assert.equal(gate(F, pr('build/board', 'stage-x'), { session_id: 'stage-x' }), 'ask', 'a session the run was not handed to');
+  for (const t of ['Write', 'Edit']) {
+    const r = fire(F, 'PreToolUse', { session_id: 'stage-b', tool_name: t, tool_input: { file_path: path.join(s.dir, '.sir/runs/yolo-marker.json'), content: '{}', old_string: 'a', new_string: 'b' } });
+    assert.equal(r.json.hookSpecificOutput.permissionDecision, 'deny', `${t} of the main checkout's marker from a feature checkout`);
+  }
+  const w = fire(F, 'PreToolUse', { session_id: 'stage-b', tool_name: 'Write', tool_input: { file_path: path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json'), content: '{}' } });
+  assert.equal(w.json.hookSpecificOutput.permissionDecision, 'deny');
+  // A path inside the feature checkout is judged by its path there, never as .claude/builds/<slug>/… of the main one.
+  const pf = path.join(F, '.sir/policy.yaml');
+  fs.writeFileSync(pf, fs.readFileSync(pf, 'utf8').replace(/^protected_paths: \[\].*$/m, 'protected_paths:\n  - { path: ".claude/**", class: protected, reason: "project rule" }'));
+  assert.match(fs.readFileSync(pf, 'utf8'), /\.claude\/\*\*/);
+  const own = fire(F, 'PreToolUse', { session_id: 'stage-b', tool_name: 'Write', tool_input: { file_path: path.join(F, 'src', 'board.js'), content: 'x' } });
+  assert.notEqual(own.json && own.json.hookSpecificOutput && own.json.hookSpecificOutput.permissionDecision, 'deny', JSON.stringify(own.json));
+  y.handBack(s.dir, INIT, 'stage-b');
+  assert.equal(gate(F, pr('build/board', 'stage-b'), { session_id: 'stage-b' }), 'ask', 'handed back: no longer');
+});
+
+test('a merged feature\'s checkout is folded into the main checkout\'s records, then removed', () => {
+  const s = setup();
+  const features = require('../lib/features');
+  const r = features.ensure(s.dir, 'board', { base: 'main' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(features.ensure(s.dir, 'board', { base: 'main' }).created, false, 'made once');
+  assert.equal(features.ensure(s.dir, '../x', { base: 'main' }).ok, false);
+  const runs = path.join(r.root, '.sir', 'runs');
+  fs.mkdirSync(path.join(runs, 'receipts', 'B-1'), { recursive: true });
+  fs.writeFileSync(path.join(runs, 'receipts', 'B-1', 'r.json'), '{}');
+  fs.writeFileSync(path.join(runs, 'gate.jsonl'), '{"from":"feature"}\n');
+  fs.mkdirSync(path.join(s.dir, '.sir', 'runs'), { recursive: true });
+  fs.writeFileSync(path.join(s.dir, '.sir', 'runs', 'gate.jsonl'), '{"from":"main"}\n');
+  assert.deepEqual(Object.keys(features.list(s.dir)), ['board']);
+  const rm = features.remove(s.dir, 'board');
+  assert.equal(rm.ok, true, JSON.stringify(rm));
+  assert.equal(fs.existsSync(r.root), false);
+  assert.ok(fs.existsSync(path.join(s.dir, '.sir/runs/receipts/B-1/r.json')));
+  assert.equal(fs.readFileSync(path.join(s.dir, '.sir/runs/gate.jsonl'), 'utf8'), '{"from":"main"}\n{"from":"feature"}\n');
+  assert.deepEqual(features.list(s.dir), {});
+});
+
 // ---------------------------------------------------------------- status
 
-test('yolo status walks build → merge → init → build → … → done', () => {
+test('yolo status walks build → merge → build (the features of a phase at once) → … → done', () => {
   const s = setup();
   assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
   const st = (fake) => withBuilds(fake, () => require('../lib/yolo').status(s.dir, INIT));
@@ -216,23 +267,68 @@ test('yolo status walks build → merge → init → build → … → done', ()
   assert.equal(r.next, 'build');
   assert.match(r.detail, /recover scaffold: it stopped: repair cap/);
   assert.deepEqual(r.recover, { reason: 'repair cap', budget: false, retries: 0, total: 0 });
-  // Recorded merges and init, as sir yolo merge and sir yolo init write them.
+  // Recorded merges, as sir yolo merge writes them. Board and moves wait only for the scaffold: both build now.
   const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
   const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  r = st({});
+  assert.deepEqual(r.queue.slice(1).map((q) => q.state), ['waiting', 'waiting'], 'nothing builds before the scaffold merges');
+  assert.deepEqual(r.queue[1].waiting_on, ['scaffold']);
   state.merged = { scaffold: { pr: 1 } };
   fs.writeFileSync(sf, JSON.stringify(state));
   r = st({});
-  assert.equal(r.next, 'init');
+  assert.equal(r.next, 'build');
   assert.equal(r.slug, 'board');
-  state.init = { at: 'x' };
+  assert.deepEqual(r.actions.map((a) => a.slug), ['board', 'moves']);
+  assert.equal(r.slots, 2, 'yolo.parallel defaults to 2');
+  state.stages = { board: { session: 'stage-b', at: 'x' } };
   fs.writeFileSync(sf, JSON.stringify(state));
-  assert.equal(st({}).next, 'build');
-  assert.equal(st({}).slug, 'board');
+  r = st({});
+  assert.deepEqual(r.actions.map((a) => a.slug), ['moves'], 'one slot left');
+  assert.deepEqual(r.in_flight.map((x) => x.slug), ['board']);
+  state.stages = { board: { session: 'stage-b', at: 'x' }, moves: { session: 'stage-m', at: 'x' } };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  assert.equal(st({}).next, 'wait', 'every slot is taken: wait for a stage');
+  state.stages = {};
   state.merged = { scaffold: { pr: 1 }, board: { pr: 2 }, moves: { pr: 3 } };
   fs.writeFileSync(sf, JSON.stringify(state));
   r = st({});
   assert.equal(r.next, 'done');
   assert.deepEqual(r.queue.map((q) => q.state), ['merged', 'merged', 'merged']);
+});
+
+test('a roadmap with no Depends on column builds phase after phase; within a phase the features build at once', () => {
+  const s = setup();
+  fs.writeFileSync(path.join(s.dir, 'work/initiatives', INIT, 'roadmap.md'), '# Roadmap\n\n| Phase | Goal | Features | Exit criteria |\n|---|---|---|---|\n| 1 | Skeleton | scaffold | checks run |\n| 2 | Play | board, moves | playable |\n| 3 | Polish | score | done |\n');
+  fs.writeFileSync(path.join(s.dir, 'work/briefs/score.md'), '# Brief: score\n');
+  git(s.dir, 'add', '-A');
+  git(s.dir, 'commit', '-q', '-m', 'roadmap');
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
+  const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  assert.deepEqual(state.queue.map((q) => [q.slug, q.deps]), [['scaffold', []], ['board', ['scaffold']], ['moves', ['scaffold']], ['score', ['scaffold', 'board', 'moves']]]);
+  state.merged = { scaffold: {}, board: {} };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  const r = withBuilds({}, () => require('../lib/yolo').status(s.dir, INIT));
+  assert.deepEqual(r.actions.map((a) => a.slug), ['moves'], 'score waits for all of phase 2');
+  assert.deepEqual(r.queue.find((q) => q.slug === 'score').waiting_on, ['moves']);
+});
+
+test('a build that began in the main checkout before 5.26.0 finishes there, alone', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
+  const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  state.merged = { scaffold: {} };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  git(s.dir, 'checkout', '-q', '-b', 'build/board');
+  writeBuild(s.dir, 'board', {});
+  const r = withBuilds({}, () => require('../lib/yolo').status(s.dir, INIT));
+  assert.equal(r.legacy, 'board');
+  assert.equal(r.width, 1);
+  assert.deepEqual(r.actions.map((a) => a.slug), ['board']);
+  assert.match(r.queue.find((q) => q.slug === 'moves').why, /builds in the main checkout/);
+  assert.equal(require('../lib/yolo-stage').checkoutOf(s.dir, 'board', { legacy: 'board' }), require('../lib/repo').repoMain(s.dir));
+  assert.equal(fs.existsSync(path.join(s.dir, '.claude', 'builds')), false, 'no feature checkout is made for it');
 });
 
 test('sir build status names the yolo run a build belongs to', () => {
@@ -272,7 +368,8 @@ test('yolo merge merges the green PR, fast-forwards the default branch and moves
   assert.equal(git(s.dir, 'rev-parse', 'main'), git(s.origin, 'rev-parse', 'main'), 'local main = origin main');
   assert.match(fs.readFileSync(path.join(s.stub, 'merges.log'), 'utf8'), new RegExp(`pr merge 1 --merge --match-head-commit ${head}`));
   const st = withBuilds({}, () => require('../lib/yolo').status(s.dir, INIT));
-  assert.equal(st.next, 'init', 'the scaffold merged, so init runs next');
+  assert.equal(st.next, 'build', 'the scaffold merged: the features after it build');
+  assert.deepEqual(st.actions.map((a) => a.slug), ['board', 'moves']);
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/yolo-marker.json'), 'utf8')).branch, 'build/board');
 });
 
@@ -364,54 +461,111 @@ test('yolo merge refuses another session, and a build that is not done', () => {
 
 // ---------------------------------------------------------------- init after the scaffold
 
-test('yolo init that fails does not stop the run: the next build goes on with the checks it had', () => {
+// The scaffold merged: init re-runs in each feature's own checkout when its build starts (5.26.0), so the PR of
+// every feature after it carries what init detects, and nothing is committed on the default branch.
+function mergedScaffold(s) {
+  shippedScaffold(s);
+  const y = require('../lib/yolo');
+  const m = withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => y.merge(s.dir, INIT, { session: SESSION })));
+  assert.equal(m.ok, true, JSON.stringify(m));
+  return y;
+}
+
+// Two features built at once: the second's PR is behind once the first merges. sir yolo merge brings it up to date
+// first (sir build sync), pushes it so CI runs on what will merge, and merges it on the next call.
+test('yolo merge brings a PR behind the default branch up to date first, then merges it once CI has run on it', () => {
   const s = setup();
   assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
-  const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
-  const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
-  state.merged = { scaffold: { pr: 1 } };
-  fs.writeFileSync(sf, JSON.stringify(state));
-  const build = require('../lib/build');
-  const real = build.start;
-  build.start = () => ({ ok: false, reason: 'simulated' });
-  let r;
-  try { r = withEnv(s.env, () => require('../lib/yolo').initAfterScaffold(s.dir, INIT, { session: SESSION })); } finally { build.start = real; }
-  assert.equal(r.ok, false);
-  assert.equal(r.continued, true);
-  assert.equal(r.stopped, undefined);
-  const st = withBuilds({}, () => require('../lib/yolo').status(s.dir, INIT));
-  assert.equal(st.next, 'build');
-  assert.equal(st.slug, 'board');
+  const y = mergedScaffold(s);
+  const shipFeature = (slug, n) => {
+    const F = withEnv(s.env, () => require('../lib/yolo-stage').checkoutOf(s.dir, slug));
+    const b = cli(F, ['build', 'start', slug, '--brief', `work/briefs/${slug}.md`], undefined, s.env);
+    assert.equal(b.code, 0, b.stdout + b.stderr);
+    fs.writeFileSync(path.join(F, `${slug}.js`), `exports.${slug} = 1;\n`);
+    git(F, 'add', `${slug}.js`);
+    git(F, 'commit', '-q', '-m', slug);
+    git(F, 'push', '-q', '-u', 'origin', `build/${slug}`);
+    const sf = path.join(F, '.sir/runs/build', slug, 'state.json');
+    fs.writeFileSync(sf, JSON.stringify({ ...JSON.parse(fs.readFileSync(sf, 'utf8')), shipped: { pr: n, url: `u${n}` } }));
+    const pr = (head) => fs.writeFileSync(path.join(s.stub, `pr-${n}.json`), JSON.stringify({ number: n, url: `u${n}`, state: 'OPEN', headRefOid: head, headRefName: `build/${slug}`, baseRefName: 'main', mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', commits: [] }));
+    pr(git(F, 'rev-parse', 'HEAD'));
+    return { F, pr };
+  };
+  const board = shipFeature('board', 2);
+  const moves = shipFeature('moves', 3);
+  const green = { board: { next: 'done', shipped: { pr: 2 } }, moves: { next: 'done', shipped: { pr: 3 } } };
+  const merge = (slug) => withEnv(s.env, () => withBuilds(green, () => y.merge(s.dir, INIT, { session: SESSION, feature: slug })));
+  const a = merge('board');
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(fs.existsSync(board.F), false, 'the merged feature\'s checkout is removed');
+  assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+  const b = merge('moves');
+  assert.equal(b.ok, false);
+  assert.equal(b.pending, true, JSON.stringify(b));
+  assert.equal(b.synced, true);
+  const head = git(moves.F, 'rev-parse', 'HEAD');
+  assert.equal(git(s.origin, 'rev-parse', 'build/moves'), head, 'the update is pushed: CI runs on it');
+  assert.equal(git(moves.F, 'merge-base', '--is-ancestor', 'origin/main', 'HEAD'), '', 'it holds board');
+  moves.pr(head);
+  const c = merge('moves');
+  assert.equal(c.ok, true, JSON.stringify(c));
+  assert.ok(fs.existsSync(path.join(s.dir, 'board.js')) && fs.existsSync(path.join(s.dir, 'moves.js')));
+  assert.equal(git(s.dir, 'rev-parse', 'main'), git(s.origin, 'rev-parse', 'main'));
+});
+
+test('init after the scaffold fails: the build goes on with the checks it had, and the run records why', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const y = mergedScaffold(s);
+  const F = withEnv(s.env, () => require('../lib/yolo-stage').checkoutOf(s.dir, 'board'));
+  const initLib = require('../lib/init');
+  const real = initLib.apply;
+  initLib.apply = () => { throw new Error('simulated'); };
+  let b;
+  try { b = require('../lib/build').start(F, 'board', { brief: 'work/briefs/board.md' }); } finally { initLib.apply = real; }
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.ok(b.warnings.some((w) => /init after the scaffold failed: init apply: simulated/.test(w)), JSON.stringify(b.warnings));
+  const st = withBuilds({}, () => y.status(s.dir, INIT));
+  assert.notEqual(st.next, 'stopped');
   assert.match(st.init.failed, /simulated/);
 });
 
-test('yolo init re-runs init on the next build branch with the scaffold\'s checks and the recommended extras', () => {
+test('every feature after the scaffold re-runs init in its own checkout: same files on each branch, nothing on main', () => {
   const s = setup();
   assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
-  shippedScaffold(s);
-  const y = require('../lib/yolo');
-  assert.equal(withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => y.merge(s.dir, INIT, { session: SESSION }))).ok, true);
+  const y = mergedScaffold(s);
   assert.equal(yaml.parse(fs.readFileSync(path.join(s.dir, '.sir/config.yaml'), 'utf8')).checks.test, null, 'before: unset');
-  const r = y.initAfterScaffold(s.dir, INIT, { session: SESSION, message: 'Re-run init after scaffold\n\nCo-Authored-By: x' });
-  assert.equal(r.ok, true, JSON.stringify(r));
-  assert.equal(r.branch, 'build/board');
-  assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'build/board');
-  assert.equal(r.checks.test, 'npm test');
-  const committed = git(s.dir, 'show', '--name-only', '--format=%s', 'HEAD').split('\n');
-  assert.equal(committed[0], 'Re-run init after scaffold');
+  const st0 = withBuilds({}, () => y.status(s.dir, INIT));
+  assert.deepEqual(st0.actions.map((a) => [a.kind, a.slug]), [['build', 'board'], ['build', 'moves']], 'the features of one phase build at once');
+  const start = (slug) => {
+    const F = withEnv(s.env, () => require('../lib/yolo-stage').checkoutOf(s.dir, slug));
+    const r = cli(F, ['build', 'start', slug, '--brief', `work/briefs/${slug}.md`], undefined, s.env);
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    return F;
+  };
+  const F = start('board');
+  assert.equal(fs.realpathSync(F), fs.realpathSync(path.join(s.dir, '.claude', 'builds', 'board')));
+  // Claude Code asks before entering a task worktree nested in a feature checkout: /sir:do works on it by its path.
+  assert.equal(cli(F, ['build', 'status', 'board'], undefined, s.env).json.enter_worktree, false);
+  assert.match(fs.readFileSync(path.join(ROOT, 'skills/do/SKILL.md'), 'utf8'), /reports `enter_worktree: false`[^\n]*do not call it: stay where you are and work on the worktree by its path/);
+  assert.equal(git(F, 'rev-parse', '--abbrev-ref', 'HEAD'), 'build/board');
+  const committed = git(F, 'show', '--name-only', '--format=%s', 'HEAD').split('\n');
+  assert.equal(committed[0], 'Re-run init after scaffold: pick up its checks');
   assert.ok(committed.includes('.sir/config.yaml') && committed.includes('.claude/settings.json'), committed.join(','));
-  const cfg = yaml.parse(git(s.dir, 'show', 'HEAD:.sir/config.yaml'));
+  const cfg = yaml.parse(git(F, 'show', 'HEAD:.sir/config.yaml'));
   assert.equal(cfg.checks.test, 'npm test');
   assert.equal(cfg.models.check, 'sonnet');
-  const settings = JSON.parse(git(s.dir, 'show', 'HEAD:.claude/settings.json'));
+  const settings = JSON.parse(git(F, 'show', 'HEAD:.claude/settings.json'));
   assert.equal(settings.sandbox, undefined, 'an unattended run does not turn the OS sandbox on (5.18.0)');
   assert.ok(settings.permissions.deny.includes('Bash(git reset --hard*)'));
+  const M = start('moves');
+  assert.equal(git(M, 'show', 'HEAD:.sir/config.yaml'), git(F, 'show', 'HEAD:.sir/config.yaml'), 'the same files on every branch: their PRs merge cleanly');
+  assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'main', 'the main checkout stays on main');
   assert.equal(git(s.dir, 'rev-parse', 'main'), git(s.origin, 'rev-parse', 'main'), 'nothing committed on main');
   const st = withBuilds({}, () => y.status(s.dir, INIT));
-  assert.equal(st.next, 'build');
-  assert.equal(st.slug, 'board');
-  assert.equal(st.started, true, 'its build is started: /sir:build board resumes it');
-  assert.equal(y.initAfterScaffold(s.dir, INIT, { session: SESSION }).ok, false, 'init runs once');
+  assert.equal(st.init.checks.test, 'npm test');
+  assert.deepEqual(st.init.branches.sort(), ['build/board', 'build/moves']);
+  assert.deepEqual(st.actions.map((a) => [a.slug, a.started]), [['board', true], ['moves', true]], 'their builds are started: /sir:build <slug> resumes each');
 });
 
 test('yolo init keeps a models choice a person already made', () => {
@@ -471,7 +625,7 @@ test('a parked feature skips what depends on it and the rest go on; typing /sir:
   let now = st();
   assert.equal(now.next, 'build');
   assert.equal(now.slug, 'moves', 'the independent feature goes on');
-  assert.deepEqual(now.queue.map((q) => q.state), ['merged', 'parked', 'next']);
+  assert.deepEqual(now.queue.map((q) => q.state), ['merged', 'parked', 'ready']);
   // Another session cannot park, and a reason is required.
   assert.notEqual(yolo(s, ['park', INIT, 'moves', '--session', 'other', '--reason', 'x']).code, 0);
   assert.notEqual(yolo(s, ['park', INIT, 'moves', '--session', SESSION]).code, 0);
@@ -511,7 +665,11 @@ test('/sir:yolo runs only when a person types it, and merges only through sir yo
   assert.equal(data['argument-hint'], '<initiative>');
   const tools = String(data['allowed-tools']);
   assert.doesNotMatch(tools, /gh pr merge|gh api|Bash\(gh \*|Bash\(git checkout|Bash\(git merge/);
-  for (const c of ['sir yolo start', 'sir yolo status', 'sir yolo stage', 'sir yolo merge', 'sir yolo init', 'sir yolo park']) assert.ok(skill.includes(c), c);
+  for (const c of ['sir yolo start', 'sir yolo status', 'sir yolo stage', 'sir yolo merge', 'sir yolo park']) assert.ok(skill.includes(c), c);
+  // Several features at once (5.26.0): every build action starts its own background stage, then the conductor waits.
+  assert.match(skill, /Start one for every `build` action, all in this turn/);
+  assert.match(skill, /sir yolo merge <initiative> --feature <slug> --wait/);
+  assert.doesNotMatch(skill, /sir yolo init/, 'init re-runs in each feature checkout; there is no step for it');
   assert.match(skill, /Never merge with gh or the GitHub API yourself/);
   assert.match(skill, /never ask the user anything/i);
   assert.match(fs.readFileSync(path.join(ROOT, 'skills/plan/SKILL.md'), 'utf8'), /Under \/sir:yolo\*\* \(`sir build status` has `yolo` set\): there is no question round/);

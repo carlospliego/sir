@@ -51,6 +51,13 @@ module.exports = ({ cmd, readInput, out, cwdOf }) => {
     return r.ok === false ? 1 : 0; // exceeded is reported, not an error
   });
 
+  cmd('build sync', 'Carry the default branch, as origin has it now, into the build branch: build sync <slug> [--push] [--continue] (nothing when it already holds it; else a merge commit, conflicts in sir state resolved by sir (records kept from both sides, init files taken from the default branch and init re-run), then every check; clean and green: pushed with --push and the saved ship ready result dropped. A conflict in any other file or a failing check is left for a session: build status says next: sync; resolve the files or fix the code, then build sync <slug> --continue, after which the build is reviewed, fixed and shipped again)', (args, flags) => {
+    if (!args[0]) { out({ error: 'usage: build sync <slug> [--push] [--continue]' }); return 2; }
+    const r = build.sync(cwdOf(flags), args[0], { push: !!flags.push, cont: !!flags.continue });
+    out(r);
+    return r.ok ? 0 : 1;
+  });
+
   cmd('build integrate', 'Put a committed task on the build branch: build integrate <slug> <ID> (main checkout on build/<slug>; the task run state has a commit from sir task commit; idempotent). Fast-forwards when it can, otherwise cherry-picks the whole change of the task since its branch met the build branch, as one commit, and runs the checks there (mode); a conflict where every conflicted file is an append-only hot file and both sides only appended keeps both blocks (appends_merged); a conflict or failing checks restore the branch and requeue the task (requeued: true, exit 1) to run again alone; a second failure stops the build. A clean pick returns reverify: true: the task is integrated only after sir build reverify, and nothing else integrates meanwhile', (args, flags) => {
     if (!args[0] || !args[1]) return usage('build integrate <slug> <ID>');
     return done(build.integrate(cwdOf(flags), args[0], args[1]));
