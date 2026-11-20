@@ -58,9 +58,10 @@ function decide(input, now = Date.now()) {
 
 // A /sir:yolo run this session owns is not stopped and not done: nobody is watching, so a turn that ends here
 // ends the run. Block it once, unless the session is waiting on a sir agent it started (its return wakes it).
+// Under sir yolo run a stage session ends after its one stage by design: the runner starts the next.
 function yoloGate(ctx, input, now) {
   const run = require('../../lib/yolo').activeFor(input.cwd || process.cwd(), input.session_id);
-  if (!run) return null;
+  if (!run || run.driver === 'run') return null;
   if (agentRuns.running(ctx.runs, input.session_id, { now }).length) return null;
   return {
     decision: 'block',
