@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.23.0] — 2026-11-20
+
+### Changed
+- **`/sir:yolo` runs to the end of the initiative.** The owner's rule, stated many times: yolo sets up an MVP or project unattended, secure, and does not stop until the initiative is complete. Until now any build stop, any merge `sir yolo merge` refused, a failed init, a failed stage session, a policy deny the conductor judged it could not route around, and any secret-guard denial stopped the whole run and waited for a person. Now sir works around everything it can:
+  - **A build that stops is recovered, then parked.** `sir yolo status` reports a stopped build as `build` with `recover`, and `sir yolo stage` resumes it in a fresh session, once per stop reason and three times at most in all (a build out of budget is parked at once). After that the feature is **parked**: set aside with its reason. Every feature that depends on it by the roadmap's `Depends on` column, and every feature after a parked `scaffold`, is **blocked** and skipped; the rest are built. `test/yolo-stage.test.js`, `test/yolo.test.js`.
+  - **A failed stage session** is tried again by the next stage; two failures in a row park the feature.
+  - **A PR that cannot be merged as built** (not green, closed, behind or conflicting, the wrong head or base) parks the feature; checks still running refuse with `pending`, and the conductor merges again.
+  - **An init after the scaffold that fails** is recorded (`init.failed`) and the run goes on with the checks from before it.
+  - **No progress** (the same status three times in a row) parks the feature with `sir yolo park`, which is new, rather than stopping.
+  - **A policy deny** is never a run stop: the conductor does what the deny names.
+  - **The secret guard denies and continues.** A [credential-read], [credential-print], [secret-env] or [network-upload] call during the run is still denied in every policy mode, and the deny now tells the agent to go on without it. It no longer stops the run or the build in progress; `sir yolo status` lists every one in `guard_denials`. The owner chose this: the deny already protects the secret. `test/yolo-guard.test.js`.
+  - **What still halts:** a merge GitHub refuses (branch protection that requires a review), a main checkout sir cannot put back on the default branch at a merge, and a stage session sir's hooks did not run in. A person must act on each.
+  - **The final report** lists what merged, what was parked and why (with what would let it finish), what was blocked by what, and the guard denials. Typing `/sir:yolo <initiative>` again unparks every parked feature and retries it.
+
 ## [5.22.0] — 2026-11-20
 
 ### Fixed

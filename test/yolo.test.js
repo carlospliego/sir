@@ -211,9 +211,11 @@ test('yolo status walks build → merge → init → build → … → done', ()
   assert.match(r.detail, /resume scaffold at do/);
   r = st({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } });
   assert.equal(r.next, 'merge');
+  // A stopped build is not a run stop: the next stage recovers it (lib/yolo-stage.js).
   r = st({ scaffold: { next: 'stopped', detail: 'repair cap' } });
-  assert.equal(r.next, 'stopped');
-  assert.match(r.detail, /scaffold stopped: repair cap/);
+  assert.equal(r.next, 'build');
+  assert.match(r.detail, /recover scaffold: it stopped: repair cap/);
+  assert.deepEqual(r.recover, { reason: 'repair cap', budget: false, retries: 0, total: 0 });
   // Recorded merges and init, as sir yolo merge and sir yolo init write them.
   const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
   const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
@@ -292,27 +294,35 @@ test('yolo merge stops the run when the main checkout does not match the default
   assert.ok(st.merged.scaffold, 'the merge that happened stays on record');
 });
 
-test('yolo merge refuses and stops the run when the PR is not safe to merge', () => {
+test('yolo merge never merges a PR that is not safe: it parks the feature and goes on, and stops only for what GitHub refuses', () => {
   const cases = [
-    [{ headRefOid: '0'.repeat(40) }, /exit 3|not the local/], // the PR head lags the pushed branch: not ready
-    [{ baseRefName: 'release' }, /targets release/],
-    [{ mergeStateStatus: 'BEHIND' }, /behind/],
-    [{ checks: [{ name: 'ci', state: 'FAILURE', bucket: 'fail', link: '' }] }, /ci failed/],
-    [{ state: 'CLOSED' }, /closed/],
-    [{ refuse: 'At least 1 approving review is required by reviewers with write access.' }, /approving review/],
+    [{ headRefOid: '0'.repeat(40) }, /still running/, 'pending'], // the PR head lags the pushed branch: wait
+    [{ baseRefName: 'release' }, /targets release/, 'parked'],
+    [{ mergeStateStatus: 'BEHIND' }, /behind/, 'parked'],
+    [{ checks: [{ name: 'ci', state: 'FAILURE', bucket: 'fail', link: '' }] }, /ci failed/, 'parked'],
+    [{ state: 'CLOSED' }, /closed/, 'parked'],
+    [{ refuse: 'At least 1 approving review is required by reviewers with write access.' }, /approving review/, 'stopped'],
   ];
-  for (const [over, re] of cases) {
+  for (const [over, re, outcome] of cases) {
     const s = setup();
     assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
     shippedScaffold(s, { prOverrides: over });
     const r = withEnv(s.env, () => withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => require('../lib/yolo').merge(s.dir, INIT, { session: SESSION })));
     assert.equal(r.ok, false, JSON.stringify(over));
     assert.match(r.reason, re, JSON.stringify(over));
-    assert.equal(r.stopped, true);
     assert.equal(fs.existsSync(path.join(s.stub, 'merges.log')), false, `no merge: ${JSON.stringify(over)}`);
     assert.equal(git(s.dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'build/scaffold', 'the checkout stays put');
     const st = withBuilds({ scaffold: { next: 'done', shipped: { pr: 1, url: 'u' } } }, () => require('../lib/yolo').status(s.dir, INIT));
-    assert.equal(st.next, 'stopped');
+    if (outcome === 'stopped') { assert.equal(r.stopped, true); assert.equal(st.next, 'stopped'); }
+    if (outcome === 'pending') { assert.equal(r.pending, true); assert.equal(st.next, 'merge', 'nothing changed: merge again'); }
+    if (outcome === 'parked') {
+      assert.equal(r.stopped, undefined);
+      assert.equal(r.parked, 'scaffold');
+      assert.deepEqual(r.blocked, ['board', 'moves'], 'nothing builds on a parked scaffold');
+      assert.equal(st.next, 'done');
+      assert.deepEqual(st.parked.map((p) => p.slug), ['scaffold']);
+      assert.match(st.parked[0].reason, re);
+    }
   }
 });
 
@@ -329,6 +339,27 @@ test('yolo merge refuses another session, and a build that is not done', () => {
 });
 
 // ---------------------------------------------------------------- init after the scaffold
+
+test('yolo init that fails does not stop the run: the next build goes on with the checks it had', () => {
+  const s = setup();
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
+  const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  state.merged = { scaffold: { pr: 1 } };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  const build = require('../lib/build');
+  const real = build.start;
+  build.start = () => ({ ok: false, reason: 'simulated' });
+  let r;
+  try { r = withEnv(s.env, () => require('../lib/yolo').initAfterScaffold(s.dir, INIT, { session: SESSION })); } finally { build.start = real; }
+  assert.equal(r.ok, false);
+  assert.equal(r.continued, true);
+  assert.equal(r.stopped, undefined);
+  const st = withBuilds({}, () => require('../lib/yolo').status(s.dir, INIT));
+  assert.equal(st.next, 'build');
+  assert.equal(st.slug, 'board');
+  assert.match(st.init.failed, /simulated/);
+});
 
 test('yolo init re-runs init on the next build branch with the scaffold\'s checks and the recommended extras', () => {
   const s = setup();
@@ -381,7 +412,7 @@ test('the done-gate blocks one stop while this session\'s run is active, and nev
   assert.equal(stopHook({ stop_hook_active: true }), null, 'at most once');
   assert.equal(stopHook({ session_id: 'other' }), null);
   writeBuild(s.dir, 'scaffold', { stopped: { reason: 'repair cap' } });
-  assert.equal(stopHook(), null, 'a stopped build ends the run');
+  assert.equal(stopHook().decision, 'block', 'a stopped build does not end the run: the next stage recovers it');
   writeBuild(s.dir, 'scaffold', {});
   assert.equal(yolo(s, ['stop', INIT, '--reason', 'enough']).code, 0);
   assert.equal(stopHook(), null, 'a stopped run');
@@ -400,6 +431,53 @@ test('yolo start resumes a stopped run and its stopped build', () => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(s.dir, '.sir/runs/build/scaffold/state.json'), 'utf8')).stopped, null);
 });
 
+test('a parked feature skips what depends on it and the rest go on; typing /sir:yolo again unparks it', () => {
+  const s = setup();
+  const sf = path.join(s.dir, '.sir/runs/yolo', INIT, 'state.json');
+  assert.equal(yolo(s, ['start', INIT, '--session', SESSION]).code, 0);
+  const st = (fake = {}) => withBuilds(fake, () => require('../lib/yolo').status(s.dir, INIT));
+  // board and moves are both in phase 2; neither depends on the other.
+  const state = JSON.parse(fs.readFileSync(sf, 'utf8'));
+  state.merged = { scaffold: { pr: 1 } };
+  state.init = { at: 'x' };
+  fs.writeFileSync(sf, JSON.stringify(state));
+  const r = yolo(s, ['park', INIT, 'board', '--session', SESSION, '--reason', 'AC2 judged FAIL after the repair cap']);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(r.json.blocked, []);
+  let now = st();
+  assert.equal(now.next, 'build');
+  assert.equal(now.slug, 'moves', 'the independent feature goes on');
+  assert.deepEqual(now.queue.map((q) => q.state), ['merged', 'parked', 'next']);
+  // Another session cannot park, and a reason is required.
+  assert.notEqual(yolo(s, ['park', INIT, 'moves', '--session', 'other', '--reason', 'x']).code, 0);
+  assert.notEqual(yolo(s, ['park', INIT, 'moves', '--session', SESSION]).code, 0);
+  // The scaffold parked blocks everything after it.
+  const s2 = setup();
+  assert.equal(yolo(s2, ['start', INIT, '--session', SESSION]).code, 0);
+  const p = yolo(s2, ['park', INIT, '--session', SESSION, '--reason', 'no progress at build']);
+  assert.equal(p.json.parked, 'scaffold', 'the current feature when no slug is given');
+  assert.deepEqual(p.json.blocked, ['board', 'moves']);
+  assert.equal(p.json.done, true, 'nothing is left: the run is done, with its report');
+  const done = withBuilds({}, () => require('../lib/yolo').status(s2.dir, INIT));
+  assert.equal(done.next, 'done');
+  assert.deepEqual(done.blocked, [{ slug: 'board', by: 'scaffold' }, { slug: 'moves', by: 'scaffold' }]);
+  const again = yolo(s2, ['start', INIT, '--session', SESSION]);
+  assert.equal(again.code, 0, again.stdout);
+  assert.ok(again.json.steps.some((x) => /unparked scaffold: no progress at build/.test(x)), JSON.stringify(again.json.steps));
+  now = withBuilds({}, () => require('../lib/yolo').status(s2.dir, INIT));
+  assert.equal(now.next, 'build');
+  assert.equal(now.slug, 'scaffold');
+});
+
+test('a phase that depends on a parked one is blocked; a feature in an independent phase is not', () => {
+  const yolo = require('../lib/yolo');
+  const q = [
+    { slug: 'scaffold', deps: [] }, { slug: 'api', deps: ['scaffold'] }, { slug: 'ui', deps: ['api'] }, { slug: 'docs', deps: ['scaffold'] },
+  ];
+  const state = { queue: q, merged: { scaffold: {} }, parked: { api: { reason: 'r' } } };
+  assert.equal(yolo.openItem(state).slug, 'docs', 'ui needs api (parked): blocked; docs goes on');
+});
+
 // ---------------------------------------------------------------- the skill
 
 test('/sir:yolo runs only when a person types it, and merges only through sir yolo merge', () => {
@@ -409,7 +487,7 @@ test('/sir:yolo runs only when a person types it, and merges only through sir yo
   assert.equal(data['argument-hint'], '<initiative>');
   const tools = String(data['allowed-tools']);
   assert.doesNotMatch(tools, /gh pr merge|gh api|Bash\(gh \*|Bash\(git checkout|Bash\(git merge/);
-  for (const c of ['sir yolo start', 'sir yolo status', 'sir yolo merge', 'sir yolo init', 'sir yolo stop']) assert.ok(skill.includes(c), c);
+  for (const c of ['sir yolo start', 'sir yolo status', 'sir yolo stage', 'sir yolo merge', 'sir yolo init', 'sir yolo park']) assert.ok(skill.includes(c), c);
   assert.match(skill, /Never merge with gh or the GitHub API yourself/);
   assert.match(skill, /never ask the user anything/i);
   assert.match(fs.readFileSync(path.join(ROOT, 'skills/plan/SKILL.md'), 'utf8'), /Under \/sir:yolo\*\* \(`sir build status` has `yolo` set\): there is no question round/);

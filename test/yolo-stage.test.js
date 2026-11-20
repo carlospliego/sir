@@ -27,15 +27,20 @@ function fake({ status = S(), spawn = ok(), traced = true, handTo = null } = {})
     traced: () => traced,
     log: () => {},
     uuid: () => 'uuid-1',
+    ensureDeps: () => ({ ran: false }),
+    retry: (cwd, init, slug, kind) => { calls.push([kind === 'stage_ok' ? 'stage_ok' : 'retry', kind]); counts[kind] = (counts[kind] || 0) + 1; return counts[kind]; },
+    park: (cwd, init, slug, reason) => { calls.push(['park', reason]); return { ok: true, blocked: ['board'] }; },
+    resume: () => calls.push(['resume']),
   };
-  return { deps, calls };
+  const counts = {};
+  return { deps, calls, counts };
 }
 
 test('yolo stage hands the run to a fresh headless session for one /sir:build stage, then back to the conductor', () => {
   const { deps, calls } = fake();
   const r = stage('/x', INIT, { session: CONDUCTOR, deps });
   assert.equal(r.ok, true, r.reason);
-  assert.deepEqual(calls.map((c) => c[0]), ['handTo', 'spawn', 'handBack'], 'handed over before the session starts, back after it ends');
+  assert.deepEqual(calls.map((c) => c[0]), ['handTo', 'spawn', 'handBack', 'stage_ok'], 'handed over before the session starts, back after it ends');
   assert.deepEqual(calls[0], ['handTo', 'uuid-1', CONDUCTOR]);
   const a = calls[1][1];
   assert.deepEqual(a.slice(0, 2), ['-p', '/sir:build scaffold --once']);
@@ -71,15 +76,22 @@ test('SIR_STAGE_ARGS passes only loading flags to a stage session; anything else
   } finally { if (prev === undefined) delete process.env.SIR_STAGE_ARGS; else process.env.SIR_STAGE_ARGS = prev; }
 });
 
-test('yolo stage: a failed session or one sir\'s hooks never traced stops the run; it hands the run back either way', () => {
+test('yolo stage: a failed session is tried again by the next stage, then parked; only one sir\'s hooks never traced stops the run', () => {
+  // The owner's rule: a run finishes the initiative unattended. A failed session is no reason to stop it.
   const failed = fake({ spawn: ok({ exit: 1, error: 'usage limit reached' }) });
   const a = stage('/x', INIT, { session: CONDUCTOR, deps: failed.deps });
-  assert.equal(a.ok, false);
-  assert.equal(a.stopped, true);
-  assert.deepEqual(failed.calls.map((c) => c[0]), ['handTo', 'spawn', 'handBack', 'stop']);
-  assert.match(a.reason, /stage session failed \(exit 1: usage limit reached\)/);
+  assert.equal(a.ok, true);
+  assert.equal(a.stopped, undefined);
+  assert.match(a.failed, /stage session failed \(exit 1: usage limit reached\)/);
+  assert.deepEqual(failed.calls.map((c) => c[0]), ['handTo', 'spawn', 'handBack', 'retry']);
+  const again = stage('/x', INIT, { session: CONDUCTOR, deps: failed.deps });
+  assert.equal(again.ok, true);
+  assert.equal(again.parked, 'scaffold');
+  assert.match(again.reason, /failed.*twice/);
+  assert.ok(!failed.calls.some((c) => c[0] === 'stop'), 'never a run stop');
 
   const blind = fake({ traced: false });
+  // (a successful session clears the failure count, so only failures in a row park)
   const b = stage('/x', INIT, { session: CONDUCTOR, deps: blind.deps });
   assert.equal(b.stopped, true);
   assert.match(b.reason, /hooks did not run.*gate and done-gate were off/);
@@ -88,6 +100,31 @@ test('yolo stage: a failed session or one sir\'s hooks never traced stops the ru
   thrown.deps.spawn = () => { throw new Error('spawn EACCES'); };
   assert.throws(() => stage('/x', INIT, { session: CONDUCTOR, deps: thrown.deps }));
   assert.deepEqual(thrown.calls.map((c) => c[0]), ['handTo', 'handBack']);
+});
+
+test('yolo stage recovers a stopped build once per stop in a fresh session, then parks it; a spent budget parks at once', () => {
+  const stopped = (over = {}) => S({ detail: 'recover scaffold: it stopped: SCAF-001: AC3 UNCLEAR', recover: { reason: 'SCAF-001: AC3 UNCLEAR', budget: false, retries: 0, total: 0, ...over } });
+  const first = fake({ status: stopped() });
+  const a = stage('/x', INIT, { session: CONDUCTOR, deps: first.deps });
+  assert.equal(a.ok, true, a.reason);
+  assert.equal(a.retried, 'SCAF-001: AC3 UNCLEAR');
+  assert.deepEqual(first.calls.map((c) => c[0]), ['retry', 'resume', 'handTo', 'spawn', 'handBack', 'stage_ok']);
+
+  const second = fake({ status: stopped({ retries: 1, total: 1 }) });
+  const b = stage('/x', INIT, { session: CONDUCTOR, deps: second.deps });
+  assert.equal(b.ok, true);
+  assert.equal(b.parked, 'scaffold');
+  assert.deepEqual(b.blocked, ['board']);
+  assert.match(b.reason, /stopped again after a retry: SCAF-001: AC3 UNCLEAR/);
+  assert.deepEqual(second.calls.map((c) => c[0]), ['park'], 'no session is spent on it');
+
+  const many = fake({ status: stopped({ retries: 0, total: 3 }) });
+  assert.match(stage('/x', INIT, { session: CONDUCTOR, deps: many.deps }).reason, /stopped 4 times/);
+
+  const broke = fake({ status: stopped({ reason: 'budget exceeded: max_usd (21 > 20)', budget: true }) });
+  const c = stage('/x', INIT, { session: CONDUCTOR, deps: broke.deps });
+  assert.equal(c.parked, 'scaffold');
+  assert.match(c.reason, /budget is spent/);
 });
 
 test('yolo stage refuses without a conductor, when no build stage is next, and when the run will not be handed over', () => {
@@ -151,7 +188,7 @@ test('while a stage is out the stage session holds the run: the marker, the guar
   assert.equal(stopHook(s.dir, CONDUCTOR).decision, 'block', 'back with the conductor, the run holds it again');
 });
 
-test('a secret-guard denial in a stage session stops the run after it is handed back', () => {
+test('a secret-guard denial in a stage session blocks the action, does not stop the run, and is reported', () => {
   const s = started();
   const yolo = require('../lib/yolo');
   assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: CONDUCTOR }).ok, true);
@@ -159,8 +196,11 @@ test('a secret-guard denial in a stage session stops the run after it is handed 
   assert.equal(d.json.hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(yolo.handBack(s.dir, INIT, 'stage-1').ok, true);
   const st = yolo.status(s.dir, INIT);
-  assert.equal(st.next, 'stopped');
-  assert.match(st.detail, /credential-print/);
+  assert.notEqual(st.next, 'stopped', 'the owner chose deny-and-continue');
+  assert.equal(st.guard_denials.length, 1);
+  assert.equal(st.guard_denials[0].rule, 'credential-print');
+  assert.equal(st.guard_denials[0].session, 'stage-1');
+  assert.match(d.json.hookSpecificOutput.permissionDecisionReason, /go on with the task without it/);
 });
 
 test('a typed /sir:yolo after a stage that never handed back takes the run back', () => {

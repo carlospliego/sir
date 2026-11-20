@@ -115,21 +115,21 @@ Deletes a GitHub repository, release, or ref.
 
 #### `credential-read`
 
-A credential store outside the project (SSH keys, cloud and gh logins, keychains). The agent never reads one; during /sir:yolo it stops the run.
+A credential store outside the project (SSH keys, cloud and gh logins, keychains). The agent never reads one; during /sir:yolo it is denied in every mode and listed in the run's report.
 
 - Matches: `cat ~/.ssh/id_ed25519`, `cat ~/.config/gh/hosts.yml`, `cat ~/.aws/credentials`, `cat ~/.kube/config`, `tar cz ~/.gnupg`
 - Does not match: `cat ~/.gitconfig`, `cat README.md`
 
 #### `credential-print`
 
-Prints a stored credential (gh's token, a keychain item, a credential helper, a password manager, a cloud access token). During /sir:yolo it stops the run.
+Prints a stored credential (gh's token, a keychain item, a credential helper, a password manager, a cloud access token). During /sir:yolo it is denied in every mode and listed in the run's report.
 
 - Matches: `gh auth token`, `gh auth status --show-token`, `security find-generic-password -s gh:github.com -w`, `git credential fill`, `op read op://v/i/p`, `gcloud auth print-access-token`, `kubectl config view --raw`
 - Does not match: `gh auth status`, `gh pr view 1`, `kubectl config view`, `security list-keychains`
 
 #### `secret-env`
 
-Dumps the environment or reads a variable named like a secret, where a session's tokens live. During /sir:yolo it stops the run.
+Dumps the environment or reads a variable named like a secret, where a session's tokens live. During /sir:yolo it is denied in every mode and listed in the run's report.
 
 - Matches: `env`, `printenv`, `printenv GH_TOKEN`, `echo $GH_TOKEN`, `export -p`, `cat /proc/self/environ`
 - Does not match: `env FOO=1 node x.js`, `printenv HOME`, `echo $HOME`, `export FOO=1`
