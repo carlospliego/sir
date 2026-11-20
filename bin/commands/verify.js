@@ -26,8 +26,10 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const command = (ctx.config.checks || {})[inp.check];
     if (!command) { out({ ...m, ok: false, reason: `checks.${inp.check} is not configured in .sir/config.yaml` }); return 1; }
     // Logs go under the copy, not .sir/runs: a read-only agent runs this.
-    const r = require('../../lib/checks').run({ name: inp.check, command, cwd: m.dir, logsDir: require('path').join(m.dir, '.sir-mutant-logs') });
-    out({ ...m, check: { name: r.name, result: r.result, exit_code: r.exit_code, summary: r.summary, log: r.log, ...(r.error ? { error: r.error } : {}) }, killed: r.result === 'fail' ? true : r.result === 'pass' ? false : null });
+    // A declared resource is locked in the main checkout's .sir/runs/locks, like every other run of the check.
+    const checks = require('../../lib/checks');
+    const r = checks.run({ name: inp.check, command, cwd: m.dir, logsDir: require('path').join(m.dir, '.sir-mutant-logs'), resources: (ctx.config.check_resources || {})[inp.check], locksDir: checks.locksDirOf(ctx.runs) });
+    out({ ...m, check: { name: r.name, result: r.result, exit_code: r.exit_code, summary: r.summary, log: r.log, ...(r.error ? { error: r.error } : {}), ...(r.resources ? { resources: r.resources, waited_sec: r.waited_sec } : {}) }, killed: r.result === 'fail' ? true : r.result === 'pass' ? false : null });
     return 0;
   });
 

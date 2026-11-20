@@ -69,14 +69,24 @@ test('under /sir:yolo, task amend corrects a wrong criterion in the contract and
   assert.match(cli(dir, ['verify', 'record', id, '--json', JSON.stringify(pass(2))]).stdout, /acceptance criteria changed .*: AC2/);
 });
 
-test('task amend refuses outside an active /sir:yolo run, or for another session', () => {
+// 5.25.0: outside an active /sir:yolo run (or for another session, or with --propose) amend no longer refuses; it
+// proposes, and the contract and the pin stay exactly as they were (test/task-amend-proposal.test.js covers the rest).
+test('task amend never applies outside an active /sir:yolo run, for another session, or with --propose: it only proposes', () => {
   const a = setup({ yolo: false });
+  const before = fs.readFileSync(a.file, 'utf8');
   const r = amend(a.dir, a.id, FIX);
-  assert.notEqual(r.code, 0);
-  assert.match(r.stdout + r.stderr, /no \/sir:yolo run is active for this session/);
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.equal(r.json.proposed, true);
+  assert.equal(fs.readFileSync(a.file, 'utf8'), before, 'the contract is unchanged');
+  assert.equal(cli(a.dir, ['task', 'state', a.id]).json.ac_pin.texts[0], CONTRACT.acceptance_criteria[0], 'the pin is unchanged');
   const b = setup();
-  assert.match(amend(b.dir, b.id, FIX, 'someone-else').stdout + amend(b.dir, b.id, FIX, 'someone-else').stderr, /no \/sir:yolo run is active/);
+  for (const args of [[b.id, '--session', 'someone-else'], [b.id, '--session', SESSION, '--propose']]) {
+    const p = cli(b.dir, ['task', 'amend', ...args, '--json', JSON.stringify(FIX)]);
+    assert.equal(p.json && p.json.proposed, true, p.stdout + p.stderr);
+  }
   assert.equal(cli(b.dir, ['task', 'state', b.id]).json.ac_pin.texts[0], CONTRACT.acceptance_criteria[0], 'the pin is unchanged');
+  assert.equal(task.parse(fs.readFileSync(b.file, 'utf8')).acceptance_criteria[0].text, CONTRACT.acceptance_criteria[0], 'the contract is unchanged');
+  assert.equal(cli(b.dir, ['task', 'state', b.id]).json.ac_amendments, undefined);
 });
 
 test('task amend never rewords a judged criterion: a logged verifier return or a recorded verdict refuses it', () => {

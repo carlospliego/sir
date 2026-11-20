@@ -59,11 +59,37 @@
     },
     "checks": {
       "type": "object",
-      "description": "Named shell commands (detected at init, confirmed by the user). Empty string or null = not configured. {task} is replaced with the task id. `setup` is reserved: it is left out of `all` and never re-run at the base commit; when a check fails during a task, `setup` runs once in a throwaway base worktree at the task's base commit (for example to install dependencies) before the failing checks are re-run there to mark them pre_existing.",
+      "description": "Named shell commands (detected at init, confirmed by the user). Empty string or null = not configured. {task} is replaced with the task id. `setup` is reserved: it is left out of `all` and never re-run at the base commit; when a check fails during a task, `setup` runs once in a throwaway base worktree at the task's base commit (for example to install dependencies) before the failing checks are re-run there to mark them pre_existing. A check may instead be an object { run, resources }: run is the command, resources the machine-wide things it needs alone (an iOS simulator, a Docker daemon port); every run of it holds an exclusive lock per resource in the main checkout's .sir/runs/locks/resource-<name>.lock, taken in sorted order and waited for up to the check's timeout, so parallel tasks never use one at once.",
       "additionalProperties": {
-        "type": [
-          "string",
-          "null"
+        "anyOf": [
+          {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "run"
+            ],
+            "properties": {
+              "run": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "resources": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,40}$"
+                }
+              }
+            }
+          }
         ]
       }
     },

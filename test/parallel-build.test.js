@@ -368,6 +368,53 @@ test('reverify: verdicts recorded before the pick do not count', () => {
   assert.match(r.json.reason, /AC1/);
 });
 
+// A criterion checked after the commit (`- after: commit`) runs on the build branch too, which is a committed tree;
+// an enumerate gate's verdict is read from `verdict` (5.25.0: reverify read a field enumerate never returns, so
+// every gate counted as failing).
+function withAfterCommit(dir, id, command, { after = true } = {}) {
+  const f = path.join(dir, 'work/tasks', `${id}.md`);
+  const md = fs.readFileSync(f, 'utf8').replace(/(\n- \[ \] [^\n]*\n)/, `$1- [ ] The build branch commit passes \`${command}\`\n  - enumerate: \`${command}\`\n${after ? '  - after: commit\n' : ''}`);
+  fs.writeFileSync(f, md);
+}
+
+test('reverify: an after-commit criterion runs on the build branch and passes, then the task integrates', () => {
+  const { dir, a, b } = pickedPair();
+  withAfterCommit(dir, b, 'git cat-file -e HEAD:src/b.js');
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  assert.equal(recordFromLog(dir, b, 'PASS').code, 0, 'the agent-judged AC1 only');
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.equal(r.json.integrated, true);
+  assert.deepEqual(readState(dir).integrated, [a, b]);
+  const acs = JSON.parse(fs.readFileSync(path.join(dir, 'work/tasks', `${b}.acs.json`), 'utf8'));
+  assert.deepEqual(acs.runs.at(-1).results.map((x) => [x.index, x.verdict, x.method]), [[1, 'PASS', 'verifier+refuter'], [2, 'PASS', 'enumerate']]);
+});
+
+test('reverify: a passing enumerate gate counts as a pass on the build branch', () => {
+  const { dir, a, b } = pickedPair();
+  withAfterCommit(dir, b, 'test -f src/b.js', { after: false });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  logReturns(dir, b, [{ index: 1, verdict: 'PASS', refuter: 'confirmed', method: 'verifier+refuter', evidence: 'cited' }]);
+  const rec = cli(dir, ['verify', 'record', b, '--from-log', '--json', jsonFile({ results: [{ index: 2, verdict: 'PASS', method: 'enumerate', evidence: 'exit 0' }] })]);
+  assert.equal(rec.code, 0, rec.stdout + rec.stderr);
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(readState(dir).integrated, [a, b]);
+});
+
+test('reverify: a failing after-commit criterion undoes the pick and requeues the task', () => {
+  const { dir, b } = pickedPair();
+  const prev = git(dir, 'rev-parse', 'HEAD');
+  withAfterCommit(dir, b, 'git ls-tree --name-only HEAD src/nope.js | grep -q .');
+  assert.equal(cli(dir, ['build', 'integrate', 'par', b]).json.reverify, true);
+  assert.equal(recordFromLog(dir, b, 'PASS').code, 0);
+  const r = cli(dir, ['build', 'reverify', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.equal(r.json.requeued, true);
+  assert.match(r.json.reason, /AC2 \(after-commit criterion: FAIL\)/);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), prev);
+});
+
 test('reverify: a criterion failing on the build branch restores the branch and requeues the task', () => {
   const { dir, b } = pickedPair();
   const prev = git(dir, 'rev-parse', 'HEAD');
@@ -503,4 +550,281 @@ test('batch: survey files recorded as the surveyor returns them ({path, lines, w
   const [a, b] = status(dir).tasks.map((t) => t.id);
   cli(dir, ['task', 'state', b, '--json', jsonFile({ files: [{ path: 'src/b.js', lines: '1-2', why: 'x' }, { path: 'src/a.js', lines: '1', why: 'y' }] })]);
   assert.deepEqual(ids(status(dir)), [a], 'b now shares src/a.js with a');
+});
+
+// ------------------------------------------------------------------ task branches from different starting points
+
+// A task branch as a list of commits, cut from `from`: each entry is {files} (written, then committed) or
+// {merge: <ref>} (that ref merged in with a merge commit). Recorded the way `sir task commit` records the last.
+function taskBranch(dir, id, commits, { from = 'build/par' } = {}) {
+  const wt = path.join(dir, '.claude/worktrees', id.toLowerCase());
+  const base = git(dir, 'rev-parse', from);
+  git(dir, 'worktree', 'add', '-q', wt, '-b', `worktree-${id.toLowerCase()}`, from);
+  commits.forEach((c, i) => {
+    if (c.merge) { git(wt, 'merge', '-q', '--no-ff', '-m', `Merge ${c.merge} into ${id}`, c.merge); return; }
+    for (const [f, content] of Object.entries(c.files)) {
+      fs.mkdirSync(path.dirname(path.join(wt, f)), { recursive: true });
+      fs.writeFileSync(path.join(wt, f), content);
+      git(wt, 'add', f);
+    }
+    git(wt, 'commit', '-q', '-m', i === commits.length - 1 ? `${id}: change` : `${id}: step ${i + 1}`);
+  });
+  const sha = git(wt, 'rev-parse', 'HEAD');
+  cli(dir, ['task', 'state', id, '--json', jsonFile({ step: 'done', worktree: wt, branch: `worktree-${id.toLowerCase()}`, commit: sha, base_commit: base })]);
+  return { wt, sha, base };
+}
+const reverifyPass = (dir, id) => {
+  assert.equal(recordFromLog(dir, id, 'PASS').code, 0);
+  const r = cli(dir, ['build', 'reverify', 'par', id]);
+  assert.equal(r.code, 0, r.stdout);
+};
+const read = (dir, f) => fs.readFileSync(path.join(dir, f), 'utf8');
+
+test('integrate: two tasks cut from different build-branch commits, each with several commits, integrate in turn', () => {
+  const dir = setup({ parallel: 3, checks: { test: 'test -f src/a.js && test -f src/b.js' } });
+  const [a, b, c] = status(dir).tasks.map((t) => t.id);
+  const x = git(dir, 'rev-parse', 'HEAD');
+  // b is cut from X; a lands first (fast-forward), so the tip moves to Y; c is cut from Y.
+  const tb = taskBranch(dir, b, [
+    { files: { 'src/b.js': 'exports.b = 20;\n', 'src/b-helper.js': 'exports.h = 1;\n' } },
+    { files: { 'src/b-helper.js': 'exports.h = 2;\n' } },
+  ]);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).json.mode, 'fast-forward');
+  const y = git(dir, 'rev-parse', 'HEAD');
+  const tc = taskBranch(dir, c, [
+    { files: { 'src/c.js': 'exports.c = 3;\n', 'src/c-helper.js': 'exports.k = 1;\n' } },
+    { files: { 'src/c-helper.js': 'exports.k = 2;\n' } },
+    { files: { 'src/c.js': 'exports.c = 30;\n' } },
+  ]);
+  assert.equal(tb.base, x);
+  assert.equal(tc.base, y);
+  const rb = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(rb.code, 0, rb.stdout);
+  assert.equal(rb.json.mode, 'cherry-pick');
+  assert.equal(rb.json.reverify, true, 'a pick still waits for its criteria to pass again');
+  assert.equal(read(dir, 'src/b-helper.js'), 'exports.h = 2;\n', 'every commit of b since its base, not only the last');
+  assert.equal(read(dir, 'src/b.js'), 'exports.b = 20;\n');
+  reverifyPass(dir, b);
+  const z = git(dir, 'rev-parse', 'HEAD');
+  const rc = cli(dir, ['build', 'integrate', 'par', c]);
+  assert.equal(rc.code, 0, rc.stdout);
+  assert.equal(rc.json.reverify, true);
+  reverifyPass(dir, c);
+  assert.equal(read(dir, 'src/c.js'), 'exports.c = 30;\n');
+  assert.equal(read(dir, 'src/c-helper.js'), 'exports.k = 2;\n');
+  assert.equal(read(dir, 'src/a.js'), 'exports.a = 10;\n', 'nothing integrated before is undone');
+  assert.equal(read(dir, 'src/b-helper.js'), 'exports.h = 2;\n');
+  assert.equal(git(dir, 'rev-list', '--count', `${y}..${z}`), '1', 'one commit per picked task');
+  assert.equal(git(dir, 'rev-list', '--count', `${z}..HEAD`), '1');
+  assert.equal(git(dir, 'log', '-1', '--format=%s'), `${c}: change`, 'with the task\'s message');
+  assert.equal(git(dir, 'rev-list', '--merges', '--count', 'HEAD'), '0', 'never a merge commit');
+  assert.deepEqual(readState(dir).integrated, [a, b, c]);
+  assert.equal(cli(dir, ['build', 'integrate', 'par', c]).json.already, true, 'idempotent');
+});
+
+test('integrate: a task branch that merged the build branch in is picked as its own changes only', () => {
+  const dir = setup({ parallel: 3 });
+  const [a, b, c] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  const wtB = taskBranch(dir, b, [{ files: { 'src/b.js': 'exports.b = 20;\n' } }]).wt;
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).json.mode, 'fast-forward');
+  // b catches up with the build branch by merging it, then commits once more: its tip has a merge under it.
+  git(wtB, 'merge', '-q', '--no-ff', '-m', 'catch up', 'build/par');
+  fs.writeFileSync(path.join(wtB, 'src/b2.js'), 'exports.b2 = 1;\n');
+  git(wtB, 'add', 'src/b2.js');
+  git(wtB, 'commit', '-q', '-m', `${b}: change`);
+  cli(dir, ['task', 'state', b, '--json', jsonFile({ commit: git(wtB, 'rev-parse', 'HEAD') })]);
+  taskCommit(dir, c, { 'src/c.js': 'exports.c = 3;\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', c]).json.mode, 'fast-forward');
+  const rb = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(rb.code, 0, rb.stdout);
+  assert.equal(rb.json.reverify, true);
+  assert.equal(read(dir, 'src/b.js'), 'exports.b = 20;\n', 'the commit before the merge comes too');
+  assert.equal(read(dir, 'src/b2.js'), 'exports.b2 = 1;\n');
+  assert.equal(read(dir, 'src/c.js'), 'exports.c = 3;\n');
+  assert.equal(git(dir, 'rev-list', '--merges', '--count', 'HEAD'), '0');
+});
+
+test('integrate: a task branch whose tip is a merge commit is picked, not refused', () => {
+  const dir = setup({ parallel: 3 });
+  const [a, b, c] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n' });
+  taskBranch(dir, b, [{ files: { 'src/b.js': 'exports.b = 20;\n' } }]);
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).json.mode, 'fast-forward');
+  const wtB = path.join(dir, '.claude/worktrees', b.toLowerCase());
+  git(wtB, 'merge', '-q', '--no-ff', '-m', `${b}: catch up`, 'build/par');
+  cli(dir, ['task', 'state', b, '--json', jsonFile({ commit: git(wtB, 'rev-parse', 'HEAD') })]);
+  taskCommit(dir, c, { 'src/c.js': 'exports.c = 3;\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', c]).json.mode, 'fast-forward');
+  const rb = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(rb.code, 0, rb.stdout);
+  assert.equal(rb.json.reverify, true);
+  assert.equal(read(dir, 'src/b.js'), 'exports.b = 20;\n');
+  assert.equal(git(dir, 'rev-list', '--merges', '--count', 'HEAD'), '0');
+});
+
+// ------------------------------------------------------------------ registry files every task appends to
+
+test('appendMerge: both sides only appended at the same point: base, ours, then theirs; anything else is null', () => {
+  const { appendMerge } = require('../lib/build');
+  assert.equal(appendMerge('a\n', 'a\nb\n', 'a\nc\n'), 'a\nb\nc\n', 'appended at the end');
+  assert.equal(appendMerge('a\nz\n', 'a\nb\nz\n', 'a\nc\nd\nz\n'), 'a\nb\nc\nd\nz\n', 'one block each, inside the file');
+  assert.equal(appendMerge('a', 'a\nb', 'a\nc'), 'a\nb\nc', 'no final newline');
+  assert.equal(appendMerge('', 'b\n', 'c\n'), 'b\nc\n', 'an empty file');
+  assert.equal(appendMerge('a\nb\n', 'a\nx\n', 'a\nb\nc\n'), null, 'ours changed a line');
+  assert.equal(appendMerge('a\nb\n', 'a\nb\nc\n', 'b\nc\n'), null, 'theirs removed a line');
+  assert.equal(appendMerge('a\nb\n', 'a\nx\nb\n', 'a\nb\ny\n'), null, 'two insertion points');
+  assert.equal(appendMerge('a\nb\n', 'x\na\nb\ny\n', 'a\nb\nc\n'), null, 'two blocks on one side');
+  assert.equal(appendMerge('a\n', 'a\n', 'a\nc\n'), null, 'one side added nothing');
+});
+
+test('appendShapes: one hunk of added lines is an append; a removed line or two hunks is not', () => {
+  const { appendShapes } = require('../lib/build');
+  const diff = [
+    'diff --git a/m.txt b/m.txt', '--- a/m.txt', '+++ b/m.txt', '@@ -3,0 +4,2 @@', '+x', '+y',
+    'diff --git a/r.txt b/r.txt', '--- a/r.txt', '+++ b/r.txt', '@@ -1 +1 @@', '-a', '+b',
+    'diff --git a/t.txt b/t.txt', '--- a/t.txt', '+++ b/t.txt', '@@ -1,0 +2 @@', '+x', '@@ -5,0 +7 @@', '+y',
+    'diff --git a/n.txt b/n.txt', 'new file mode 100644', '--- /dev/null', '+++ b/n.txt', '@@ -0,0 +1 @@', '+x',
+    'diff --git a/d.txt b/d.txt', 'deleted file mode 100644', '--- a/d.txt', '+++ /dev/null', '@@ -1 +0,0 @@', '-x',
+  ].join('\n');
+  assert.deepEqual([...appendShapes(diff)], [['m.txt', true], ['r.txt', false], ['t.txt', false], ['n.txt', true]]);
+});
+
+// Finished tasks (run state with a commit) that each changed `file` on the build branch, the way earlier batches did.
+function seedTasks(dir, n, file, change = (text, i) => `${text}old ${i}\n`) {
+  const work = require('../lib/work');
+  const ctx = work.context(dir);
+  for (let i = 1; i <= n; i++) {
+    const p = path.join(dir, file);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, change(fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '', i));
+    git(dir, 'add', file);
+    git(dir, 'commit', '-q', '-m', `OLD-${i}: change`);
+    work.setRunState(ctx, `OLD-${String(i).padStart(3, '0')}`, { step: 'done', commit: git(dir, 'rev-parse', 'HEAD') });
+  }
+}
+
+test('hotAppend: a hot file recent tasks mostly append to is named, with a one-line suggestion; a hot file they rewrite is not', () => {
+  const { hotAppend } = require('../lib/build');
+  const work = require('../lib/work');
+  const dir = initRepo({ 'tests/matrix.json': '' });
+  seedTasks(dir, 6, 'tests/matrix.json');
+  const ctx = work.context(dir);
+  // Each of these rewrites a line of reg.txt too: hot, but not by appending.
+  for (let i = 7; i <= 8; i++) {
+    fs.writeFileSync(path.join(dir, 'reg.txt'), `v${i}\n`);
+    fs.appendFileSync(path.join(dir, 'tests/matrix.json'), `old ${i}\n`);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', `OLD-${i}: change`);
+    work.setRunState(ctx, `OLD-00${i}`, { step: 'done', commit: git(dir, 'rev-parse', 'HEAD') });
+  }
+  fs.writeFileSync(path.join(dir, 'tests/matrix.json'), 'rewritten\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'OLD-9: rewrite');
+  work.setRunState(ctx, 'OLD-009', { step: 'done', commit: git(dir, 'rev-parse', 'HEAD') });
+  for (let i = 10; i <= 11; i++) {
+    fs.writeFileSync(path.join(dir, 'reg.txt'), `v${i}\n`);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', `OLD-${i}: change`);
+    work.setRunState(ctx, `OLD-0${i}`, { step: 'done', commit: git(dir, 'rev-parse', 'HEAD') });
+  }
+  const h = hotAppend(ctx, dir);
+  assert.deepEqual(h.map((x) => x.file), ['tests/matrix.json'], 'reg.txt is hot but rewritten each time');
+  assert.equal(h[0].changed, 9);
+  assert.equal(h[0].tasks, 11);
+  assert.equal(h[0].appends, 8);
+  assert.equal(h[0].read, 9);
+  assert.equal(h[0].suggestion, 'tests/matrix.json changes in 9 of 11 recent tasks, by appending in 8 of the 9 sir read: split it into one fragment per task (e.g. tests/matrix.d/<task>.json) so tasks stop conflicting');
+  assert.deepEqual(hotAppend(work.context(initRepo({})), dir), [], 'nothing hot, no git calls');
+});
+
+test('hot_append: sir build status and sir build parallel-stats name the append-only hot file with the suggestion', () => {
+  const dir = setup({ parallel: 2 });
+  seedTasks(dir, 6, 'Registry');
+  const s = status(dir);
+  assert.deepEqual(s.hot_append.map((x) => x.file), ['Registry']);
+  assert.match(s.hot_append[0].suggestion, /^Registry changes in 6 of 6 recent tasks, by appending in 6 of the 6 sir read: split it into one fragment per task \(e\.g\. Registry\.d\/<task>\) so tasks stop conflicting$/);
+  assert.ok(s.parallel_why.includes(s.hot_append[0].suggestion), 'in parallel_why too');
+  assert.deepEqual(cli(dir, ['build', 'parallel-stats']).json.hot_append, s.hot_append);
+});
+
+// Two batch-mates that both append to a registry file that earlier tasks only ever appended to.
+function appendingPair(bChange) {
+  const dir = setup({ parallel: 2, checks: { test: 'test -f tests/matrix.txt' } });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  seedTasks(dir, 6, 'tests/matrix.txt');
+  const before = read(dir, 'tests/matrix.txt');
+  taskCommit(dir, a, { 'src/a.js': 'exports.a = 10;\n', 'tests/matrix.txt': `${before}a 1\na 2\n` });
+  taskCommit(dir, b, { 'src/b.js': 'exports.b = 20;\n', 'tests/matrix.txt': bChange(before) });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).json.mode, 'fast-forward');
+  return { dir, a, b, before };
+}
+
+test('integrate: a conflict where both sides only appended to an append-only hot file keeps both blocks, then the checks and re-verification judge it', () => {
+  const { dir, a, b, before } = appendingPair((t) => `${t}b 1\n`);
+  const r = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(r.code, 0, r.stdout);
+  assert.deepEqual(r.json.appends_merged, ['tests/matrix.txt']);
+  assert.equal(r.json.reverify, true, 'still re-verified on the build branch');
+  assert.equal(read(dir, 'tests/matrix.txt'), `${before}a 1\na 2\nb 1\n`, 'the build branch\'s block, then the task\'s');
+  assert.equal(read(dir, 'src/b.js'), 'exports.b = 20;\n');
+  assert.ok(!fs.existsSync(path.join(dir, '.git/CHERRY_PICK_HEAD')), 'the pick is finished');
+  assert.equal(git(dir, 'log', '-1', '--format=%s'), `${b}: change`);
+  assert.ok(!status(dir).tasks.find((t) => t.id === b).integrated, 'not integrated before its criteria pass again');
+  reverifyPass(dir, b);
+  const { parallelLines } = require('../lib/build');
+  assert.ok(parallelLines(readState(dir)).some((l) => l.includes(`${b} (tests/matrix.txt)`)), 'the PR body says sir merged it');
+  assert.deepEqual(readState(dir).integrated, [a, b]);
+});
+
+test('integrate: an append-only hot file where the task also changed a line still conflicts and requeues', () => {
+  const { dir, b } = appendingPair((t) => `${t.replace('old 1\n', 'old one\n')}b 1\n`);
+  const head = git(dir, 'rev-parse', 'HEAD');
+  const r = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(r.code, 1);
+  assert.equal(r.json.requeued, true);
+  assert.match(r.json.reason, /conflict/);
+  assert.equal(git(dir, 'rev-parse', 'HEAD'), head);
+  assert.equal(git(dir, 'status', '--porcelain', '--', 'tests', 'src'), '', 'nothing half-merged left');
+});
+
+test('integrate: two appends to a file that is not hot still conflict and requeue', () => {
+  const dir = setup({ parallel: 2 });
+  const [a, b] = status(dir).tasks.map((t) => t.id);
+  taskCommit(dir, a, { 'notes.txt': 'a\n' });
+  taskCommit(dir, b, { 'notes.txt': 'b\n' });
+  assert.equal(cli(dir, ['build', 'integrate', 'par', a]).code, 0);
+  const r = cli(dir, ['build', 'integrate', 'par', b]);
+  assert.equal(r.json.requeued, true);
+});
+
+test('the skills describe the whole-change pick and the append merge, and the build reports hot_append without restructuring', () => {
+  const root = path.join(__dirname, '..');
+  const doSkill = fs.readFileSync(path.join(root, 'skills/do/SKILL.md'), 'utf8');
+  const batch = doSkill.slice(doSkill.indexOf('### A batch'));
+  assert.match(batch, /whole change since its branch met the build branch/);
+  assert.match(batch, /`appends_merged`[^\n]*re-verified/);
+  assert.match(batch, /Never resolve a conflict yourself/);
+  const buildSkill = fs.readFileSync(path.join(root, 'skills/build/SKILL.md'), 'utf8');
+  assert.match(buildSkill, /`hot_append`[^\n]*never restructure the project/);
+  assert.match(buildSkill, /^Registry files: <hot_append\[\]\.suggestion/m, 'the report carries the suggestions');
+  const arch = fs.readFileSync(path.join(root, 'docs/architecture.md'), 'utf8');
+  assert.match(arch, /`git merge-base`, or its `base_commit`/);
+  assert.match(arch, /append-only hot file[^\n]*`appendMerge`[^\n]*sir build reverify/);
+  // The safety argument lives next to the code that relies on it.
+  const src = fs.readFileSync(path.join(root, 'lib/build.js'), 'utf8');
+  assert.match(src, /\/\/ Safety: `insertion` proves each side is exactly the base plus one inserted block/);
+});
+
+test('batch: an append-only hot file keeps no tasks apart; integrate merges their appends, and other hot files still do', () => {
+  const { selectBatch } = require('../lib/build');
+  const t = (id, files) => ({ id, files, depends_on: [], integrated: false });
+  const tasks = [t('A-1', ['src/a.js', 'tests/matrix.json']), t('A-2', ['src/b.js', 'tests/matrix.json']), t('A-3', ['src/c.js'])];
+  const hot = ['tests/matrix.json'];
+  assert.deepEqual(selectBatch(tasks, { parallel: 3, hot }).map((x) => x.id), ['A-1'], 'a hot file counts as every task\'s');
+  const why = [];
+  assert.deepEqual(selectBatch(tasks, { parallel: 3, hot, hot_append: [{ file: 'tests/matrix.json' }] }, why).map((x) => x.id), ['A-1', 'A-2', 'A-3']);
+  assert.ok(!why.some((w) => /tests\/matrix\.json/.test(w)), why.join(' | '));
+  assert.deepEqual(selectBatch([t('A-1', ['Makefile']), t('A-2', ['Makefile'])], { parallel: 3, hot: ['Makefile'], hot_append: [{ file: 'tests/matrix.json' }] }).map((x) => x.id), ['A-1']);
 });

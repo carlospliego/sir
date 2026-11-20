@@ -68,7 +68,12 @@ Once per repo, for a [New Project](#new-project).
       version: keep       # or a version bump when it ships
       parallel: 3         # 1 to 4 (default 3): independent tasks (no shared files) run at once, one implementer agent each
       budget: { max_tool_calls: null, max_tokens: null, max_usd: null }   # max_usd: e.g. 20; subagents included
+    checks:
+      e2e:                # a check that needs something only one run may use at a time
+        run: npm run e2e:ios
+        resources: [simulator]   # each run holds an exclusive lock per resource; parallel tasks wait their turn
    ```
+   A check that uses a machine-wide resource (an iOS simulator, a Docker daemon port) names it under `resources`. Every run of that check, in any worktree, takes a lock per resource in the main checkout's `.sir/runs/locks/` and waits for it up to the check's timeout; its result reports `resources` and `waited_sec`, and a run that never gets the lock is an error naming the holder, not a test failure. Checks without `resources` run in parallel as before. No lock script of your own is needed.
 
 ---
 
@@ -190,7 +195,7 @@ This is your last cheap chance to fix scope or approach: everything after it run
 1. **No questions:** you answered them while planning. Anything the build still has to decide itself is recorded in `work/specs/{name}/assumptions.md` and listed in the PR.
 2. **Hands-off:** each task (built, tested, independently verified, committed) → code review → fixes for medium and above → PR → CI repaired until green.
    - **One task at a time by default.** With `build.parallel: 2` to `4`, up to that many ready tasks with no shared files run together. Each is built by a `sir:implementer` agent in its own worktree, on the `implement` model tier, and verified the same way. They land on `build/{name}` in dependency order: fast-forward, or a cherry-pick followed by the checks and then every acceptance criterion verified again on the build branch, so a parallel task meets the same bar as one built on top of the others. A task that conflicts, fails the checks after the pick, or fails a criterion there runs again on its own. A second failure stops the build.
-   - **`build.parallel` is the most sir may run at once; sir decides what is safe.** After the surveys, `sir build batch-check` keeps only tasks whose files are known and disjoint; files most of the project's tasks change (from its receipts) count as every task's; and if a check fails while another checkout's checks run, then passes alone on the same tree, the project runs one task at a time until `sir build parallel-reset`. `sir build status` says why in `parallel_why`, and `sir build parallel-stats` shows how well the project's file predictions hold. Parallel buys time, not cost, so the default stays 1.
+   - **`build.parallel` is the most sir may run at once; sir decides what is safe.** After the surveys, `sir build batch-check` keeps only tasks whose files are known and disjoint; files most of the project's tasks change (from its receipts) count as every task's, except one they only append to, whose appends integrate merges; and if a check fails while another checkout's checks run, then passes alone on the same tree, the project runs one task at a time until `sir build parallel-reset`. `sir build status` says why in `parallel_why`, and `sir build parallel-stats` shows how well the project's file predictions hold. The default is 3 (since 5.24.0): parallel buys time, not cost, and sir runs together only what it found independent. Set `build.parallel: 1` for a strictly sequential build.
 3. **If it stops** (a question with no safe answer, a repair limit used up, a wrong contract, the budget), fix the cause and run `/sir:build {name}` to resume.
 
 ---

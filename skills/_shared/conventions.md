@@ -26,7 +26,7 @@ Every sir skill follows these rules. Skills link here instead of restating them.
 - Create and change files with the Write and Edit tools, never through the shell (`cat > f`, `echo … >`, `tee`, heredocs): those are the calls a hands-off run gets stopped on.
 - Never overwrite an existing user file silently. The CLI refuses; if you must replace, ask first and pass `--replace`.
 - Only the orchestrating session writes shared files (`work/todo.md`, task contracts, `.sir/`). Subagents return data.
-- Never commit except in `/sir:ship`, `/sir:fix` and a `/sir:build` (whose `/sir:do` commits each task through `sir task commit`). Never push, force-push, or stash outside them.
+- Never commit except in `/sir:ship`, `/sir:fix` and a `/sir:build` (whose `/sir:do` commits each task through `sir task commit`), or for a task with after-commit criteria, which `/sir:do` commits through `sir task finish --commit`. Never push, force-push, or stash outside them.
 
 ## Reporting
 - End with a short, fixed-shape handoff: **`<ID> — <title>`**, what changed (paths), what is next.
