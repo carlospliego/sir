@@ -21,7 +21,7 @@ function defaultBranch(cwd) {
   try { return config.load(cwd, { strict: false }).config.project.default_branch; } catch { return repo.detectDefaultBranch(cwd); }
 }
 
-const { readiness, suggestSettings, REGISTRIES } = require('../../lib/readiness');
+const { readiness, suggestSettings } = require('../../lib/readiness');
 
 module.exports = ({ cmd, out, cwdOf }) => {
   cmd('policy readiness', 'Is this repo ready to move warn → enforce? (from the decision log)', (args, flags) => {
@@ -64,16 +64,12 @@ module.exports = ({ cmd, out, cwdOf }) => {
   cmd('policy suggest-settings', 'Native permission baseline for .claude/settings.json: shows the merge; --write applies it', (args, flags) => {
     const cwd = cwdOf(flags);
     const root = repo.mainRoot(cwd) || cwd;
-    const stacks = flags.stack ? String(flags.stack).split(',').map((x) => x.trim()).filter(Boolean) : [];
-    const unknown = stacks.find((k) => !REGISTRIES[k]);
-    if (unknown) { out({ error: `unknown stack "${unknown}": use one of ${Object.keys(REGISTRIES).join(', ')}` }); return 1; }
-    const res = suggestSettings(root, { write: !!flags.write, sandbox: !flags['no-sandbox'], stacks });
+    const res = suggestSettings(root, { write: !!flags.write, sandbox: !flags['no-sandbox'] });
     out({ file: res.file, written: !!flags.write, added: res.added, note: 'git push is intentionally not an ask rule: outside /sir:ship the sir gate asks (enforce mode); during ship it is allowed for the shipped branch. The sandbox is Claude Code\'s OS-level Bash sandbox (writes confined to the project and temp dirs; network limited to allowedDomains); an existing sandbox.enabled: false is kept. Use --no-sandbox to skip it.' });
   });
 
-  cmd('policy sandbox', 'The settings a build needs to stay inside the OS sandbox (sir state writable, named commands outside it), for .claude/settings.local.json: shows the merge; --write applies it; --undo removes exactly what sir added', (args, flags) => {
+  cmd('policy sandbox', 'The settings a build needs to stay inside the OS sandbox (sir state writable, named commands outside it), for .claude/settings.local.json: shows the merge; --write applies it', (args, flags) => {
     const cwd = cwdOf(flags);
-    if (flags.undo) { out(require('../../lib/readiness').undoLocal(cwd)); return 0; }
     const res = require('../../lib/readiness').sandboxLocal(cwd, { write: !!flags.write });
     out(res);
     return res.error ? 1 : 0;

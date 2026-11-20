@@ -144,7 +144,7 @@ test('yolo start sets up the sandbox exemptions before it asks gh anything', (t)
   // step that writes the exemptions. Every retry refused the same way; the session sent the person after the token.
   const s = setup();
   fs.mkdirSync(path.join(s.dir, '.claude'), { recursive: true });
-  fs.writeFileSync(path.join(s.dir, '.claude', 'settings.json'), JSON.stringify({ sandbox: { enabled: true, network: { allowedDomains: ['github.com', 'registry.npmjs.org'] } } }));
+  fs.writeFileSync(path.join(s.dir, '.claude', 'settings.json'), JSON.stringify({ sandbox: { enabled: true } }));
   const bad = tmpdir('sir-gh-bad-');
   fs.writeFileSync(path.join(bad, 'gh'), '#!/bin/sh\necho "X Failed to log in to github.com account x (keyring)" >&2\nexit 1\n', { mode: 0o755 });
   const readiness = require('../lib/readiness');
@@ -161,6 +161,8 @@ test('yolo start sets up the sandbox exemptions before it asks gh anything', (t)
   t.mock.method(readiness, 'insideSandbox', () => false);
   assert.match(withEnv(env, () => y.start(s.dir, INIT, { session: SESSION })).reason, /gh cannot reach GitHub/, 'outside the sandbox a real gh failure still refuses');
 });
+
+// ---------------------------------------------------------------- the gate
 
 test('the yolo marker lets only its session open the current build PR and merge, and only through sir', () => {
   const s = setup();

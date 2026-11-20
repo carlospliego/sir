@@ -14,8 +14,7 @@ const { sandboxNeeds } = require('../lib/stack');
 const localFile = (dir) => path.join(dir, '.claude', 'settings.local.json');
 const local = (dir) => JSON.parse(fs.readFileSync(localFile(dir), 'utf8'));
 const put = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof o === 'string' ? o : JSON.stringify(o)); };
-// A registry beyond the git host: a run whose sandbox reaches only GitHub is refused (test/sandbox-network.test.js).
-const sandboxOn = (dir) => put(path.join(dir, '.claude', 'settings.json'), { sandbox: { enabled: true, network: { allowedDomains: ['github.com', 'registry.npmjs.org'] } } });
+const sandboxOn = (dir) => put(path.join(dir, '.claude', 'settings.json'), { sandbox: { enabled: true } });
 const bash = (dir, command, extra = {}, who = {}) => policy.evaluate({ toolName: 'Bash', toolInput: { command, ...extra }, cwd: dir, sessionId: 's1', ...who });
 const OFF = { dangerouslyDisableSandbox: true };
 
@@ -29,8 +28,7 @@ test('sandboxLocal makes sir state writable by absolute path and nothing else in
   const r = readiness.sandboxLocal(dir, { write: true, platform: 'linux' });
   assert.equal(r.written, true, JSON.stringify(r));
   const real = fs.realpathSync(dir);
-  const inRepo = local(dir).sandbox.filesystem.allowWrite.filter((p) => p.startsWith(real));
-  assert.deepEqual(inRepo, [path.join(real, '.sir', 'runs'), path.join(real, 'work')]);
+  assert.deepEqual(local(dir).sandbox.filesystem.allowWrite, [path.join(real, '.sir', 'runs'), path.join(real, 'work')]);
   assert.equal(readiness.sandboxLocal(dir, { write: true, platform: 'linux' }).written, false, 'a second run changes nothing');
   assert.equal(git(dir, 'status', '--short', '--', '.claude/settings.local.json'), '', 'the machine-specific file never shows as a change');
 });
@@ -64,13 +62,11 @@ test('commands that run the project\'s code are never exempt from the sandbox', 
 
 test('uv gets what it needs only in a uv project, and the macOS service only on macOS', () => {
   const plain = initRepo();
-  assert.ok(!sandboxNeeds(plain, { platform: 'darwin' }).allowWrite.includes('~/.cache/uv'));
-  assert.deepEqual(sandboxNeeds(plain, { platform: 'darwin' }).allowMachLookup, []);
+  assert.deepEqual(sandboxNeeds(plain, { platform: 'darwin' }), { allowWrite: [], allowMachLookup: [] });
   const uv = initRepo({ 'uv.lock': 'version = 1\n' });
-  assert.ok(sandboxNeeds(uv, { platform: 'darwin' }).allowWrite.includes('~/.cache/uv'));
-  assert.deepEqual(sandboxNeeds(uv, { platform: 'darwin' }).allowMachLookup, ['com.apple.SystemConfiguration.configd']);
+  assert.deepEqual(sandboxNeeds(uv, { platform: 'darwin' }), { allowWrite: ['~/.cache/uv'], allowMachLookup: ['com.apple.SystemConfiguration.configd'] });
   assert.deepEqual(sandboxNeeds(uv, { platform: 'linux' }).allowMachLookup, []);
-  assert.ok(sandboxNeeds(plain, { platform: 'darwin', checks: { test: 'uv run pytest' } }).allowWrite.includes('~/.cache/uv'));
+  assert.equal(sandboxNeeds(plain, { platform: 'darwin', checks: { test: 'uv run pytest' } }).allowWrite.length, 1);
   readiness.sandboxLocal(uv, { write: true, platform: 'darwin' });
   assert.deepEqual(local(uv).sandbox.network.allowMachLookup, ['com.apple.SystemConfiguration.configd']);
 });

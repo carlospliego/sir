@@ -34,9 +34,4 @@ module.exports = ({ cmd, out, cwdOf }) => {
     if (!args[0] || typeof flags.reason !== 'string' || !flags.reason.trim()) return usage('yolo stop <initiative> --reason "<text>"');
     return done(yolo.stop(cwdOf(flags), args[0], { reason: flags.reason }));
   });
-
-  cmd('yolo abandon', 'Undo a run, from your own terminal (the gate refuses it from Claude): yolo abandon <initiative> [--reset] deletes its build branches, task worktrees and state, review runs and their ledger rows, and the run state; --reset also puts the default branch back where the run started, only when nothing merged', (args, flags) => {
-    if (!args[0]) return usage('yolo abandon <initiative> [--reset]');
-    return done(yolo.abandon(cwdOf(flags), args[0], { reset: !!flags.reset }));
-  });
 };
