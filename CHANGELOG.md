@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.17.0] — 2026-11-19
+
 ### Changed
 - **`/sir:yolo` runs to the end of the initiative.** A real run stopped five times before its scaffold had a line of code: one blocked host at a time, unwritable npm and Playwright caches, a browser download cut off at 90%, and a settings change left uncommitted. Each time the person fixed one thing and typed `/sir:yolo` again. What changed:
   - **The run's sandbox protects secrets, not a host list.** Probes of Claude Code 2.1.329's sandbox found that the GitHub-only allow list sir proposed let sandboxed code read `~/.ssh` and gh's `hosts.yml` and reach github.com, so it protected little and stopped everything else. The run settings in `.claude/settings.local.json` now deny reading credential stores, allow every host and localhost, and make npm's cache and Playwright's browser folder writable in every repo. The git-host refusal from 5.16.1 is gone: a run's sandbox can no longer be in that state.
