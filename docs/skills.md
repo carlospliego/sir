@@ -121,7 +121,7 @@ Independently verify a sir task's acceptance criteria.
 - **Allowed tools:** `Read`, `Glob`, `Grep`, `Write`, `Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)`, `Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)`, `Bash(git diff*)`, `Bash(git status*)`
 - **Agents:** `sir:ac-refuter`, `sir:ac-verifier`
 - **Hands off to:** `/sir:build`, `/sir:do`, `/sir:fix`, `/sir:plan`, `/sir:ship`, `/sir:task`
-- **sir commands:** `checks run`, `enumerate`, `models route`, `task commit`, `task list`, `task show`, `task validate`, `verify mutant`, `verify plan`, `verify record`
+- **sir commands:** `checks run`, `enumerate`, `models route`, `task amend`, `task commit`, `task list`, `task show`, `task validate`, `verify mutant`, `verify plan`, `verify record`
 - **Sections:** Steps · Guardrails
 
 ## /sir:yolo
