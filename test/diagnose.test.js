@@ -77,7 +77,9 @@ test('diagnose: an implementer spawned by a single-task /sir:do is flagged as de
   assert.ok(r.notes.some((n) => /delegated to sir:implementer \(1 run\(s\), \$1\.2\)/.test(n)), r.notes.join(' | '));
   assert.equal(cli(dir, ['diagnose', '--recent', '5']).json.tasks[1].delegated, true);
   assert.equal(cli(dir, ['diagnose', 'DEMO-002']).json.delegated, false);
-  fs.writeFileSync(path.join(dir, '.sir', 'config.yaml'), fs.readFileSync(path.join(dir, '.sir', 'config.yaml'), 'utf8') + '\nbuild:\n  parallel: 2\n');
+  // A batch: another task's implementer ran in the same session during DEMO-001's window.
+  const tf = path.join(dir, '.sir', 'runs', 'traces.jsonl');
+  fs.appendFileSync(tf, JSON.stringify({ ts: new Date(Date.UTC(2026, 10, 9, 10, 20, 30)).toISOString(), session: 's1', event: 'subagent_stop', agent_type: 'sir:implementer', agent_id: 'a9', task_id: 'DEMO-003', stage: 'implementing', tokens: { input: 1, output: 1, cache_read: 1, cache_creation: 1, usd: 1, unpriced_tokens: 0, total: 1000 } }) + '\n');
   const p = cli(dir, ['diagnose', 'DEMO-001']).json;
   assert.equal(p.delegated, false, 'a parallel build fans work out to implementers by design');
   assert.ok(!p.notes.some((n) => /delegated/.test(n)));

@@ -79,9 +79,9 @@ function taskCommit(dir, id, files, { from = 'build/par' } = {}) {
 
 // ------------------------------------------------------------------ config
 
-test('config: build.parallel defaults to 1 and accepts 1 to 4', () => {
+test('config: build.parallel defaults to 3 (sir still runs together only tasks it found independent) and accepts 1 to 4', () => {
   const dir = initRepo({});
-  assert.equal(cli(dir, ['config', 'get', 'build.parallel']).json.value, 1);
+  assert.equal(cli(dir, ['config', 'get', 'build.parallel']).json.value, 3);
   const cfg = path.join(dir, '.sir/config.yaml');
   const base = fs.readFileSync(cfg, 'utf8');
   for (const ok of [1, 4]) { fs.writeFileSync(cfg, `${base}build:\n  parallel: ${ok}\n`); assert.equal(cli(dir, ['config', 'validate']).code, 0, String(ok)); }
@@ -91,7 +91,7 @@ test('config: build.parallel defaults to 1 and accepts 1 to 4', () => {
 // ------------------------------------------------------------------ batch selection
 
 test('batch: build.parallel 1 gives exactly today\'s order, one task at a time', () => {
-  const dir = setup();
+  const dir = setup({ parallel: 1 });
   const s = status(dir);
   assert.equal(s.next, 'do');
   assert.equal(s.parallel, 1);

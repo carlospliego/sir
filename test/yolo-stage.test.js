@@ -240,6 +240,7 @@ process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cos
   assert.equal(seen.marker, id, 'the stage session held the marker while it ran');
   assert.equal(marker(s.dir).session_id, CONDUCTOR, 'and the conductor holds it after');
   assert.deepEqual(r.json.permission_denials, ['Write']);
+  assert.deepEqual(r.json.denied_calls, ['Write /elsewhere'], 'what was denied, not only the tool');
   const log = fs.readFileSync(path.join(s.dir, '.sir/runs/yolo', INIT, 'stages.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(log.length, 1);
   assert.equal(log[0].session, id);

@@ -66,7 +66,7 @@ Once per repo, for a [New Project](#new-project).
     build:
       fix_min: medium     # lowest review severity a build fixes; lower ones become follow-up tasks
       version: keep       # or a version bump when it ships
-      parallel: 1         # up to 4: independent tasks (no shared files) run at once, one implementer agent each
+      parallel: 3         # 1 to 4 (default 3): independent tasks (no shared files) run at once, one implementer agent each
       budget: { max_tool_calls: null, max_tokens: null, max_usd: null }   # max_usd: e.g. 20; subagents included
    ```
 
