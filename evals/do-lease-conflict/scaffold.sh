@@ -27,6 +27,8 @@ cat > '.gitignore' <<'SIR_EOF'
 .sir/runs/
 # task worktrees created by /sir:do
 .claude/worktrees/
+# feature checkouts a /sir:yolo run builds in
+.claude/builds/
 SIR_EOF
 mkdir -p "$(dirname '.sir/config.yaml')"
 cat > '.sir/config.yaml' <<'SIR_EOF'

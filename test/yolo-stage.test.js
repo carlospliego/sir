@@ -13,7 +13,14 @@ const { stage } = require('../lib/yolo-stage');
 const INIT = 'game';
 const CONDUCTOR = 'conductor-1';
 const ok = (over = {}) => ({ exit: 0, error: null, usd: 1, permission_denials: [], denied: [], session: null, seconds: 1, ...over });
-const S = (extra = {}) => ({ ok: true, next: 'build', detail: 'resume scaffold at do (T-1)', slug: 'scaffold', brief: 'work/briefs/scaffold.md', started: true, ...extra });
+// A status as sir yolo status gives it (5.26.0): the actions the conductor may take now, builds with their feature.
+const S = (extra = {}) => {
+  const b = { slug: 'scaffold', brief: 'work/briefs/scaffold.md', started: true, detail: 'resume scaffold at do (T-1)', ...extra };
+  const next = extra.next || 'build';
+  const actions = next === 'build' ? [{ kind: 'build', slug: b.slug, brief: b.brief, started: b.started, detail: b.detail, ...(b.recover ? { recover: b.recover } : {}) }]
+    : next === 'merge' ? [{ kind: 'merge', slug: b.slug, detail: b.detail }] : [];
+  return { ok: true, next, detail: b.detail, slug: b.slug, actions, in_flight: [] };
+};
 
 function fake({ status = S(), spawn = ok(), traced = true, handTo = null } = {}) {
   const calls = [];
@@ -31,6 +38,7 @@ function fake({ status = S(), spawn = ok(), traced = true, handTo = null } = {})
     retry: (cwd, init, slug, kind) => { calls.push([kind === 'stage_ok' ? 'stage_ok' : 'retry', kind]); counts[kind] = (counts[kind] || 0) + 1; return counts[kind]; },
     park: (cwd, init, slug, reason) => { calls.push(['park', reason]); return { ok: true, blocked: ['board'] }; },
     resume: () => calls.push(['resume']),
+    checkout: () => '/x',
   };
   const counts = {};
   return { deps, calls, counts };
@@ -108,7 +116,7 @@ test('yolo stage recovers a stopped build once per stop in a fresh session, then
   const a = stage('/x', INIT, { session: CONDUCTOR, deps: first.deps });
   assert.equal(a.ok, true, a.reason);
   assert.equal(a.retried, 'SCAF-001: AC3 UNCLEAR');
-  assert.deepEqual(first.calls.map((c) => c[0]), ['retry', 'resume', 'handTo', 'spawn', 'handBack', 'stage_ok']);
+  assert.deepEqual(first.calls.map((c) => c[0]), ['handTo', 'retry', 'resume', 'spawn', 'handBack', 'stage_ok'], 'the feature is held before it is resumed');
 
   const second = fake({ status: stopped({ retries: 1, total: 1 }) });
   const b = stage('/x', INIT, { session: CONDUCTOR, deps: second.deps });
@@ -116,7 +124,7 @@ test('yolo stage recovers a stopped build once per stop in a fresh session, then
   assert.equal(b.parked, 'scaffold');
   assert.deepEqual(b.blocked, ['board']);
   assert.match(b.reason, /stopped again after a retry: SCAF-001: AC3 UNCLEAR/);
-  assert.deepEqual(second.calls.map((c) => c[0]), ['park'], 'no session is spent on it');
+  assert.deepEqual(second.calls.map((c) => c[0]), ['handTo', 'park', 'handBack'], 'no session is spent on it, and it is handed back');
 
   const many = fake({ status: stopped({ retries: 0, total: 3 }) });
   assert.match(stage('/x', INIT, { session: CONDUCTOR, deps: many.deps }).reason, /stopped 4 times/);
@@ -135,6 +143,11 @@ test('yolo stage refuses without a conductor, when no build stage is next, and w
   const notOwner = fake({ handTo: { ok: false, reason: 'this session does not own the /sir:yolo game run' } });
   assert.match(stage('/x', INIT, { session: 'other', deps: notOwner.deps }).reason, /does not own/);
   assert.deepEqual(notOwner.calls.map((c) => c[0]), ['handTo']);
+  const noCheckout = fake();
+  noCheckout.deps.checkout = () => { throw new Error('git worktree add: busy'); };
+  const nc = stage('/x', INIT, { session: CONDUCTOR, deps: noCheckout.deps });
+  assert.match(nc.reason, /checkout could not be made: git worktree add: busy/);
+  assert.deepEqual(noCheckout.calls.map((c) => c[0]), ['handTo', 'park', 'handBack']);
 });
 
 // ---------------------------------------------------------------- the real run state, the gate and the hooks
@@ -169,14 +182,16 @@ const marker = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/yol
 const runState = (dir) => JSON.parse(fs.readFileSync(path.join(dir, '.sir/runs/yolo', INIT, 'state.json'), 'utf8'));
 const stopHook = (dir, session) => fire(dir, 'Stop', session, { stop_hook_active: false }).json;
 
-test('while a stage is out the stage session holds the run: the marker, the guard, the done-gate; then it goes back', () => {
+test('while a stage is out the stage session holds its feature: the marker, the guard, the done-gate; then it goes back', () => {
   const s = started();
   const yolo = require('../lib/yolo');
   assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: 'someone-else' }).ok, false, 'only the session that owns the run hands it over');
   assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: CONDUCTOR }).ok, true);
-  assert.equal(marker(s.dir).session_id, 'stage-1');
-  assert.equal(marker(s.dir).branch, 'build/scaffold');
+  assert.equal(marker(s.dir).session_id, CONDUCTOR, 'the conductor keeps the run (5.26.0)');
+  assert.deepEqual(marker(s.dir).stages, { 'stage-1': { slug: 'scaffold', branch: 'build/scaffold' } }, 'the stage session holds its feature');
   assert.equal(yolo.handTo(s.dir, INIT, 'stage-2', { conductor: 'stage-1' }).ok, false, 'a stage session cannot start a stage of its own');
+  assert.match(yolo.handTo(s.dir, INIT, 'stage-2', { conductor: CONDUCTOR, slug: 'scaffold' }).reason, /already running/, 'one stage per feature');
+  assert.match(yolo.handTo(s.dir, INIT, 'stage-2', { conductor: CONDUCTOR, slug: 'board' }).reason, /not ready/, 'board waits for the scaffold');
   assert.equal(cli(s.dir, ['yolo', 'merge', INIT, '--session', CONDUCTOR], undefined, s.env).json.ok, false, 'the conductor holds nothing while the stage is out');
   assert.equal(stopHook(s.dir, 'stage-1'), null, 'a stage session ends after its stage');
   assert.equal(stopHook(s.dir, CONDUCTOR), null, 'the conductor may end its turn while it waits for the stage');
@@ -184,8 +199,21 @@ test('while a stage is out the stage session holds the run: the marker, the guar
   assert.equal(yolo.handBack(s.dir, INIT, 'stage-9').ok, false, 'only the session holding the run hands it back');
   assert.equal(yolo.handBack(s.dir, INIT, 'stage-1').ok, true);
   assert.equal(marker(s.dir).session_id, CONDUCTOR);
+  assert.deepEqual(marker(s.dir).stages, {});
   assert.equal(runState(s.dir).session, CONDUCTOR);
   assert.equal(stopHook(s.dir, CONDUCTOR).decision, 'block', 'back with the conductor, the run holds it again');
+});
+
+test('a feature parked while its stage holds it, the last one left, ends the run when the stage hands it back', () => {
+  const s = started();
+  const yolo = require('../lib/yolo');
+  assert.equal(yolo.handTo(s.dir, INIT, 'stage-1', { conductor: CONDUCTOR }).ok, true);
+  const p = yolo.park(s.dir, INIT, 'scaffold', { reason: 'x', internal: true });
+  assert.deepEqual(p.blocked, ['board']);
+  assert.equal(p.done, false, 'its stage is still out');
+  assert.equal(yolo.handBack(s.dir, INIT, 'stage-1').ok, true);
+  assert.ok(runState(s.dir).done, 'nothing left: the run is done');
+  assert.equal(fs.existsSync(path.join(s.dir, '.sir/runs/yolo-marker.json')), false, 'and its marker cleared');
 });
 
 test('a secret-guard denial in a stage session blocks the action, does not stop the run, and is reported', () => {
@@ -210,7 +238,7 @@ test('a typed /sir:yolo after a stage that never handed back takes the run back'
   const r = cli(s.dir, ['yolo', 'start', INIT, '--session', CONDUCTOR], undefined, s.env);
   assert.equal(r.code, 0, r.stdout);
   assert.ok(r.json.steps.some((x) => /stage-1/.test(x)), JSON.stringify(r.json.steps));
-  assert.equal(runState(s.dir).stage_active, null);
+  assert.deepEqual(runState(s.dir).stages, {});
   assert.equal(marker(s.dir).session_id, CONDUCTOR);
 });
 
@@ -224,8 +252,8 @@ test('sir yolo stage CLI: the stub stage session is traced and logged, and the r
 const fs = require('fs');
 const a = process.argv.slice(2);
 const id = a[a.indexOf('--session-id') + 1];
-const m = JSON.parse(fs.readFileSync('.sir/runs/yolo-marker.json', 'utf8'));
-fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ args: a, marker: m.session_id }));
+const m = JSON.parse(fs.readFileSync(${JSON.stringify(path.join(s.dir, '.sir/runs/yolo-marker.json'))}, 'utf8'));
+fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ args: a, marker: m.stages[id] || null, cwd: fs.realpathSync(process.cwd()) }));
 require('child_process').spawnSync(process.execPath, [${JSON.stringify(path.join(ROOT, 'hooks', 'bin', 'sir-hook.js'))}, 'session-start'], { input: JSON.stringify({ hook_event_name: 'SessionStart', source: 'startup', session_id: id, cwd: process.cwd() }) });
 process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cost_usd: 0.3, permission_denials: [{ tool_name: 'Write', tool_use_id: 't1', tool_input: { file_path: '/elsewhere' } }], session_id: id }) + '\\n');
 `);
@@ -237,8 +265,10 @@ process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cos
   assert.deepEqual(seen.args.slice(0, 2), ['-p', '/sir:build work/briefs/scaffold.md --once']);
   const id = seen.args[seen.args.indexOf('--session-id') + 1];
   assert.match(id, /^[0-9a-f-]{36}$/, 'claude takes a UUID');
-  assert.equal(seen.marker, id, 'the stage session held the marker while it ran');
-  assert.equal(marker(s.dir).session_id, CONDUCTOR, 'and the conductor holds it after');
+  assert.deepEqual(seen.marker, { slug: 'scaffold', branch: 'build/scaffold' }, 'the stage session held its feature while it ran');
+  assert.equal(seen.cwd, fs.realpathSync(path.join(s.dir, '.claude', 'builds', 'scaffold')), 'in the feature\'s own checkout');
+  assert.equal(marker(s.dir).session_id, CONDUCTOR);
+  assert.deepEqual(marker(s.dir).stages, {}, 'and the conductor holds it all after');
   assert.deepEqual(r.json.permission_denials, ['Write']);
   assert.deepEqual(r.json.denied_calls, ['Write /elsewhere'], 'what was denied, not only the tool');
   const log = fs.readFileSync(path.join(s.dir, '.sir/runs/yolo', INIT, 'stages.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
@@ -258,7 +288,7 @@ process.stdout.write(JSON.stringify({ type: 'result', is_error: false, total_cos
 
 test('/sir:yolo conducts and never builds in its own session', () => {
   const s = fs.readFileSync(path.join(__dirname, '..', 'skills', 'yolo', 'SKILL.md'), 'utf8');
-  assert.match(s, /sir yolo stage <initiative> --session \$\{CLAUDE_SESSION_ID\}/);
+  assert.match(s, /sir yolo stage <initiative> --feature <slug> --session \$\{CLAUDE_SESSION_ID\}/);
   assert.match(s, /run_in_background: true/);
   assert.match(s, /Never build in this session/);
   assert.doesNotMatch(s, /follow its Steps 0 to 2/, 'the conductor no longer runs /sir:build itself');

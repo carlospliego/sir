@@ -20,15 +20,11 @@ module.exports = ({ cmd, out, cwdOf }) => {
 
   cmd('yolo merge', 'Merge the current feature\'s green PR and fast-forward the default branch: yolo merge <initiative> --session <id> (re-checks the PR is open, from build/<slug> into the default branch, its head the local branch, and green; merges with yolo.merge_method and the head pinned; never --admin; a PR that cannot merge as built parks the feature; checks still running refuse with pending; only GitHub refusing the merge, or a main checkout sir cannot put on the default branch, stops the run)', (args, flags) => {
     if (!args[0]) return usage('yolo merge <initiative> --session <id>');
-    return done(yolo.merge(cwdOf(flags), args[0], { session: sess(flags) }));
+    return done(yolo.merge(cwdOf(flags), args[0], { session: sess(flags), feature: typeof flags.feature === 'string' ? flags.feature : null, wait: !!flags.wait }));
   });
 
-  cmd('yolo init', 'After the scaffold merges: yolo init <initiative> --session <id> [--message-file F] (starts the next feature\'s build, re-runs init with what it detects, applies the recommended model routing and settings baseline, verifies, and commits those files on the build branch)', (args, flags) => {
-    if (!args[0]) return usage('yolo init <initiative> --session <id> [--message-file F]');
-    let message = null;
-    if (typeof flags['message-file'] === 'string') message = fs.readFileSync(flags['message-file'], 'utf8').trim();
-    return done(yolo.initAfterScaffold(cwdOf(flags), args[0], { session: sess(flags), message }));
-  });
+  // Kept for a conductor of a run begun before 5.26.0: init now re-runs in each feature checkout at build start.
+  cmd('yolo init', 'No longer a step (5.26.0): yolo init <initiative> says that init re-runs in each feature\'s checkout when its build starts, and changes nothing', () => done(yolo.initAfterScaffold()));
 
   cmd('yolo stop', 'Stop an unattended run: yolo stop <initiative> --reason "<text>" (clears the yolo marker; /sir:yolo <initiative> resumes)', (args, flags) => {
     if (!args[0] || typeof flags.reason !== 'string' || !flags.reason.trim()) return usage('yolo stop <initiative> --reason "<text>"');
@@ -42,7 +38,7 @@ module.exports = ({ cmd, out, cwdOf }) => {
 
   cmd('yolo stage', 'One build stage of the run in a fresh headless session: yolo stage <initiative> --session <conductor> (only the session that owns the run, when status says build; hands the run to a new session, runs claude -p "/sir:build <brief|slug> --once" in auto mode with nobody answering prompts, hands it back; a stopped build is resumed once per stop, then parked; a failed session is tried once more, then parked; only a session sir\'s hooks did not trace stops the run; logs to .sir/runs/yolo/<initiative>/stages.jsonl) → {ok, slug, stage, session, exit, usd, seconds, permission_denials, gate, deps, retried, failed, parked, blocked, reason, stopped}', (args, flags) => {
     if (!args[0]) return usage('yolo stage <initiative> --session <id>');
-    return done(require('../../lib/yolo-stage').stage(cwdOf(flags), args[0], { session: sess(flags) }));
+    return done(require('../../lib/yolo-stage').stage(cwdOf(flags), args[0], { session: sess(flags), feature: typeof flags.feature === 'string' ? flags.feature : null }));
   });
 
   cmd('yolo abandon', 'Undo a run, from your own terminal (the gate refuses it from Claude): yolo abandon <initiative> [--reset] deletes its build branches, task worktrees and state, review runs and their ledger rows, and the run state; --reset also puts the default branch back where the run started, only when nothing merged', (args, flags) => {
