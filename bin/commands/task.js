@@ -11,6 +11,9 @@ const guard = require('../../lib/test-guard');
 module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
   const ctxOf = (flags) => work.context(cwdOf(flags));
   const lockDir = (ctx) => path.join(ctx.runs, 'locks', 'todo.lock');
+  // Pending `task amend` proposals (outside /sir:yolo), which the owner applies with `task repin <ID> --accept`.
+  const proposalPath = (ctx, id) => path.join(ctx.runs, 'tasks', id, 'amend-proposal.json');
+  const readProposals = (ctx, id) => { try { const p = JSON.parse(fs.readFileSync(proposalPath(ctx, id), 'utf8')).proposals; return Array.isArray(p) ? p : []; } catch { return []; } };
 
   cmd('task next-id', 'Show the next free task id (does not reserve it)', (args, flags) => {
     const ctx = ctxOf(flags);
@@ -237,7 +240,7 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     const ctx = ctxOf(flags);
     const patch = readInput(flags);
     if (!patch) { out(work.getRunState(ctx, args[0])); return 0; }
-    for (const k of ['ac_pin', 'allowed_tests', 'ac_amendments']) if (Object.prototype.hasOwnProperty.call(patch, k)) throw new Error(`task state does not take ${k}: it is set by task state step "implementing", task allow-test, task amend (under /sir:yolo) and (the owner) task repin`);
+    for (const k of ['ac_pin', 'allowed_tests', 'ac_amendments']) if (Object.prototype.hasOwnProperty.call(patch, k)) throw new Error(`task state does not take ${k}: it is set by task state step "implementing", task allow-test, task amend (under /sir:yolo) and (the owner) task repin. To correct a pinned criterion outside /sir:yolo, propose it: task amend ${args[0]} --session \${CLAUDE_SESSION_ID} --propose --json <file> {index, text, reason}, then give the owner the command it prints`);
     const prev = work.getRunState(ctx, args[0]) || {};
     if (patch.step === 'implementing' && !prev.ac_pin) {
       const t = work.load(ctx, args[0]);
@@ -273,31 +276,54 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     return 0;
   });
 
-  cmd('task amend', 'Under /sir:yolo only: correct one pinned acceptance criterion the session found wrong, instead of stopping for the owner: task amend <ID> --session <id> --json <file> {index, text, reason} (rewrites the criterion in the contract and the pin, records the amendment in run state and as a build assumption the PR lists; refused for a criterion a verifier or refuter judged, an allow-test criterion, or past 2 per task)', (args, flags) => {
+  // Outside /sir:yolo (5.25.0) amend proposes: the same checks, then a pending entry in amend-proposal.json that
+  // changes neither the contract nor the pin; the owner applies it with one command typed in Claude Code
+  // (`! node <sir.js> task repin <ID> --accept`). --propose proposes even when a /sir:yolo run is active for the
+  // session named, so the gate can let a main thread propose without letting it apply.
+  cmd('task amend', 'Correct one pinned acceptance criterion the session found wrong: task amend <ID> --session <id> [--propose] --json <file> {index, text, reason}. Under /sir:yolo (no --propose) it rewrites the criterion in the contract and the pin, records the amendment in run state and as a build assumption the PR lists. Otherwise, or with --propose, it only proposes: it writes .sir/runs/tasks/<ID>/amend-proposal.json and prints the one command the owner types to accept (task repin <ID> --accept). Refused for a criterion a verifier or refuter judged, an allow-test criterion, or past 2 per task (amended or proposed)', (args, flags) => {
     const ctx = ctxOf(flags);
     const id = args[0];
     const inp = readInput(flags) || {};
-    if (!id || !flags.session) throw new Error('usage: task amend <ID> --session <id> --json <file> {index, text, reason}');
+    if (!id || !flags.session) throw new Error('usage: task amend <ID> --session <id> [--propose] --json <file> {index, text, reason}');
     const reason = String(inp.reason || '').replace(/\s+/g, ' ').trim();
     if (!reason) throw new Error('reason is required: say what the criterion gets wrong, citing the spec, plan or code');
-    const run = require('../../lib/yolo').activeFor(ctx.root, String(flags.session));
-    if (!run || !run.slug) throw new Error(`no /sir:yolo run is active for this session: outside /sir:yolo a criterion is the owner's; stop and ask them to edit the contract and run sir task repin ${id}`);
+    const run = flags.propose ? null : require('../../lib/yolo').activeFor(ctx.root, String(flags.session));
+    const applying = !!(run && run.slug);
     const t = work.load(ctx, id);
     if (!t.parsed) throw new Error(`no contract for ${id}`);
+    const rel = path.relative(ctx.root, t.file);
     const st = work.getRunState(ctx, id) || {};
     const index = Number(inp.index);
+    const pending = applying ? [] : readProposals(ctx, id).filter((p) => p.index !== index);
     const judged = new Set(require('../../lib/verdicts').read(ctx.runs, id).map((r) => r.ac_index));
     for (const r of require('../../lib/verify').readAcs(ctx, id).runs || []) for (const x of r.results || []) judged.add(x.index);
-    const issue = guard.amendIssue({ id, index, text: inp.text, state: st, judged: [...judged] });
+    // A pending proposal counts toward the cap like an amendment: the owner accepting them all must stay within it.
+    const capState = { ...st, ac_amendments: [...(st.ac_amendments || []), ...pending] };
+    const issue = guard.amendIssue({ id, index, text: inp.text, state: capState, judged: [...judged], file: rel });
     if (issue) throw new Error(issue);
     const text = String(inp.text).replace(/\s+/g, ' ').trim();
     const crit = task.criterionIssue(text);
     if (crit && crit.level === 'error') throw new Error(`the new AC${index} is ${crit.message}`);
     const from = st.ac_pin.texts[index - 1];
     const cur = t.parsed.acceptance_criteria[index - 1];
-    if (!cur || cur.text !== from) throw new Error(`AC${index} in the contract no longer matches the pin; restore it before amending`);
-    fs.writeFileSync(t.file, task.replaceAc(fs.readFileSync(t.file, 'utf8'), index, text));
+    if (!cur || cur.text !== from) throw new Error(`AC${index} in ${rel} no longer matches the pin: it reads "${cur ? cur.text : '(missing)'}", pinned "${from}". Restore it in ${rel} to the pinned text, then amend. If the owner changed it on purpose, they re-pin by typing \`${guard.repinCommand(id, { cwd: ctx.root })}\` in Claude Code`);
     const at = new Date().toISOString();
+    if (!applying) {
+      const proposals = [...pending, { index, from, to: text, reason, at, session: String(flags.session) }];
+      const file = proposalPath(ctx, id);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ id, proposals }, null, 2) + '\n');
+      const ownerCommand = guard.repinCommand(id, { accept: true, cwd: ctx.root });
+      const changes = proposals.map((p) => `AC${p.index}: "${p.from}" -> "${p.to}" (${p.reason})`);
+      out({
+        ok: true, proposed: true, id, index, from, to: text, proposal: path.relative(ctx.root, file), proposals: proposals.length,
+        owner_command: ownerCommand, changes,
+        tell_owner: `${id}'s acceptance criteria need the owner's OK to change (they are pinned). To accept, type this in Claude Code (the ! prefix runs it outside my tool calls): ${ownerCommand}\nIt will change ${rel}:\n${changes.map((c) => `- ${c}`).join('\n')}\nTo decline, do nothing; to change something else, edit ${rel} and type ${guard.repinCommand(id, { cwd: ctx.root })}.`,
+        hint: 'tell the owner tell_owner word for word, checkpoint awaiting-user and wait; never run task repin yourself (the gate denies it)',
+      });
+      return 0;
+    }
+    fs.writeFileSync(t.file, task.replaceAc(fs.readFileSync(t.file, 'utf8'), index, text));
     const texts = st.ac_pin.texts.map((x, i) => (i === index - 1 ? text : x));
     const amendments = [...(st.ac_amendments || []), { index, from, to: text, reason, at, initiative: run.initiative }];
     work.setRunState(ctx, id, { ac_pin: { ...st.ac_pin, texts }, ac_amendments: amendments });
@@ -306,18 +332,49 @@ module.exports = ({ cmd, readInput, out, cwdOf, today }) => {
     return 0;
   });
 
-  cmd('task repin',"Owner only (the gate denies it to every Claude session): re-pin a task's acceptance criteria to the contract as it is now, after the owner changed them on purpose: task repin <ID> (each allow-test allowance takes the criterion that names its test as it reads now; refused when no criterion, or more than one, names an allowed test)", (args, flags) => {
+  cmd('task repin',"Owner only (the gate denies it to every Claude session; type it in Claude Code with the ! prefix): re-pin a task's acceptance criteria to the contract as it is now, after the owner changed them on purpose: task repin <ID> (each allow-test allowance takes the criterion that names its test as it reads now; refused when no criterion, or more than one, names an allowed test). task repin <ID> --accept instead applies the pending amend proposals (amend-proposal.json): it rewrites each proposed criterion in the contract and the pin, records it in ac_amendments and deletes the proposal; a proposal whose criterion no longer reads what it proposed to change is refused and named", (args, flags) => {
     const ctx = ctxOf(flags);
-    const t = work.load(ctx, args[0]);
-    if (!t.parsed) throw new Error(`no contract for ${args[0]}`);
+    const id = args[0];
+    const t = work.load(ctx, id);
+    if (!t.parsed) throw new Error(`no contract for ${id}`);
+    const st = work.getRunState(ctx, id) || {};
+    if (flags.accept) {
+      const rel = path.relative(ctx.root, t.file);
+      const proposals = readProposals(ctx, id);
+      if (!proposals.length) throw new Error(`no amendment proposal for ${id} (${path.relative(ctx.root, proposalPath(ctx, id))}): nothing to accept. To change a criterion yourself, edit ${rel} and run task repin ${id} without --accept`);
+      if (!st.ac_pin || !Array.isArray(st.ac_pin.texts)) throw new Error(`${id}'s criteria are not pinned, so there is nothing to amend: edit ${rel} directly`);
+      let body = fs.readFileSync(t.file, 'utf8');
+      const texts = [...st.ac_pin.texts];
+      const applied = [];
+      const refused = [];
+      const at = new Date().toISOString();
+      for (const p of proposals) {
+        const now = task.parse(body).acceptance_criteria[p.index - 1];
+        const pinned = texts[p.index - 1];
+        if (!now || now.text !== p.from || pinned !== p.from) {
+          const reads = now ? now.text : '(no such criterion)';
+          refused.push({ index: p.index, from: p.from, to: p.to, why: `AC${p.index} in ${rel} now reads "${reads}", not "${p.from}" as the proposal expected${pinned !== p.from ? ` (pinned "${pinned}")` : ''}: the proposal is stale and was dropped. If the criterion is still wrong, the session proposes again with sir task amend ${id} --session <id> --propose --json <file>` });
+          continue;
+        }
+        body = task.replaceAc(body, p.index, p.to);
+        texts[p.index - 1] = p.to;
+        applied.push({ index: p.index, from: p.from, to: p.to, reason: p.reason, at: p.at, proposed_by: p.session, accepted_at: at, accepted_by: 'owner' });
+      }
+      if (applied.length) {
+        fs.writeFileSync(t.file, body);
+        work.setRunState(ctx, id, { ac_pin: { ...st.ac_pin, texts, at }, ac_amendments: [...(st.ac_amendments || []), ...applied] });
+      }
+      fs.rmSync(proposalPath(ctx, id), { force: true });
+      out({ ok: !refused.length, id, applied, refused, ac_pin: work.getRunState(ctx, id).ac_pin });
+      return refused.length ? 1 : 0;
+    }
     const pin = guard.pinOf(t.parsed);
     // Each allowed test change keeps a criterion the verifier and refuter judge: the one that names the test now
     // (the owner may have reworded it). Without one the repin is refused, never a test change left unjudged.
-    const st = work.getRunState(ctx, args[0]) || {};
     const r = guard.repinAllowed(st.allowed_tests || [], pin.texts);
     if (r.error) throw new Error(r.error);
-    work.setRunState(ctx, args[0], { ac_pin: pin, ...(r.changed ? { allowed_tests: r.allowed } : {}) });
-    out({ ok: true, id: args[0], ac_pin: pin, ...(r.changed ? { allowed_tests: r.allowed } : {}) });
+    work.setRunState(ctx, id, { ac_pin: pin, ...(r.changed ? { allowed_tests: r.allowed } : {}) });
+    out({ ok: true, id, ac_pin: pin, ...(r.changed ? { allowed_tests: r.allowed } : {}) });
     return 0;
   });
 };
