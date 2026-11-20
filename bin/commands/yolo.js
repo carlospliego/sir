@@ -35,6 +35,14 @@ module.exports = ({ cmd, out, cwdOf }) => {
     return done(yolo.stop(cwdOf(flags), args[0], { reason: flags.reason }));
   });
 
+  cmd('yolo run', 'Run an initiative unattended from your own terminal (the gate refuses it from Claude), each build stage in a fresh headless session: yolo run <initiative> [--max-steps N] (starts or resumes the run as yolo start does; runs claude -p "/sir:build <brief|slug> --once" per stage in auto mode with nobody answering prompts, handing the run to that session first; merges and re-runs init itself; stops on a stopped run, a failed session, a session sir\'s hooks did not trace, no progress, or N steps; logs each step to .sir/runs/yolo/<initiative>/run.jsonl) → {ok, next, detail, merged, total, reason, steps[{next, detail, slug, exit, usd, permission_denials, gate, seconds}], usd}', (args, flags) => {
+    if (!args[0]) return usage('yolo run <initiative> [--max-steps N]');
+    const runner = require('../../lib/yolo-run');
+    const max = flags['max-steps'] !== undefined ? Number(flags['max-steps']) : runner.MAX_STEPS;
+    if (!Number.isInteger(max) || max < 1) return usage('--max-steps takes a positive integer');
+    return done(runner.run(cwdOf(flags), args[0], { maxSteps: max }));
+  });
+
   cmd('yolo abandon', 'Undo a run, from your own terminal (the gate refuses it from Claude): yolo abandon <initiative> [--reset] deletes its build branches, task worktrees and state, review runs and their ledger rows, and the run state; --reset also puts the default branch back where the run started, only when nothing merged', (args, flags) => {
     if (!args[0]) return usage('yolo abandon <initiative> [--reset]');
     return done(yolo.abandon(cwdOf(flags), args[0], { reset: !!flags.reset }));

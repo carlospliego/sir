@@ -24,7 +24,7 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
   - the main checkout is on a branch that is neither the default branch nor one of this initiative's build branches.
 
   On a refusal (`ok: false`), report its `reason` and stop.
-- Report `steps` and `warnings` once, then the queue as one line (`<slug> · <slug> · …`). A resumed run's `steps` say which stop it cleared.
+- Report `steps` and `warnings` once, then the queue as one line (`<slug> · <slug> · …`). A resumed run's `steps` say which stop it cleared. Add one line: `node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" yolo run <initiative>` in a terminal runs the same run with each build stage in a fresh session, which costs less on a long initiative because no stage re-reads the context of the ones before it.
 
 ## Step 1 — The loop
 Run `sir yolo status <initiative>`, act on `next`, then run status again. Repeat until `next` is `done` or `stopped`.
@@ -44,7 +44,7 @@ The run stops for the reasons below; resolving one is a person's call.
 - A policy deny it cannot route around: `sir yolo stop <initiative> --reason "<the deny>"`. Never retry a denied call in another form.
 - The secret guard: a denial during the run of [credential-read], [credential-print], [secret-env] or [network-upload] stops it at once; `sir yolo status` reports `stopped` naming the command. Report it; never look for the secret another way.
 
-Typing `/sir:yolo <initiative>` again clears the stop, resumes a stopped build, and goes on from where it stopped. To throw a run away instead, the person runs `sir yolo abandon <initiative> [--reset]` in their own terminal.
+Typing `/sir:yolo <initiative>` again (or running `sir yolo run <initiative>` in a terminal) clears the stop, resumes a stopped build, and goes on from where it stopped. To throw a run away instead, the person runs `sir yolo abandon <initiative> [--reset]` in their own terminal.
 
 ## Step 2 — Report
 From the last `sir yolo status`:

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.20.0] — 2026-11-19
+
+### Added
+- **`sir yolo run <initiative>` runs a whole initiative with every build stage in a fresh headless session.** `/sir:yolo` conducts every feature, stage and task in the session that typed it, so a long initiative re-reads its whole history on every turn; a real run reached about 121k tokens mid-initiative, and sir's only advice was a `/clear` that would have stopped the run. From a person's terminal, `sir yolo run` starts or resumes the run as `sir yolo start` does, then acts on `sir yolo status`: a build stage runs as `claude -p "/sir:build <brief|slug> --once"` (auto mode, nobody answering prompts, as `sir loop` runs one), and a merge or the post-scaffold init runs in the runner itself through the same `sir yolo merge` and `sir yolo init` code. Before each stage the runner picks the session's id (`--session-id`) and hands it the run, so the marker binds the gate's yolo exemptions and secret guard to that session exactly as to a typed one; a guard denial in any stage session stops the run. It stops on a stopped run, a failed session, a stage session sir's hooks did not trace, no progress, or 500 steps, never retries, and logs each step to `.sir/runs/yolo/<initiative>/run.jsonl`; running it again resumes. The gate refuses `sir yolo run` from Claude [owner-only], since it starts a run that merges PRs with no typed command to check. The done-gate lets a stage session end after its stage. Every stage runs the same skills with the same verifier, refuter, repair cap and gate. Under `/sir:yolo`, `/sir:do` no longer suggests `/clear` on a long session; it names `sir yolo run`. `test/yolo-run.test.js`.
+
 ## [5.19.1] — 2026-11-19
 
 ### Fixed
