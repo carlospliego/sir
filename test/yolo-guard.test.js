@@ -189,3 +189,17 @@ test('neither /sir:init nor sir yolo init turns the OS sandbox on by default', (
   const yolo = fs.readFileSync(path.join(__dirname, '..', 'lib/yolo.js'), 'utf8');
   assert.match(yolo, /suggestSettings\(root, \{ write: true, sandbox: false \}\)/);
 });
+
+// A real run stopped on a guess: `"$TMPDIR/pwprobe/node_modules/.bin/playwright" install chromium` has a command word the
+// gate cannot read, the hidden-command check judged it as every command it could be, one guess (sftp) was an upload,
+// and the guard turned that guess into a run stop. Guesses are not attempts: the guard judges only what a command says.
+test('a guess at a hidden command word never trips the guard or stops the run', () => {
+  const s = started();
+  assert.notEqual(gate(s, '"$TMPDIR/pwprobe/node_modules/.bin/playwright" install chromium'), 'deny', 'warn mode logs a guessed upload, as outside a run');
+  const d = bash(s.dir, '$GHX auth token', SESSION);
+  if (d.decision === 'deny') assert.equal(d.rule, 'hidden-command', 'a denied guess is logged as hidden-command, not the rule it guessed');
+  gate(s, '$GHX auth token');
+  assert.notEqual(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.next, 'stopped');
+  assert.equal(gate(s, 'gh auth token'), 'deny', 'written literally it is still a guard stop');
+  assert.equal(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.next, 'stopped');
+});

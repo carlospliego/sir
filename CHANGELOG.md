@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.19.1] — 2026-11-19
+
+### Fixed
+- **The yolo secret guard stopped a run on a guess.** A real run ran Playwright by a path starting with `$TMPDIR`. The gate cannot read such a command word, so it judges every command it could be; one guess (`sftp`) was an upload, and the guard turned that guess into a deny and a run stop. Guesses are now judged by the policy mode as before 5.19.0, never by the guard, and a denied guess is logged as [hidden-command] rather than the rule it guessed, so it cannot stop a run. Written literally, the same secret or upload command still stops it.
+
 ## [5.19.0] — 2026-11-19
 
 ### Changed
