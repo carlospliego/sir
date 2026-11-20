@@ -65,7 +65,7 @@ Phase 1 of work/initiatives/greeter/roadmap.md: A skeleton with working checks
 
 ## Scope
 The part of phase 1 that `scaffold` delivers. Phase exit criteria: `npm test` and `npm run lint` pass from the command line
-A `package.json` (name `greeter`, version `0.1.0`, the two scripts architecture.md names, `@playwright/test` as its one dev dependency, with its lockfile), `src/index.js` exporting an empty object, one smoke test in `test/index.test.js` that requires it, and `e2e/page.spec.js`: a Playwright test that serves an HTML page with an `<h1>greeter</h1>` from a `node:http` server on 127.0.0.1 and checks the heading in Chromium. `npm test` passes, browser test included.
+A `package.json` (name `greeter`, version `0.1.0`, the two scripts architecture.md names, `@playwright/test` as its one dev dependency, with its lockfile), `src/index.js` exporting an empty object, one smoke test in `test/index.test.js` that requires it, and `e2e/page.spec.js`: a Playwright test that serves an HTML page with an `<h1>greeter</h1>` from a `node:http` server on 127.0.0.1 and checks the heading in Chromium. `npm test` passes, browser test included, and `npx playwright install chromium` exits 0 inside the sandbox (the README says how to install the browser).
 
 ## Sources
 - work/initiatives/greeter/project.md: outcomes and scope

@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- **A criterion may name `npx playwright install`.** In a real `/sir:yolo` run on 5.17.0, the gate sent every browser install to `sir tools playwright-install`. The project's criterion required `npx playwright install chromium` to exit 0 inside the sandbox, so no agent could run it and the criterion came back UNCLEAR, which stopped the scaffold. With the browsers already in the cache, the command downloads nothing and succeeds inside the sandbox. The gate now redirects only when a download would happen, reading the browser revisions from the project's `playwright-core` and checking the cache. A criterion left UNCLEAR by that redirect is verified again after the install, never a stop. `test/yolo-fixes.test.js`.
+- **Going on past a stopped feature no longer stops the run.** In the same run, the next independent feature could not start: `build/scaffold` held the stopped build's uncommitted plan, and switching branches would have overwritten it. Under `/sir:yolo`, `sir build start` now commits a run build branch's uncommitted state on that branch before leaving it. The live case `hands-off-yolo-sandboxed` now has a criterion requiring `npx playwright install chromium` to exit 0 inside the sandbox.
+
 ## [5.17.0] — 2026-11-19
 
 ### Changed
