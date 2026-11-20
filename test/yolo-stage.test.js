@@ -53,6 +53,24 @@ test('yolo stage hands the run to a fresh headless session for one /sir:build st
   assert.ok(!b.includes('--max-budget-usd'));
 });
 
+test('SIR_STAGE_ARGS passes only loading flags to a stage session; anything else drops the list', () => {
+  const loop = require('../lib/loop');
+  const env = (v) => ({ SIR_STAGE_ARGS: JSON.stringify(v) });
+  assert.deepEqual(loop.extraArgs(env(['--plugin-dir', '/p', '--setting-sources', 'project,local', '--model', 'sonnet'])), ['--plugin-dir', '/p', '--setting-sources', 'project,local', '--model', 'sonnet']);
+  assert.deepEqual(loop.extraArgs(env(['--plugin-dir', '/p', '--dangerously-skip-permissions'])), []);
+  assert.deepEqual(loop.extraArgs(env(['--permission-mode', 'bypassPermissions'])), []);
+  assert.deepEqual(loop.extraArgs(env(['--model', '--dangerously-skip-permissions'])), []);
+  assert.deepEqual(loop.extraArgs({ SIR_STAGE_ARGS: 'not json' }), []);
+  assert.deepEqual(loop.extraArgs({}), []);
+  const prev = process.env.SIR_STAGE_ARGS;
+  process.env.SIR_STAGE_ARGS = JSON.stringify(['--plugin-dir', '/p']);
+  try {
+    const a = loop.stageArgs('x', { sessionId: 'u' });
+    assert.deepEqual(a.slice(-2), ['--plugin-dir', '/p']);
+    assert.equal(a[a.indexOf('--permission-mode') + 1], 'auto', 'the stage keeps its own permission mode');
+  } finally { if (prev === undefined) delete process.env.SIR_STAGE_ARGS; else process.env.SIR_STAGE_ARGS = prev; }
+});
+
 test('yolo stage: a failed session or one sir\'s hooks never traced stops the run; it hands the run back either way', () => {
   const failed = fake({ spawn: ok({ exit: 1, error: 'usage limit reached' }) });
   const a = stage('/x', INIT, { session: CONDUCTOR, deps: failed.deps });

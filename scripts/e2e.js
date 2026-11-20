@@ -254,7 +254,9 @@ function runCase(name) {
       '-p', prompt.body.trim(), '--setting-sources', 'project,local', '--plugin-dir', ROOT, '--model', model, ...(effort ? ['--effort', effort] : []),
       '--max-turns', String(prompt.data.max_turns || 30), ...permArgs, '--output-format', 'stream-json', '--verbose',
     ];
-    const r = spawnSync('claude', claudeArgs, { cwd, env: runEnv, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
+    // A /sir:yolo stage session (sir yolo stage) loads sir and the case's settings the way this session does.
+    const stageArgs = ['--setting-sources', 'project,local', '--plugin-dir', ROOT, '--model', model, ...(effort ? ['--effort', effort] : [])];
+    const r = spawnSync('claude', claudeArgs, { cwd, env: { ...runEnv, SIR_STAGE_ARGS: JSON.stringify(stageArgs) }, encoding: 'utf8', timeout: (prompt.data.timeout_seconds || 600) * 1000, killSignal: 'SIGINT', maxBuffer: 512 * 1024 * 1024, input: '' });
     stdout = r.stdout || '';
     if (usageLimited(r.stdout, r.stderr)) {
       const hit = resultsOf(r.stdout).map((x) => String(x.result || '')).find((x) => /limit/i.test(x));
