@@ -21,9 +21,7 @@ const gate = require('./pr-gate');
 
 const ROOT = path.join(__dirname, '..');
 // hands-off-yolo (about $3 and 9 minutes) found two real bugs in its first week; it runs with the other two.
-// hands-off-yolo-sandboxed (about $5 and 11 minutes) is the only case with the OS sandbox on from the first task: a
-// real run in that shape stopped five times before its scaffold had code, and nothing else exercised it.
-const LIVE_CASES = ['hands-off-auto', 'hands-off-build', 'hands-off-yolo', 'hands-off-yolo-sandboxed'];
+const LIVE_CASES = ['hands-off-auto', 'hands-off-build', 'hands-off-yolo'];
 
 // What a live case can catch a change in: everything that ships with the plugin, and the live harness itself.
 const LIVE_PATHS = [

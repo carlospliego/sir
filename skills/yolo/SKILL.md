@@ -20,7 +20,6 @@ Follow [shared conventions](../_shared/conventions.md). `sir` = `node "${CLAUDE_
   - this session's transcript has no `/sir:yolo <initiative>` a person typed;
   - another run is active;
   - the sandbox is on and its run settings cannot be written, or this call ran inside the sandbox (it checks both before gh, which fails there);
-  - the sandbox is on and a credential is in the environment (`GH_TOKEN`, cloud keys, `NPM_TOKEN` …), where every sandboxed dependency could read it. The person unsets it for the session and types `/sir:yolo` again; gh keeps working from its own login;
   - gh is not authenticated;
   - the main checkout is on a branch that is neither the default branch nor one of this initiative's build branches.
 
@@ -38,12 +37,13 @@ Run `sir yolo status <initiative>`, act on `next`, then run status again. Repeat
 If a step ends and status names the same `next` and `detail` as before it, stop: `sir yolo stop <initiative> --reason "no progress at <next>: <detail>"`.
 
 ## Stop conditions
-Nobody is watching, so a stop blocks as little as it can.
-- **A feature stops; the run goes on.** A build that stops, for any of `/sir:build`'s stop conditions (its budget included) except the two yolo answers itself (a question with no clear recommendation, and a wrong criterion `sir task amend` can correct), blocks that feature and the features whose phase depends on it. `sir yolo status` goes on with every other feature; it reports `stopped` only when nothing is left to build. A policy deny it cannot route around stops that build the same way (`sir build stop`); never retry a denied call in another form.
-- **Not stops:** a change someone left uncommitted in the main checkout (`sir build start` commits it on the build branch and records it as an assumption), a host or cache the sandbox would block (the run's sandbox allows them), and a Playwright browser install (`sir tools playwright-install`).
-- **The run stops** only for a merge `sir yolo merge` refuses (a PR that is not green, not open, behind or conflicting, has a head that is not the local build branch, or that GitHub refuses, such as branch protection that requires a review; sir never merges with admin rights) and an init that fails to apply, verify or commit.
+The run stops for the reasons below; resolving one is a person's call.
+- A build that stops, for any of `/sir:build`'s stop conditions (its budget included) except the two yolo answers itself: a question with no clear recommendation and a wrong criterion `sir task amend` can correct. sir yolo status then reports `stopped`: later features usually depend on earlier ones, so the initiative stops with it.
+- A merge `sir yolo merge` refuses: a PR that is not green, not open, behind or conflicting, has a head that is not the local build branch, or that GitHub refuses (branch protection that requires a review). sir never merges with admin rights.
+- An init that fails to apply, verify or commit.
+- A policy deny it cannot route around: `sir yolo stop <initiative> --reason "<the deny>"`. Never retry a denied call in another form.
 
-Typing `/sir:yolo <initiative>` again clears the stop, resumes every stopped build, and goes on from where it stopped.
+Typing `/sir:yolo <initiative>` again clears the stop, resumes a stopped build, and goes on from where it stopped.
 
 ## Step 2 — Report
 From the last `sir yolo status`:
@@ -51,17 +51,16 @@ From the last `sir yolo status`:
 /sir:yolo <initiative> — done | stopped: <detail>
 Merged: <merged>/<total>   <slug> #<pr> · …
 Now: <slug> <state> | none
-Blocked: <each queue row whose state is stopped or blocked, with its reason> | none
 Init after scaffold: <checks> · extras: <extras> | skipped: <reason> | not reached
 Not applied: <skipped_extras, when init ran>
 Assumptions: <per merged build: count, from its PR; amended criteria are among them> — read them in each PR
 ```
-On a stop, say what to do about it, and that `/sir:yolo <initiative>` resumes. To undo the run instead, the person runs `sir yolo abandon <initiative>` in their own terminal (add `--reset` to put the default branch back where the run started, when nothing merged). Never report `done` unless `sir yolo status` said `done`.
+On a stop, say what to do about it, and that `/sir:yolo <initiative>` resumes. Never report `done` unless `sir yolo status` said `done`.
 
 ## Guardrails
 - **Only `sir yolo merge` merges.** Never merge with gh or the GitHub API yourself, never with admin rights, never a PR the status did not name.
-- **Never ask; recommend.** Every question takes your recommendation and is recorded (`sir build assume`), including a `/sir:do` question with no clear one, which `/sir:build` alone would stop for. A criterion found wrong before it is judged is corrected with `sir task amend`, not stopped for ([/sir:do's build mode](../do/SKILL.md#build-mode)). What still stops a feature: a judged criterion, an exhausted repair cap, a red→green proof that fails, the budget, a policy deny. What stops the run: a merge GitHub refuses.
-- **Stay inside the OS sandbox.** Never set `dangerouslyDisableSandbox` [sandbox-bypass]. The run's sandbox allows every host, localhost and the usual caches and hides credentials; browsers install with `sir tools playwright-install` [sandbox-download]. If `sir yolo start` refuses because the sandbox protects its settings, report the command it names: the person who typed `/sir:yolo` runs it once in their own terminal.
+- **Never ask; recommend.** Every question takes your recommendation and is recorded (`sir build assume`), including a `/sir:do` question with no clear one, which `/sir:build` alone would stop for. A criterion found wrong before it is judged is corrected with `sir task amend`, not stopped for ([/sir:do's build mode](../do/SKILL.md#build-mode)). What still stops: a judged criterion, an exhausted repair cap, a red→green proof that fails, the budget, a merge GitHub refuses, a policy deny.
+- **Stay inside the OS sandbox.** Never set `dangerouslyDisableSandbox` [sandbox-bypass]. If `sir yolo start` refuses because the sandbox protects its settings, report the command it names: the person who typed `/sir:yolo` runs it once in their own terminal.
 - **Every `/sir:build` guardrail holds** in every build: never commit or push yourself, never skip verification, a red→green proof or `sir ship verify`, never shorten a stage.
 - **Never edit `.sir/runs/yolo/`, `.sir/runs/yolo-marker.json` or `.sir/runs/build/`** by hand: the gate denies it. State changes go through `sir yolo …` and `sir build …`.
 - **Never switch branches yourself**: `sir build start` and `sir yolo merge` move the main checkout.

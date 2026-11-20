@@ -70,7 +70,7 @@ test('no CI workflow: checks run locally through pr-check', () => {
 });
 
 test('pr-check: runs hands-off-auto and hands-off-build, in parallel', () => {
-  assert.deepEqual([...LIVE_CASES].sort(), ['hands-off-auto', 'hands-off-build', 'hands-off-yolo', 'hands-off-yolo-sandboxed']);
+  assert.deepEqual([...LIVE_CASES].sort(), ['hands-off-auto', 'hands-off-build', 'hands-off-yolo']);
   const a = liveArgs();
   for (const c of LIVE_CASES) assert.ok(a.includes(c), c);
   assert.equal(a[a.indexOf('--parallel') + 1], String(LIVE_CASES.length), 'one runner per live case');

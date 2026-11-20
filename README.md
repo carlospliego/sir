@@ -166,7 +166,7 @@ node scripts/e2e.js ship-github-live              # LIVE: real push + PR to your
 npm run e2e:hands-off # LIVE: plan → do in auto mode with only the permissions sir's skills grant
 npm run e2e:build    # LIVE: /sir:build from a brief to a green PR in auto mode (local origin, gh stub)
 npm run e2e:yolo     # LIVE: /sir:yolo on a new project's two-feature initiative, enforce mode: each PR merged, init after the scaffold
-npm run pr-check     # before opening a PR (there is no CI): lint, tests, validation, eval scaffolds + the four live cases in parallel (--no-live to skip)
+npm run pr-check     # before opening a PR (there is no CI): lint, tests, validation, eval scaffolds + the three live cases in parallel (--no-live to skip)
 npm run bench        # hook latency budgets (gate p95 ≤ 60 ms, post-tool p95 ≤ 50 ms)
 npm run eval         # claude plugin eval (sandboxed; git-dependent cases need Linux)
 node scripts/checklist-audit.js     # the 15-question audit → docs/checklist.md

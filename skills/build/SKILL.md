@@ -65,7 +65,7 @@ The Lessons line comes from `sir build status` (`lessons`, what `sir retro signa
 
 ## Guardrails
 - **One question round**, in plan. After it, a question with a recommendation is answered with it and recorded (`sir build assume`); one without stops the build.
-- **Stay inside the OS sandbox.** Never set `dangerouslyDisableSandbox`: the gate refuses it during a build [sandbox-bypass]. `sir build start` writes the settings a build needs: every host, localhost and the usual caches allowed, credentials hidden. Install Playwright browsers with `sir tools playwright-install <browsers>`, as its own Bash call: inside the sandbox the download is cut off [sandbox-download]. A check result with `sandbox_hint` failed because the sandbox blocked a browser: make the change it names (Chromium single-process when `SANDBOX_RUNTIME` is set; Firefox and WebKit run by name outside it) and run the check again. It is never a stop.
+- **Stay inside the OS sandbox.** Never set `dangerouslyDisableSandbox`: the gate refuses it during a build [sandbox-bypass]. `sir build start` writes the settings a build needs. If the sandbox still blocks a step, stop the build and name the command.
 - **Never commit or push yourself.** Commits come from `sir task commit`, `sir fix apply --here` and `sir ship commit`; the push is `/sir:ship`'s. Never on the default branch, never a force-push.
 - **Never skip verification, a red→green proof or `sir ship verify`** to keep a build moving: stop it instead.
 - **Never shorten a stage.** Build mode overrides only the steps it names; every other step of the stage skill runs as written, however small the task (the survey, EnterWorktree, both verification rounds). No one is watching, so the steps are the only check.
