@@ -179,6 +179,21 @@ test('only the owner abandons a run: the gate refuses it from Claude', () => {
   assert.equal(d.rule, 'owner-only');
 });
 
+// The run ends only when sir says done or a person must act (5.26.1): in project E's run a conductor that judged it
+// was stuck recorded `sir yolo stop` (the done-gate offered it) and handed the owner git commands. The way on is to
+// park the feature; stopping a run is the owner's.
+test('only the owner stops a run: the gate refuses sir yolo stop from Claude and names park instead', () => {
+  const dir = initRepo();
+  const sir = path.join(__dirname, '..', 'bin', 'sir.js');
+  for (const sessionId of ['s1', 'other']) {
+    const d = bash(dir, `node "${sir}" yolo stop shop --reason "owner git steps needed"`, sessionId);
+    assert.equal(d.decision, 'deny');
+    assert.equal(d.rule, 'owner-only');
+    assert.match(d.reason, /sir yolo park shop <slug>/);
+    assert.doesNotMatch(d.reason, /ask them/, 'never a question for the owner');
+  }
+});
+
 // ---------------------------------------------------------------- init no longer turns the sandbox on for a run
 
 test('neither /sir:init nor sir yolo init turns the OS sandbox on by default', () => {

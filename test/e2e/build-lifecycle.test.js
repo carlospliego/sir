@@ -206,7 +206,7 @@ test('e2e: /sir:build from a brief to a green PR, with status naming each stage 
   const prep = cli(dir, ['ship', 'prepare', '--no-bump'], undefined, env());
   assert.equal(prep.code, 0, prep.stdout);
   assert.deepEqual(prep.json.merged, [], 'the task branches are already on the build branch');
-  for (const t of [t1, t2]) assert.ok(prep.json.steps.includes(`${t.branch} already merged`), prep.json.steps.join('\n'));
+  for (const [id, t] of [['DEMO-001', t1], ['DEMO-002', t2]]) assert.ok(prep.json.steps.includes(`${id} already integrated on this branch: ${t.branch} not merged again`), prep.json.steps.join('\n'));
   assert.ok(prep.json.staged.includes(`work/specs/${SLUG}/assumptions.md`));
   const body = fs.readFileSync(path.join(dir, prep.json.pr_body_file), 'utf8');
   assert.match(body, /\n## Assumptions\n/);

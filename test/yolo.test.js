@@ -587,6 +587,8 @@ test('the done-gate blocks one stop while this session\'s run is active, and nev
   const b = stopHook();
   assert.equal(b.decision, 'block');
   assert.match(b.reason, /\/sir:yolo game is mid-run \(0\/3 merged; building scaffold\)/);
+  assert.doesNotMatch(b.reason, /yolo stop/, 'the done-gate never offers a way to stop the run');
+  assert.match(b.reason, /sir yolo park game <slug> --session/);
   assert.equal(stopHook({ stop_hook_active: true }), null, 'at most once');
   assert.equal(stopHook({ session_id: 'other' }), null);
   writeBuild(s.dir, 'scaffold', { stopped: { reason: 'repair cap' } });

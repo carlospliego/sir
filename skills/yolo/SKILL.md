@@ -46,6 +46,7 @@ The purpose of the run is the whole initiative, unattended. sir works around eve
 - **A PR that cannot be merged as built** (not green, closed, a head that is not the local build branch): the feature is parked. Checks still running: its merge comes up again.
 - **An init after the scaffold that fails** in a feature's checkout: that build goes on with the checks from before it, and the report says so.
 - **A policy deny**: never a stop. The deny names what to do instead; do that. Never retry a denied call in another form.
+- **Something only a person could do** (a git step the gate denies, a fix sir needs): never a stop and never a command handed to the person. Park the feature with what blocks it and what would let it finish (`sir yolo park <initiative> <slug> --session ${CLAUDE_SESSION_ID} --reason "…"`) and go on; the final report says it. Only sir ends the run (`done`, or `stopped` from a stop condition below); the gate refuses `sir yolo stop` from you.
 - **The secret guard**: a denial during the run of [credential-read], [credential-print], [secret-env] or [network-upload] blocks that action in every mode. The run goes on without it; `guard_denials` in status lists each for the final report. Never look for the secret another way.
 
 ## Stop conditions
