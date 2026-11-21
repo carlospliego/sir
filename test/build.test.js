@@ -460,7 +460,7 @@ test('ship plan and ship prepare work on a build branch whose task branches are 
   const prep = cli(dir, ['ship', 'prepare', '--no-bump'], undefined, ghEnv());
   assert.equal(prep.code, 0, prep.stdout);
   assert.deepEqual(prep.json.merged, [], 'nothing to merge');
-  assert.ok(prep.json.steps.includes('worktree-demo-001 already merged'), prep.json.steps.join('\n'));
+  assert.ok(prep.json.steps.includes('DEMO-001 already integrated on this branch: worktree-demo-001 not merged again'), prep.json.steps.join('\n'));
   assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD'), 'build/feat-x');
   assert.ok(prep.json.staged.includes('work/specs/feat-x/assumptions.md'), 'assumptions are committed with the branch');
   const body = fs.readFileSync(path.join(dir, prep.json.pr_body_file), 'utf8');

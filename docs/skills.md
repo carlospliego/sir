@@ -131,5 +131,5 @@ Unattended, a whole initiative from its briefs to merged code.
 - **Allowed tools:** `Read`, `Glob`, `Grep`, `Write`, `Edit`, `Bash(node "${CLAUDE_PLUGIN_ROOT}/bin/sir.js" *)`, `Bash(node ${CLAUDE_PLUGIN_ROOT}/bin/sir.js *)`, `Bash(git status*)`, `Bash(git diff*)`, `Bash(git log*)`, `Bash(git show*)`, `Bash(git ls-files*)`, `Bash(git fetch*)`, `Bash(git pull --ff-only*)`, `Bash(git worktree*)`, `Bash(git rev-parse*)`, `Bash(git ls-remote*)`, `Bash(git push -u origin *)`, `Bash(gh auth status*)`, `Bash(gh pr view*)`
 - **Agents:** none
 - **Hands off to:** `/sir:build`, `/sir:do`, `/sir:fix`, `/sir:plan`, `/sir:review`, `/sir:ship`
-- **sir commands:** `build assume`, `build sync`, `models route`, `ship verify`, `task amend`, `task commit`, `task finish`, `yolo abandon`, `yolo merge`, `yolo park`, `yolo stage`, `yolo start`, `yolo status`
+- **sir commands:** `build assume`, `build sync`, `models route`, `ship verify`, `task amend`, `task commit`, `task finish`, `yolo abandon`, `yolo merge`, `yolo park`, `yolo stage`, `yolo start`, `yolo status`, `yolo stop`
 - **Sections:** Step 0 — Start or resume · Step 1 — The loop · What never stops the run · Stop conditions · Step 2 — Report · Guardrails

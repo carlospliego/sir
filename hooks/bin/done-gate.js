@@ -65,7 +65,7 @@ function yoloGate(ctx, input, now) {
   if (agentRuns.running(ctx.runs, input.session_id, { now }).length) return null;
   return {
     decision: 'block',
-    reason: `[sir] /sir:yolo ${run.initiative} is mid-run (${run.merged}/${run.total} merged${run.slug ? `; building ${run.slug}` : ''}) and nobody is watching. Run sir yolo status ${run.initiative} and act on its next. To stop on purpose, record why first: sir yolo stop ${run.initiative} --reason "<why>".`,
+    reason: `[sir] /sir:yolo ${run.initiative} is mid-run (${run.merged}/${run.total} merged${run.slug ? `; building ${run.slug}` : ''}) and nobody is watching. Run sir yolo status ${run.initiative} and act on its next. The run goes to the end of the initiative: never stop it or hand the person commands. A feature that cannot go on is parked and the rest go on: sir yolo park ${run.initiative} <slug> --session ${input.session_id} --reason "<what blocks it and what would let it finish>".`,
   };
 }
 

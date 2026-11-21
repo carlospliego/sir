@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+## [5.26.1] — 2026-11-20
+
+### Fixed
+- **Ship merged a task a build had already integrated, a second time.** `sir build integrate` picks a task's change onto the build branch as a new commit (`integrated_as`), so the task branch never joins the build branch's history; `sir ship prepare` checked only that history, committed whatever was left in the task's worktree and merged the task branch again, which conflicts with every review fix made after the pick. In project E's /sir:yolo run three features stopped at ship on it. A task whose `integrated_as` or recorded commit is on HEAD is now skipped (`integrated` in `sir ship plan`), and its worktree's uncommitted leftovers, never part of the verified change, stay out. `test/ship-integrated.test.js`.
+- **A /sir:yolo conductor could end the run on its own judgment.** In the same run the conductor, finding every remaining feature waiting on those ships, recorded `sir yolo stop` (the done-gate's own message offered it) and handed the owner three git commands. The owner's rule is that yolo never asks. The gate now refuses `sir yolo stop` from every Claude session [owner-only], naming `sir yolo park` instead; the done-gate tells the conductor to park a feature that cannot go on, never to stop; `/sir:yolo` says the same. Only sir ends a run: `done`, or a stop condition a person must act on. `test/yolo-guard.test.js`, `test/yolo.test.js`.
+
 ## [5.26.0] — 2026-11-20
 
 ### Added
