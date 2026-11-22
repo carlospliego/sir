@@ -117,6 +117,8 @@ test('B1: a subshell between the assignment and the use keeps the variable resol
     copy + '(cd $D && npm ci) > /tmp/ci.txt 2>&1; rm -rf $D',
     `D=${T}; (true); rm -rf $D`,
     `D=${T}; (cd src; ls) && rm -rf $D/sub`,
+    // A { } group that assigns nothing changes no variable (test/gate-agent-probes.test.js).
+    `D=${T}; { cd $D; }; rm -rf $D`,
   ]) {
     assert.equal(rmHit(c), false, c);
     assert.notEqual(verifier(c).decision, 'deny', c);
@@ -124,7 +126,7 @@ test('B1: a subshell between the assignment and the use keeps the variable resol
   for (const c of [
     `(D=${T}); rm -rf $D`, `(D=${T}; true); rm -rf $D`, `D=src; (D=${T}); rm -rf $D`, `D=${T}; (D=src); rm -rf $D`,
     `D=${T}; (( D = 5 )); rm -rf $D`, `D=${T}; ((D=5)); rm -rf $D`,
-    `D=${T}; (cd $D) && rm -rf src`, `D=${T}; { cd $D; }; rm -rf $D`,
+    `D=${T}; (cd $D) && rm -rf src`, `D=${T}; { D=src; }; rm -rf $D`, `D=${T}; { cd $D; }; rm -rf src`,
   ]) assert.equal(rmHit(c), true, c);
   assert.equal(verifier(`D=${T}; (cd $D; echo x > ${path.join(repoDir, 'src', 'a.js')})`).decision, 'deny', 'a repo write inside the subshell stays denied');
 });
