@@ -49,6 +49,25 @@ test('fix apply: an untracked file outside sir state does not block it and is ne
   assert.equal(fs.readFileSync(path.join(dir, 'notes.md'), 'utf8'), 'scratch\n');
 });
 
+// 5.26.2: the commit held only the files git diff lists (tracked ones), so a file the patch creates was left
+// untracked while the committed code imported it.
+test('fix apply: a file the patch creates is committed with the fix', () => {
+  const { dir, m, fid, proposal, out } = setup();
+  fs.writeFileSync(path.join(out, `${fid}.diff`), [
+    'diff --git a/src/bounds.js b/src/bounds.js', 'new file mode 100644', '--- /dev/null', '+++ b/src/bounds.js', '@@ -0,0 +1 @@',
+    '+exports.upper = (v, hi) => Math.min(hi, v);',
+    'diff --git a/src/clamp.js b/src/clamp.js', '--- a/src/clamp.js', '+++ b/src/clamp.js', '@@ -1 +1,2 @@',
+    '-exports.clamp = (v, lo, hi) => Math.max(lo, v);', "+const { upper } = require('./bounds');", '+exports.clamp = (v, lo, hi) => upper(Math.max(lo, v), hi);', '',
+  ].join('\n'));
+  fs.writeFileSync(path.join(dir, 'notes.md'), 'scratch\n');
+  const r = cli(dir, ['fix', 'apply', 'code', m.run_id, '--json', JSON.stringify(proposal)]);
+  assert.equal(r.code, 0, r.stdout);
+  const committed = git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n');
+  for (const f of ['src/bounds.js', 'src/clamp.js', 'test/clamp.test.js']) assert.ok(committed.includes(f), `${f} committed: ${committed.join(', ')}`);
+  assert.ok(!committed.includes('notes.md'), 'an untracked file outside the patch stays out');
+  assert.equal(git(dir, 'status', '--porcelain', '--', 'src'), '', 'nothing of the fix is left untracked');
+});
+
 test('fix apply: rejects a test that does not reproduce the finding, and leaves no trace', () => {
   const { dir, m, proposal, out, fid } = setup();
   fs.writeFileSync(path.join(out, `${fid}.regression`), `// sir-target: test/clamp.test.js\nrequire('node:test')('noop', () => {});\n`);

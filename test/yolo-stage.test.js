@@ -22,7 +22,7 @@ const S = (extra = {}) => {
   return { ok: true, next, detail: b.detail, slug: b.slug, actions, in_flight: [] };
 };
 
-function fake({ status = S(), spawn = ok(), traced = true, handTo = null } = {}) {
+function fake({ status = S(), spawn = ok(), traced = true, handTo = null, behind = false, sync = null } = {}) {
   const calls = [];
   const deps = {
     status: () => status,
@@ -39,6 +39,8 @@ function fake({ status = S(), spawn = ok(), traced = true, handTo = null } = {})
     park: (cwd, init, slug, reason) => { calls.push(['park', reason]); return { ok: true, blocked: ['board'] }; },
     resume: () => calls.push(['resume']),
     checkout: () => '/x',
+    behind: () => behind,
+    sync: () => { calls.push(['sync']); return sync; },
   };
   const counts = {};
   return { deps, calls, counts };
@@ -133,6 +135,50 @@ test('yolo stage recovers a stopped build once per stop in a fresh session, then
   const c = stage('/x', INIT, { session: CONDUCTOR, deps: broke.deps });
   assert.equal(c.parked, 'scaffold');
   assert.match(c.reason, /budget is spent/);
+});
+
+// 5.26.2: a recovery that only polled the PR stopped again on the same conflict; the default branch comes in first.
+test('yolo stage carries the default branch into a PR that conflicts with it before the session, without spending a retry', () => {
+  const conflict = (over = {}) => S({ detail: 'recover scaffold: it stopped: PR #7 has a merge conflict with main', recover: { reason: 'PR #7 has a merge conflict with main', budget: false, retries: 1, total: 2, ...over } });
+  // A code conflict: left for this stage's session (next: sync), even after an earlier retry.
+  const left = fake({ status: conflict(), behind: true, sync: { ok: false, reason: 'build/scaffold has conflicts with main in src/a.js', conflicts: ['src/a.js'] } });
+  const a = stage('/x', INIT, { session: CONDUCTOR, deps: left.deps });
+  assert.equal(a.ok, true, a.reason);
+  assert.equal(a.parked, undefined, 'not parked: the sync is progress');
+  assert.deepEqual(left.calls.map((c) => c[0]), ['handTo', 'resume', 'sync', 'spawn', 'handBack', 'stage_ok'], 'no retry counted');
+  assert.match(a.retried, /sir build sync: build\/scaffold has conflicts with main in src\/a\.js/);
+  // A clean merge, pushed: the session polls the PR afresh.
+  const clean = fake({ status: conflict(), behind: true, sync: { ok: true, merged: true, pushed: true, summary: '3 commit(s) of main' } });
+  const b = stage('/x', INIT, { session: CONDUCTOR, deps: clean.deps });
+  assert.match(b.retried, /3 commit\(s\) of main, pushed/);
+  assert.deepEqual(clean.calls.map((c) => c[0]), ['handTo', 'resume', 'sync', 'spawn', 'handBack', 'stage_ok']);
+  // Nothing to bring in: an ordinary recovery, so a PR that cannot be synced past is parked as before.
+  const none = fake({ status: conflict(), behind: true, sync: { ok: true, merged: false } });
+  const c = stage('/x', INIT, { session: CONDUCTOR, deps: none.deps });
+  assert.equal(c.parked, 'scaffold');
+  assert.match(c.reason, /stopped again after a retry/);
+  // Not behind (any other stop): no sync at all.
+  const other = fake({ status: conflict({ retries: 0, total: 0 }), behind: false });
+  stage('/x', INIT, { session: CONDUCTOR, deps: other.deps });
+  assert.ok(!other.calls.some((x) => x[0] === 'sync'));
+});
+
+test('behindDefault reads the build\'s last sir ship ready result: a conflict or behind reason, nothing else', () => {
+  const { behindDefault } = require('../lib/yolo-stage');
+  const dir = initRepo({ 'a.txt': 'a\n' });
+  fs.mkdirSync(path.join(dir, 'work', 'briefs'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'work', 'briefs', 'demo.md'), '# Demo\n');
+  git(dir, 'add', '-A'); git(dir, 'commit', '-q', '-m', 'init');
+  const started = cli(dir, ['build', 'start', 'demo', '--brief', 'work/briefs/demo.md']);
+  assert.equal(started.code, 0, started.stdout + started.stderr);
+  const branch = 'build/demo';
+  assert.equal(behindDefault(dir, 'demo'), false, 'no ready result: not behind');
+  const ready = path.join(dir, '.sir', 'runs', 'ship', branch.replace(/\//g, '__'), 'ready.json');
+  fs.mkdirSync(path.dirname(ready), { recursive: true });
+  for (const [kind, want] of [['conflict', true], ['behind', true], ['failing_check', false]]) {
+    fs.writeFileSync(ready, JSON.stringify({ exit: 1, reasons: [{ kind, detail: 'x' }] }));
+    assert.equal(behindDefault(dir, 'demo'), want, kind);
+  }
 });
 
 test('yolo stage refuses without a conductor, when no build stage is next, and when the run will not be handed over', () => {
