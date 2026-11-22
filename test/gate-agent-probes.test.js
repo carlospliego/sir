@@ -98,6 +98,8 @@ test('3: a variable set earlier in the command is followed into the write', () =
     "D=$TMPDIR/sir-probe-testing1; cp $D/packages/plugin-helper/src/save.ts.bak $D/packages/plugin-helper/src/save.ts && sed -i.bak -e 's/reasons.push(`details: unknown field ${key}`);/void 0;/' $D/packages/plugin-helper/src/save.ts",
     // mkdir, echo and a child's TMPDIR, all in the mktemp directory
     'D=$(mktemp -d /tmp/sir-probe-led.XXXX) && mkdir -p $D/sitelift/r1/ledger.jsonl && echo \'{"business_type":"a","target":1}\' > $D/sitelift/r1/run.json && echo \'{}\' > $D/sitelift/r1/finish.json && TMPDIR=$D node plugin/sitelift/bin/sitelift.mjs finish --input $D/sitelift/r1/finish.json; echo "exit=$?"',
+    // tar's long options by any unambiguous prefix, into a temp copy
+    'D=$TMPDIR/sir-probe-tar; mkdir -p $D && tar --ext --dir=$D -f $TMPDIR/a.tar',
     // git archive writes to its pipe; tar extracts into $D
     `D=$TMPDIR/sir-probe-api; rm -rf $D; mkdir -p $D; cd ${F} && git archive HEAD | tar -x -C $D && cp src/*.js $D/src/ 2>/dev/null; ln -s ${F}/node_modules $D/node_modules`,
     // mv within the copy: its source is in the copy too
@@ -126,6 +128,9 @@ test('3: a variable set earlier in the command is followed into the write', () =
     // tar and git archive into the repository, or anywhere
     'git archive HEAD | tar -x', 'git archive HEAD | tar -xf - -C src', 'git archive -o out.zip HEAD', 'git archive --output=$TMPDIR/o.tar HEAD',
     'tar xzf $TMPDIR/a.tgz', `tar -xPf ${T}/a.tar -C ${T}/x`, `tar -czf src/out.tgz ${T}/x`,
+    // GNU tar takes any unambiguous prefix of a long option: --ext is --extract, --dir= is --directory=
+    `cd ${T} && tar --ext --dir=${dir}/src -f a.tar`, `cd ${T} && tar --extr -f a.tar --direc ${dir}`, `cd ${T} && tar -x --dir=${dir} -f a.tar`,
+    `cd ${T} && tar --ex -f a.tar`.replace(`cd ${T} && `, ''), `tar --cre --fil=src/out.tar ${T}/x`, `tar -x --abs -f ${T}/a.tar -C ${T}/x`,
     // mv takes its source away; cp -t names its destination first
     'mv src/a.js $TMPDIR/a', 'mv -t $TMPDIR/x src/a.js', 'mv $TMPDIR/a /etc/x', 'cp -t /etc $TMPDIR/a', 'cp -vt /etc $TMPDIR/a', 'cp --target-directory=/etc $TMPDIR/a',
     // still denied: a command word from a loop variable, a registry fetch

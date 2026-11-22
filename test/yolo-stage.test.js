@@ -157,6 +157,15 @@ test('yolo stage carries the default branch into a PR that conflicts with it bef
   const c = stage('/x', INIT, { session: CONDUCTOR, deps: none.deps });
   assert.equal(c.parked, 'scaffold');
   assert.match(c.reason, /stopped again after a retry/);
+  // A sync already waiting for a session brings in nothing new: an ordinary recovery, capped like any other, so a
+  // conflict no session resolves is parked rather than retried without end.
+  const waiting = fake({ status: conflict(), behind: true, sync: { ok: false, reason: 'a sync of build/scaffold waits for a session: resolve it, then sir build sync scaffold --continue', sync: { conflicts: ['src/a.js'] } } });
+  const w = stage('/x', INIT, { session: CONDUCTOR, deps: waiting.deps });
+  assert.equal(w.parked, 'scaffold', JSON.stringify(w));
+  assert.match(w.reason, /stopped again after a retry/);
+  const first = fake({ status: conflict({ retries: 0, total: 0 }), behind: true, sync: { ok: false, reason: 'a sync of build/scaffold waits for a session', sync: { conflicts: ['src/a.js'] } } });
+  stage('/x', INIT, { session: CONDUCTOR, deps: first.deps });
+  assert.ok(first.calls.some((x) => x[0] === 'retry'), 'a waiting sync spends a retry');
   // Not behind (any other stop): no sync at all.
   const other = fake({ status: conflict({ retries: 0, total: 0 }), behind: false });
   stage('/x', INIT, { session: CONDUCTOR, deps: other.deps });
